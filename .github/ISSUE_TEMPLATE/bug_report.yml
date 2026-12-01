@@ -1,0 +1,99 @@
+name: Bug report
+description: Something is broken, or the game does not match the docs.
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please do not include personal information, and for security issues use the private advisory link on the new-issue page instead.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What went wrong, in plain language. If something renders incorrectly, say what you expected to see.
+      placeholder: I pressed E next to the car and nothing happened.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps from a fresh page load, if you can reproduce it.
+      placeholder: |
+        1. Open the live build
+        2. Choose Fall River and press Start
+        3. Walk to the white SUV and press E
+        4. ...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Desktop (Windows)
+        - Desktop (macOS)
+        - Desktop (Linux)
+        - iPhone / iPad (Safari)
+        - Android (Chrome)
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      description: Also include the operating system version if it is a phone.
+      placeholder: Safari 18.1, iOS 18.1
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: input
+    attributes:
+      label: Input method in use
+      options:
+        - label: Keyboard and mouse
+        - label: Touch
+        - label: Gamepad
+
+  - type: dropdown
+    id: quality
+    attributes:
+      label: Graphics preset
+      options:
+        - Auto
+        - High
+        - Balanced
+        - Mobile
+        - Not sure
+
+  - type: textarea
+    id: console
+    attributes:
+      label: Console output
+      description: Paste any errors from the browser console, or write "none".
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, clips or anything else
+      description: A screenshot or short clip helps a lot. Drag files in here.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: I tested the live build from the README, not an old cached copy.
+          required: true
