@@ -27,6 +27,9 @@ export function initExtras(g){
   for(const l of lights)l.o.intensity=l.base*(.16+.84*day);
   scene.environmentIntensity=base.env*(.1+.9*day);scene.backgroundIntensity=base.bg*(.05+.95*day);
   if(base.fog)scene.fog.color.copy(base.fog).lerp(nightFog,1-day);
+  const night=1-day;
+  g.presentation.setNight?.(night);
+  if(g.lampHeadMat)g.lampHeadMat.emissiveIntensity=.2+3.0*night;
   const v=g.vehicle;lamp.intensity=v&&day<.45?900*(1-day):0;
   if(v&&lamp.intensity){const fx=Math.sin(v.heading),fz=Math.cos(v.heading);lamp.position.set(v.x*S+fx*1.9,.9,v.y*S+fz*1.9);lamp.target.position.set(v.x*S+fx*30,0,v.y*S+fz*30)}
   const h=Math.floor(st.hour),m=Math.floor((st.hour-h)*60);
