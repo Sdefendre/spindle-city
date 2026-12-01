@@ -162,6 +162,17 @@ Cash is the same wallet courier jobs use in `extras.js`. Courier jobs pause whil
 
 Progress is saved per city in `localStorage` under `spindle-missions-v1:<city>`. The pause menu shows a summary and offers **Abandon mission** and **Reset mission progress** (two taps; this also clears cash).
 
+## Wanted level and police pursuit
+
+`dist/wanted.js` adds an original heat system (0–5 stars) and police pursuit; the pure rules live in `dist/wanted-core.js` (tested by `tests/wanted-core.test.mjs`).
+
+- **Heat**: knocking down a pedestrian, hard crashes into traffic, ramming a police cruiser and speeding in view of police raise heat. Right after an offence police know where you are; once they lose line of sight (stars blink, `SEARCHING`) heat cools after a few seconds and you **evade** (small cash reward from two stars).
+- **Police**: procedural white/navy cruisers with generic `POLICE` text and an emissive red/blue lightbar (plus a cheap glow sprite, larger at night). They spawn off-screen on nearby roads, follow the road graph (route refresh about every second), seek directly when close, avoid traffic, reverse out when wedged and box you in. From three stars a cruiser may block the road ahead. Officers step out beside a stopped player.
+- **Busted**: stay stopped beside police for three seconds and you are released at a precinct near the closest landmark, minus 10–20% of your cash.
+- **Caps** per graphics preset: up to 3 cruisers on mobile, 4 balanced, 6 high. Pursuit freezes while paused or on the map; the stars hide in cinematic mode (C).
+- **Siren**: WebAudio-synthesised wail/yelp, louder with distance to the nearest cruiser, silent when sound is off.
+- **Debug**: `?wanted=3` starts at a given level; `window.spindleWanted` exposes state for testing.
+
 ## Run locally
 
 ES modules need an HTTP origin; opening `dist/index.html` from the filesystem will not work. WebGL 2 is required.
