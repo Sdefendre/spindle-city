@@ -10,7 +10,7 @@ export const STAR_HEAT=[0,8,30,52,72,90];
 export const OFFENSES={
  pedestrian:24,   // knocking down a pedestrian
  traffic:7,       // hard collision with a civilian car
- police:30,       // ramming a police cruiser
+ police:22,       // ramming a police cruiser
  speeding:9,      // excessive speed seen by police
  resist:4         // per second of pursuit while seen (keeps a chase alive)
 };
