@@ -134,7 +134,7 @@ export function initWanted(g){
  function flash(c,t,night){
   const p=(t*2.6+c.phase)%2,redLit=p<1?(p%.5<.3):false,blueLit=p>=1?(p%.5<.3):false;
   c.red.material=redLit?redOn:redOff;c.blue.material=blueLit?blueOn:blueOff;
-  const glow=tier()!=='mobile'||night>.4,sz=.9+night*3.2;
+  const glow=tier()!=='mobile'||night>.4,sz=.9+night*2.6;
   c.gr.visible=glow&&redLit;c.gb.visible=glow&&blueLit;c.gr.scale.setScalar(sz);c.gb.scale.setScalar(sz);
   c.gr.material.opacity=c.gb.material.opacity=.45+night*.5;
  }
@@ -275,7 +275,7 @@ body.cinematic #wantedHud{display:none!important}
   render(time)};
  addEventListener('resize',()=>{hudTimer=0});
 
- const api={state,active,officers,pool,player,
+ const api={state,active,officers,pool,player,peds:()=>crowd.pedestrians,
   setStars(n){n=clamp(Math.round(n),0,5);if(!n){W.clearWanted(state);clearPursuit();return}state.heat=W.heatForStars(n);state.stars=n;state.searching=false;state.unseen=0;state.alert=W.DISPATCH_TIME;maxStarsReached=Math.max(maxStarsReached,n)},
   spawnNow(){let n=0;while(active.filter(c=>c.mode!=='leave').length<W.maxCruisers(state.stars,tier())&&n++<10)spawnChase();return active.length}};
  // Debug/test handle (used by the ?wanted= screenshots and the perf measurement).
