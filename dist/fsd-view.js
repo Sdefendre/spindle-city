@@ -37,6 +37,9 @@ export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=nul
  c.fillStyle='#575f68';c.font=`500 ${Math.max(10,h*.025)}px -apple-system,Arial`;c.textAlign='center';c.fillText(road||'City Drive',w*.5,h*.95);c.textAlign='left';
 }
 
+// Other modules (missions, waypoints) draw on top of the street map through these hooks.
+// Each receives (ctx, {ox,oy,scale,w,h,full}) where screen = o + map * scale.
+export const navOverlays=new Set();
 export function drawNavigation(c,w,h,{player,Geo,places=[],found=new Set(),route=null,full=false,police=[]}={}){
  c.fillStyle='#e8ebed';c.fillRect(0,0,w,h);if(!Geo||!player)return;
  const range=full?Math.max(Geo.W,Geo.H*w/h):520,scale=w/range,ox=full?(w-Geo.W*scale)/2:w/2-player.x*scale,oy=full?(h-Geo.H*scale)/2:h/2-player.y*scale;
@@ -47,5 +50,6 @@ export function drawNavigation(c,w,h,{player,Geo,places=[],found=new Set(),route
  if(route?.points?.length)poly(route.points.map(p=>[p.x,p.y]),null,'#1878ec',Math.max(2,w*.007));
  for(const p of places){const x=ox+p.x*scale,y=oy+p.y*scale;c.fillStyle=found.has(p.name)?'#71867a':'#303841';c.beginPath();c.arc(x,y,full?4:2.5,0,7);c.fill();if(full){c.font='500 10px -apple-system,Arial';c.fillText(p.name,Math.max(4,Math.min(w-160,x+7)),y-7);}}
  const flash=Math.floor(performance.now()/250)%2;for(const p of police){const px=ox+p.x*scale,py=oy+p.y*scale;if(px<-6||py<-6||px>w+6||py>h+6)continue;const r=full?6:4.5;c.beginPath();c.arc(px,py,r+1.5,0,7);c.fillStyle='#fff';c.fill();for(const half of [0,1]){c.beginPath();c.moveTo(px,py);c.arc(px,py,r,Math.PI/2+half*Math.PI,Math.PI*1.5+half*Math.PI);c.closePath();c.fillStyle=half^flash?'#e82127':'#1f5fff';c.fill();}}
+ for(const f of navOverlays){try{f(c,{ox,oy,scale,w,h,full})}catch(e){console.error('map overlay',e)}}
  const x=ox+player.x*scale,y=oy+player.y*scale;c.save();c.translate(x,y);c.rotate(-player.heading);c.beginPath();c.moveTo(0,8);c.lineTo(-5,-6);c.lineTo(5,-6);c.closePath();c.fillStyle='#147bf3';c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke();c.restore();
 }

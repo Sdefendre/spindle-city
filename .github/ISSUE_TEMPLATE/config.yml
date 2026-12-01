@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Play the current build
+    url: https://sdefendre.github.io/spindle-city/
+    about: Try the live game before filing a bug, and note the URL you used.
+  - name: Report a security vulnerability
+    url: https://github.com/Sdefendre/spindle-city/security/advisories/new
+    about: Please report security issues privately instead of opening a public issue.
+  - name: Read the roadmap
+    url: https://github.com/Sdefendre/spindle-city/blob/main/ROADMAP.md
+    about: Check whether your idea is already planned before opening a feature request.
