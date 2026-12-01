@@ -148,6 +148,20 @@ Everything runs client-side. There is no backend, no account and no telemetry.
 
 Two conventions matter when contributing. Large, dense modules (`play3d.js` in particular) are shared by parallel work, so new features go in new modules and hook in through the context object at the bottom of `play3d.js`, the way `extras.js` does. And `dist/` is shipped as-is, so the service worker version must be bumped whenever a cached file changes.
 
+## Missions and waypoints
+
+Three original starter missions run in both cities, each starting at a gold beacon on the road beside a mapped landmark (`places`). Drive or walk into one and press **E**, **A** on a controller, or tap **Start mission**. Only the first is open at the start; passing one unlocks the next.
+
+- **Morning Edition** (timed delivery): collect a bundle at one landmark and deliver it across downtown. The clock starts at pickup, and leaving the car for more than 12 s fails it.
+- **Harbor Lights** (checkpoint drive): drive a timed run of up to ten checkpoints along a planned waterfront road route.
+- **Field Notes** (on-foot scouting): walk to landmarks, hold still for 1.5 s to take each photo, then get into any car.
+
+Rules live in `dist/mission-core.js`. It is pure and has no DOM, so `tests/missions.test.mjs` covers it: objective progression, the timer and abandon fail paths, the reward being paid once, unlocks, and the save round trip. The starter missions are data in `dist/mission-data.js`. Their timers come from route length: deliveries allow 6.5 m/s plus 30 s, checkpoint runs 8.5 m/s plus 25 s, against an 18 m/s city top speed. `dist/missions.js` adds the world markers, the objective HUD (hidden in C cinematic mode), pass/fail banners with retry, and synthesized sound cues.
+
+Cash is the same wallet courier jobs use in `extras.js`. Courier jobs pause while a mission is active. The active objective drives the GPS ribbon. Clicking or tapping the full map in street view sets a custom waypoint, snapped to the nearest drivable road. It shows on the minimap, the full map, as a violet 3D pillar and on the GPS route. Click the pin or use **Clear waypoint** to remove it.
+
+Progress is saved per city in `localStorage` under `spindle-missions-v1:<city>`. The pause menu shows a summary and offers **Abandon mission** and **Reset mission progress** (two taps; this also clears cash).
+
 ## Run locally
 
 ES modules need an HTTP origin; opening `dist/index.html` from the filesystem will not work. WebGL 2 is required.
