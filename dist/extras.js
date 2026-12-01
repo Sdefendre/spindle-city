@@ -114,5 +114,5 @@ export function initExtras(g){
  }
  const addCash=n=>{st.cash+=Math.round(n);save()};
  const resetCash=()=>{st.cash=0;st.jobs=0;save()};
- return{state:st,setTarget,tick,setJobsEnabled,addCash,resetCash,getTarget:()=>target,getRoute:()=>route};
+ return{state:st,setTarget,tick,setJobsEnabled,addCash,resetCash,getTarget:()=>target,getRoute:()=>route,getJobDrop:()=>job?job.drop:null};
 }

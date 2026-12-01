@@ -93,7 +93,9 @@ export function initMissions(g,extras){
  const currentTarget=()=>run&&def?objectiveInfo(def,run)?.target:null;
  function refreshGps(){
   if(waypoint){extras.setTarget(waypoint,'Waypoint',{onArrive:()=>{waypoint=null;refreshGps()}});return}
-  const t=currentTarget();extras.setTarget(t||null,t?(t.name||'Objective'):null,{sticky:!!t});
+  const t=currentTarget();if(t){extras.setTarget(t,t.name||'Objective',{sticky:true});return}
+  // no mission: hand the GPS back to a courier job in progress, if any
+  const drop=extras.getJobDrop?.();extras.setTarget(drop||null,drop?'Drop-off':null);
  }
  function setWaypoint(p){waypoint=p?{x:p.x,y:p.y}:null;refreshGps();$('waypointClear')?.classList.toggle('on',!!waypoint);if(p)toast('Waypoint set · follow the route');}
 
@@ -227,9 +229,10 @@ export function initMissions(g,extras){
  const pauseEl=$('pauseOverlay');if(pauseEl)new MutationObserver(()=>{if(!pauseEl.classList.contains('hidden'))refreshAdmin()}).observe(pauseEl,{attributes:true,attributeFilter:['class']});
 
  // Run after the game's frame update and before the render, like extras.js.
- const render=g.presentation.render.bind(g.presentation);let last=performance.now();
- g.presentation.render=time=>{const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
-  try{if(g.started&&!g.paused&&!g.mapOpen)tick(dt,now)}catch(e){console.error('missions',e)}render(time)};
+ const render=g.presentation.render.bind(g.presentation),cityOverlay=$('cityOverlay');let last=performance.now();
+ g.presentation.render=time=>{const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;
+  // Same gate and the same 50 ms step cap as the game's own update, so the mission clock never outruns the player.
+  try{if(g.started&&!g.paused&&!g.mapOpen&&cityOverlay?.classList.contains('hidden')!==false)tick(dt,now)}catch(e){console.error('missions',e)}render(time)};
 
  // Read-only snapshot for automated checks.
  window.spindleMissions={get state(){return{active:run?{id:def.id,index:run.index,stage:run.stage,status:run.status,elapsed:run.elapsed}:null,near:near?.id||null,waypoint,progress:JSON.parse(serializeProgress(progress)),cash:extras.state.cash,missions:defs.map(d=>({id:d.id,title:d.title,start:d.start,objectives:d.objectives.length}))}}};

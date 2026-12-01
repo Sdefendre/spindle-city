@@ -149,3 +149,11 @@ test('trimRoute moves the finish back along the road',()=>{
  assert.deepEqual(trimRoute(pts,999),[{x:0,y:0}]);
  assert.equal(trimRoute(pts,0),pts);
 });
+
+test('walking through a photo spot without stopping does not take the photo',()=>{
+ const r=startRun(scout);
+ // move 1 unit per 0.1 s through the 8-unit radius for 3 s: never still long enough
+ for(let i=0;i<30;i++)stepRun(scout,r,foot(44+i*.5,0),.1);
+ assert.equal(r.index,0);
+ run(scout,r,foot(50,0),1.6);assert.equal(r.index,1,'standing still then completes it');
+});

@@ -32,7 +32,7 @@ export function objectiveInfo(def,run,ctx=null){
 }
 
 function advance(def,run,events){
- run.index++;run.stage=0;run.hold=0;run.objElapsed=0;run.offVehicle=0;
+ run.index++;run.stage=0;run.hold=0;run.holdAt=null;run.objElapsed=0;run.offVehicle=0;
  if(run.index>=def.objectives.length){run.status='passed';events.push({type:'passed'})}
  else events.push({type:'objective',index:run.index});
 }
@@ -53,8 +53,9 @@ export function stepRun(def,run,ctx,dt){
   case 'enterVehicle':if(ctx.inVehicle)advance(def,run,events);break;
   case 'goto':{
    const inside=dist(ctx.pos,o.target)<=(o.radius??18)&&modeOk(o,ctx);
-   if(!inside){run.hold=0;break}
-   if(o.hold){run.hold+=dt;if(run.hold<o.hold)break}
+   if(!inside){run.hold=0;run.holdAt=null;break}
+   // the photo needs the player to stand still: any movement over half a metre restarts the hold
+   if(o.hold){if(!run.holdAt||dist(ctx.pos,run.holdAt)>.75){run.holdAt={x:ctx.pos.x,y:ctx.pos.y};run.hold=0}run.hold+=dt;if(run.hold<o.hold)break}
    advance(def,run,events);break}
   case 'deliver':{
    if(!ctx.inVehicle&&o.mode!=='any')break;
