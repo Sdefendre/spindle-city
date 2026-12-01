@@ -7,7 +7,7 @@ export const STARTERS=[
  {id:'morning-edition',title:'Morning Edition',kind:'Timed delivery',reward:250,unlocked:true,unlocks:['harbor-lights'],
   intro:'The print shop ran late. Grab today’s bundle and get it across downtown before the café opens.',
   passText:'Papers on the counter, coffee on the house.',
-  places:{'fall-river':['Fall River City Hall','Lizzie Borden House','Fall River Heritage State Park'],'new-bedford':['New Bedford City Hall','U.S. Custom House','State Pier']}},
+  places:{'fall-river':['Fall River City Hall','Lizzie Borden House','Battleship Cove'],'new-bedford':['New Bedford City Hall','U.S. Custom House','State Pier']}},
  {id:'harbor-lights',title:'Harbor Lights',kind:'Checkpoint drive',reward:400,unlocks:['field-notes'],
   intro:'A photographer wants the waterfront lit by headlights. Hit every checkpoint before the light changes.',
   passText:'Every frame in focus. The waterfront never looked better.',
@@ -20,7 +20,7 @@ export const STARTERS=[
 
 const M=1.5; // map units per metre
 // Timers: a fair pace with slack, so keyboard and touch players both make it.
-export const deliveryTime=units=>Math.round(units/M/7.5+30);
+export const deliveryTime=units=>Math.round(units/M/6.5+30);
 export const checkpointTime=units=>Math.round(units/M/8.5+25);
 
 // Pick named places for this city, falling back to other places so any city config works.

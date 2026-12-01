@@ -166,7 +166,10 @@ export function initMissions(g,extras){
   const t=currentTarget();if(t)objMarker.place(t);else objMarker.hide();
   const o=run&&def.objectives[run.index],nxt=o?.type==='checkpoints'?o.points[run.stage+1]:null;if(nxt)nextMarker.place(nxt);else nextMarker.hide();
   if(waypoint)wpMarker.place(waypoint);else wpMarker.hide();
-  for(const m of [objMarker,wpMarker,...startMarkers.values()]){m.mat.opacity=.2+.18*pulse;const s=1+.12*pulse;m.ring.scale.set(s,s,1)}
+  // pillars fade out as the player reaches them, so standing inside one never tints the screen
+  for(const m of [objMarker,nextMarker,wpMarker,...startMarkers.values()]){if(!m.grp.visible)continue;
+   const d=Math.hypot(m.grp.position.x-g.player.x*S,m.grp.position.z-g.player.y*S),fade=Math.min(1,Math.max(0,(d-6)/22));
+   m.mat.opacity=(.2+.18*pulse)*fade;const s=1+.12*pulse;m.ring.scale.set(s,s,1)}
   // interaction prompt (the game's own prompt pill)
   if(near||retry){const p=$('prompt');const txt=retry?(isTouch?'Tap Retry':'E · Retry '+retry.def.title):(isTouch?'Tap Start mission':'E · Start mission: '+near.title);if(p.textContent!==txt)p.textContent=txt}
   renderHud(now);

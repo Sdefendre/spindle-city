@@ -122,7 +122,7 @@ test('buildMissions uses named landmarks per city and falls back for unknown cit
  const plan=(a,b)=>({points:[{x:a.x,y:a.y},{x:b.x,y:b.y}],distance:Math.hypot(a.x-b.x,a.y-b.y)});
  const ms=buildMissions('fall-river',places,snap,plan);
  assert.deepEqual(ms.map(m=>m.id),STARTERS.map(s=>s.id));
- const me=ms[0];assert.equal(me.start.name,'Fall River City Hall');assert.equal(me.objectives[1].drop.name,'Fall River Heritage State Park');
+ const me=ms[0];assert.equal(me.start.name,'Fall River City Hall');assert.equal(me.objectives[1].drop.name,'Battleship Cove');
  assert.ok(me.objectives[1].timeLimit>30);
  const hl=ms[1];assert.ok(hl.objectives[2].points.length>=2&&hl.objectives[2].points.length<=10);
  for(const m of ms){assert.ok(m.objectives.length>=2);assert.ok(Number.isFinite(m.start.x));const r=startRun(m);assert.ok(objectiveInfo(m,r))}
