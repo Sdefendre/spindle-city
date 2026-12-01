@@ -26,6 +26,12 @@ test('ramming police is worse than a traffic hit', ()=>{
  const a=createWanted(),b=createWanted();addOffense(a,'traffic');addOffense(b,'police');assert.ok(b.heat>a.heat);
 });
 
+test('an offence during a cooled one-star pursuit keeps the star', ()=>{
+ const w=createWanted(1);w.heat=.8;addOffense(w,'traffic');assert.equal(w.stars,1);assert.ok(w.heat>7);
+ const ev=run(w,{seen:true,nearPolice:4,playerSpeed:0},BUST_TIME+.2);assert.ok(ev.includes('busted'),'pursuit still active');
+ const hi=createWanted(3);hi.heat=heatForStars(3)-10;addOffense(hi,'speeding',.1);assert.equal(hi.stars,3,'never lowered by an offence');
+});
+
 test('unknown offences and zero scale are ignored', ()=>{
  const w=createWanted();addOffense(w,'jaywalking');addOffense(w,'pedestrian',0);assert.equal(w.stars,0);
 });

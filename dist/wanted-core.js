@@ -42,7 +42,8 @@ export function addOffense(state,type,scale=1){
  const amount=(OFFENSES[type]??0)*scale;if(!(amount>0))return state.stars;
  // Any offence lifts at least to the next star threshold when currently clean.
  state.heat=clamp(Math.max(state.heat+amount,state.stars===0?STAR_HEAT[1]:0),0,100);
- state.stars=starsFor(state.heat);
+ // An offence never lowers the level (heat can sit just under a threshold while cooling).
+ state.stars=Math.max(state.stars,starsFor(state.heat),1);
  if(type!=='resist'){state.unseen=0;state.searching=false;state.alert=DISPATCH_TIME}
  return state.stars;
 }

@@ -15,6 +15,7 @@ export function initWanted(g){
  const M=1/S; // metres -> map units
  const params=new URLSearchParams(location.search),startStars=clamp(Math.round(Number(params.get('wanted'))||0),0,5);
  const state=W.createWanted(0);let startApplied=false;
+ const hardCap=()=>W.TIER_CAP[tier()]??W.TIER_CAP.high;
  const tier=()=>({high:'high',balanced:'balanced',mobile:'mobile'})[g.quality]||'high';
 
  // ---------- shared cruiser assets (built once)
@@ -80,12 +81,15 @@ export function initWanted(g){
   return best;
  }
  function spawnChase(){const p=roadSpot(70,140);if(!p)return false;activate(getCruiser(),p.x,p.y,p.heading,'chase');return true}
- function spawnRoadblock(){
+ // Roadblocks count toward the tier cap: at the cap, an unseen chasing cruiser is reassigned instead.
+ function spawnRoadblock(want){
   const v=g.vehicle;if(!v||Math.abs(v.velocity||0)<6)return false;
+  const live=active.filter(c=>c.mode!=='leave');let reuse=null;
+  if(live.length>=want||active.length>=hardCap()){reuse=live.filter(c=>c.mode==='chase'&&!c.seen).sort((a,b)=>distMap(b,player)-distMap(a,player))[0];if(!reuse)return false}
   const fx=Math.sin(v.heading),fy=Math.cos(v.heading),dist=clamp(Math.abs(v.velocity)*7,90,150)*M;
   const near=Geo.nearestRoad(player.x+fx*dist,player.y+fy*dist,true);if(!near?.r||Geo.blocked(near.x,near.y))return false;
   if(Math.hypot(near.x-player.x-fx*dist,near.y-player.y-fy*dist)>40*M)return false;
-  activate(getCruiser(),near.x,near.y,Math.PI/2-near.angle+Math.PI/2,'block');return true;
+  if(reuse)deactivate(reuse);activate(getCruiser(),near.x,near.y,Math.PI/2-near.angle+Math.PI/2,'block');return true;
  }
 
  // ---------- perception
@@ -212,7 +216,7 @@ body.cinematic #wantedHud{display:none!important}
   for(const p of crowd.pedestrians){if(p.knocked){if(!knocked.has(p)){knocked.add(p);if(g.vehicle)offense('pedestrian','Pedestrian down · police alerted')}}else if(knocked.size&&knocked.has(p))knocked.delete(p)}
   const v=g.vehicle,d=v?.drive;
   if(d&&d.collision==='vehicle'&&d.impact>=4&&clock-lastHit>1.2){lastHit=clock;
-   let hit=null,hd=Infinity;for(const c of cars){if(c===v)continue;const dd=distMap(c,v);if(dd<hd){hd=dd;hit=c}}
+   const hit=v.hitVehicle;
    if(hit?.police)offense('police','Rammed a police cruiser');else if(d.impact>=6)offense('traffic','Hard crash · police alerted');}
   if(v&&Math.abs(v.velocity||0)>25&&state.stars>0&&clock-lastSpeeding>5&&active.some(c=>c.seen&&distMap(c,player)*S<60)){lastSpeeding=clock;W.addOffense(state,'speeding')}
  }
@@ -227,9 +231,9 @@ body.cinematic #wantedHud{display:none!important}
   const stars=state.stars,want=W.maxCruisers(stars,tier());
   // spawn / despawn toward the wanted count
   const chasing=active.filter(c=>c.mode!=='leave');
-  spawnTimer-=dt;if(chasing.length<want&&spawnTimer<=0){spawnTimer=1.4;spawnChase()}
+  spawnTimer-=dt;if(chasing.length<want&&active.length<hardCap()&&spawnTimer<=0){spawnTimer=1.4;spawnChase()}
   if(chasing.length>want){const far=chasing.filter(c=>!c.seen||state.stars===0).sort((a,b)=>distMap(b,player)-distMap(a,player))[0];if(far)far.mode='leave'}
-  if(stars>=3){roadblockTimer-=dt;if(roadblockTimer<=0){roadblockTimer=spawnRoadblock()?22:3;}}
+  if(stars>=3){roadblockTimer-=dt;if(roadblockTimer<=0){roadblockTimer=spawnRoadblock(want)?22:3;}}
   // perception + driving
   let seen=false,nearest=Infinity,nearestCruiser=Infinity;
   for(const c of [...active]){
@@ -268,19 +272,23 @@ body.cinematic #wantedHud{display:none!important}
  }
 
  // freeze everything (incl. siren) while paused, on the map or before start
- const render=g.presentation.render.bind(g.presentation);let last=performance.now();
+ const render=g.presentation.render.bind(g.presentation);let last=performance.now(),lastLive=-1e9;
  g.presentation.render=time=>{const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;
   try{
    const cityOpen=!$('cityOverlay')?.classList.contains('hidden'),live=g.started&&!g.paused&&!g.mapOpen&&!cityOpen&&!document.hidden;
-   if(live){const t0=performance.now();tick(dt);api.tickMs+=(performance.now()-t0-api.tickMs)*.05}else siren.update(0,'wail',dt);
+   if(live){lastLive=now;const t0=performance.now();tick(dt);api.tickMs+=(performance.now()-t0-api.tickMs)*.05}else siren.update(0,'wail',dt);
    if((hudTimer-=dt)<=0){hudTimer=.5;placeHud()}drawHud(now/1000);
   }catch(e){console.error('wanted',e)}
   render(time)};
  addEventListener('resize',()=>{hudTimer=0});
+ // play3d skips presentation.render while paused, so this hook alone cannot silence the siren:
+ // a light watchdog mutes it whenever live pursuit frames stop arriving.
+ setInterval(()=>{if(performance.now()-lastLive>150)siren.update(0,'wail',.25)},200);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)siren.update(0,'wail',.25)});
 
  const api={tickMs:0,state,active,officers,pool,player,peds:()=>crowd.pedestrians,traffic:()=>cars.filter(c=>!c.police&&!c.parked&&c!==g.vehicle),vehicle:()=>g.vehicle,
   setStars(n){n=clamp(Math.round(n),0,5);if(!n){W.clearWanted(state);clearPursuit();return}state.heat=W.heatForStars(n);state.stars=n;state.searching=false;state.unseen=0;state.alert=W.DISPATCH_TIME;maxStarsReached=Math.max(maxStarsReached,n)},
-  spawnNow(){let n=0;while(active.filter(c=>c.mode!=='leave').length<W.maxCruisers(state.stars,tier())&&n++<10)spawnChase();return active.length}};
+  spawnNow(){let n=0;while(active.filter(c=>c.mode!=='leave').length<W.maxCruisers(state.stars,tier())&&active.length<hardCap()&&n++<10)spawnChase();return active.length}};
  // Debug/test handle (used by the ?wanted= screenshots and the perf measurement).
  globalThis.spindleWanted=api;
  return api;
