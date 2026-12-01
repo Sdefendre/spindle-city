@@ -1,0 +1,80 @@
+name: Feature request
+description: Propose a feature, a mission, or an improvement.
+title: "[feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [ROADMAP.md](https://github.com/Sdefendre/spindle-city/blob/main/ROADMAP.md) first. If your idea is already a roadmap item, comment on that issue instead of opening a new one.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve
+      description: Describe the player experience today and what is missing or annoying about it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should happen, from the player's point of view. Sketches welcome.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other ways to solve it, and why you prefer your proposal.
+
+  - type: dropdown
+    id: roadmap
+    attributes:
+      label: Roadmap area
+      options:
+        - Wave 1 (missions, police, open-source polish)
+        - Wave 2 (perf, settings, traffic, vehicles)
+        - Wave 3 (audio, weather, photo mode, side activities)
+        - Wave 4 (stretch)
+        - Showcase extras (docs, devlog, trailer)
+        - Not on the roadmap yet
+    validations:
+      required: true
+
+  - type: textarea
+    id: cost
+    attributes:
+      label: Mobile and performance impact
+      description: Does it add per-frame work, memory, textures or network requests? How should it scale on the mobile preset?
+    validations:
+      required: true
+
+  - type: textarea
+    id: licensing
+    attributes:
+      label: Assets and licensing
+      description: If this needs models, audio, textures or data, name the source and license (CC0, CC BY, MIT). Original and procedural is preferred. Write "none" if it needs no new assets.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Would you like to implement it?
+      options:
+        - label: Yes, and I have read CONTRIBUTING.md
+        - label: Yes, but I would need guidance
+        - label: No, I am only suggesting it
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: This is not a request to copy assets or branding from another game.
+          required: true

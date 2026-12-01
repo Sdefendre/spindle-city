@@ -86,3 +86,12 @@ test('acceleration boost is stronger forward while braking and reverse stay boun
  const reverse=car();run(reverse,{throttle:-1,boost:true},10);assert.ok(reverse.speed>=-6);
  run(boost,{throttle:1,boost:true,brake:1},4);assert.ok(boost.speed<.1,'brake overrides forward boost');
 });
+
+test('player-car wrapper: reports the car actually struck, not the nearest one',()=>{
+ // Map units. A cruiser dead ahead at (0,8); an untouched civilian alongside at (3.1,0) is closer by centre distance.
+ const pd=createPlayerDriving(fakeGeo(),{propColliders:[]}),v=mapCar({velocity:10});
+ const cruiser={x:0,y:8,heading:0,police:true},civilian={x:3.1,y:0,heading:0};let struck=null;
+ for(let i=0;i<60&&!struck;i++){pd.step(v,{throttle:1,maxSpeed:18},DT,[cruiser,civilian,v]);struck=v.hitVehicle}
+ assert.equal(struck,cruiser);
+ pd.step(v,{throttle:-1},DT,[cruiser,civilian,v]);assert.equal(v.hitVehicle,null,'cleared when nothing is hit');
+});

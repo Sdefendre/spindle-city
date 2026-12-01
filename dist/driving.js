@@ -19,9 +19,10 @@ function polygonsTouch(a,b){
 function circleTouch(x,z,heading,p){const dx=p.x-x,dz=p.z-z,c=Math.cos(heading),s=Math.sin(heading),a=dx*c-dz*s,b=dx*s+dz*c;return Math.hypot(a-clamp(a,-.96,.96),b-clamp(b,-2.38,2.38))<p.radius;}
 
 export function createCollisionWorld({buildings=[],props=[],blocked=null,allowsTunnel=null}={}){
- const buckets=new Map(),cell=32;
+ const buckets=new Map(),cell=32;let struck=null;
  for(const polygon of buildings){if(polygon.length<3)continue;const xs=polygon.map(p=>p.x),zs=polygon.map(p=>p.z);for(let x=Math.floor(Math.min(...xs)/cell);x<=Math.floor(Math.max(...xs)/cell);x++)for(let z=Math.floor(Math.min(...zs)/cell);z<=Math.floor(Math.max(...zs)/cell);z++){const key=x+','+z;if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(polygon);}}
- return {hits(x,z,heading,cars=[],ignore=null){
+ // struckCar: the car footprint behind the most recent 'vehicle' hit (cleared with clearStruck).
+ return {get struckCar(){return struck},clearStruck(){struck=null},hits(x,z,heading,cars=[],ignore=null){
   const corners=carCorners(x,z,heading),samples=[{x,z},...corners,...corners.map((p,i)=>({x:(p.x+corners[(i+1)%4].x)/2,z:(p.z+corners[(i+1)%4].z)/2}))];
   if(blocked&&samples.some(p=>blocked(p.x,p.z)))return 'boundary';
   if(!allowsTunnel?.(x,z)){
@@ -29,7 +30,7 @@ export function createCollisionWorld({buildings=[],props=[],blocked=null,allowsT
    for(const polygon of nearby)if(polygonsTouch(corners,polygon))return 'building';
   }
   for(const p of props)if(Math.hypot(p.x-x,p.z-z)<p.radius+3&&circleTouch(x,z,heading,p))return p.kind||'street object';
-  for(const car of cars){if(car===ignore||Math.hypot(car.x-x,car.z-z)>6)continue;if(polygonsTouch(corners,carCorners(car.x,car.z,car.heading)))return 'vehicle';}
+  for(const car of cars){if(car===ignore||Math.hypot(car.x-x,car.z-z)>6)continue;if(polygonsTouch(corners,carCorners(car.x,car.z,car.heading))){struck=car;return 'vehicle';}}
   return null;
  }};
 }

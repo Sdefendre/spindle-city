@@ -2,8 +2,9 @@ const city=window.activeCity;
 async function loadCity(){
  if(!window[city.mapKey])await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=city.mapAsset;script.onload=resolve;script.onerror=()=>reject(new Error('Could not load '+city.name+' map data.'));document.head.append(script)});
  window.CITY_DATA=window[city.mapKey];window.Geo=window.createGeography(window.CITY_DATA);
- document.title=`Tesla City Drive | ${city.name}`;
- document.querySelector('.brand h1').firstChild.nodeValue='TESLA';
+ const brandTitle=(city.brand||'SPINDLE CITY').replace(/\b\w+/g,w=>w[0]+w.slice(1).toLowerCase());
+ document.title=`${brandTitle} Drive | ${city.name}`;
+ document.querySelector('.brand h1').firstChild.nodeValue=city.brand||'SPINDLE CITY';
  document.querySelector('meta[name="description"]').content=`Walk ${city.name} at street level in 3D. Explore real mapped streets, landmarks and waterfront.`;
  document.getElementById('game').setAttribute('aria-label',`3D ${city.name} street-level exploration game`);
  document.querySelectorAll('[data-city-name]').forEach(el=>el.textContent=city.name);
