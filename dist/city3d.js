@@ -99,9 +99,9 @@ float rNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  function box(w,h,d,col,x=0,y=0,z=0,parent=scene){const m=new T.Mesh(new T.BoxGeometry(w,h,d),material(col));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m}
  // A restrained museum-ship silhouette at Battleship Cove, beside the mapped waterfront.
  const cove=Geo.data.pois.find(p=>p.name==='Battleship Cove'&&p.tags.tourism);if(cove){let x=cove.p[0]*S-18,z=cove.p[1]*S;let ship=new T.Group();ship.position.set(x,.3,z);ship.rotation.y=-.17;scene.add(ship);box(15,3.5,125,'#7d8b8b',0,1.5,0,ship);box(10,2.2,105,'#9aa5a1',0,4.2,0,ship);box(7,7,21,'#8a9997',0,8,0,ship);box(3,11,6,'#687c7c',0,13,0,ship);for(let t of [-40,39]){box(6,2,8,'#a1aaa5',0,6,t,ship);for(let k=-1;k<=1;k++)box(.32,.32,13,'#7d8d89',k*1.2,6.5,t-8,ship)}}
- const streetDetails=addStreetDetail(scene,Geo,lampHeadMat);
+ const streetDetails=addStreetDetail(scene,Geo);
  function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener('resize',resize);
- return{renderer,scene,camera,sun,wallMeshes,landmark,landmarkObjects,box,material,buildingCount,special,waterSurfaces,lampHeadMat,lampPoints:[...poles.map(p=>({x:p.x,y:5.85,z:p.z})),...streetDetails.lampPoints],propColliders:[...streetDetails.colliders,...treePts.map(p=>({x:p.x,z:p.z,radius:.18*p.s,kind:'tree'})),...poles.map(p=>({x:p.x,z:p.z,radius:.08,kind:'lamp post'}))]};
+ return{renderer,scene,camera,sun,wallMeshes,landmark,landmarkObjects,box,material,buildingCount,special,waterSurfaces,lampHeadMat,propColliders:[...streetDetails.colliders,...treePts.map(p=>({x:p.x,z:p.z,radius:.18*p.s,kind:'tree'})),...poles.map(p=>({x:p.x,z:p.z,radius:.08,kind:'lamp post'}))]};
 }
 // Shared traffic geometry keeps the richer silhouettes inexpensive across the city.
 const trafficParts=(()=>{

@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.js';
 const S=1/1.5;
-export function addStreetDetail(scene,Geo=window.Geo,lampHeadMat=null){
+export function addStreetDetail(scene,Geo=window.Geo){
  const batches=new Map(),colliders=[];
  function addBox(w,h,d,color,x,y,z,angle=0){
   if(!batches.has(color))batches.set(color,{geometry:new T.BoxGeometry(1,1,1),material:new T.MeshStandardMaterial({color,roughness:color==='#9e9f98'?.92:.84,metalness:color==='#404b4a'||color==='#687075'?.55:0}),items:[]});
@@ -50,7 +50,7 @@ export function addStreetDetail(scene,Geo=window.Geo,lampHeadMat=null){
      const off=r.width*S/2+1.2,x=p.x*S+nx*off*side,z=p.y*S+nz*off*side;
      if(!Geo.blocked(x/S,z/S)){
       const yaw=Math.PI/2-p.angle;
-      poleItems.push({x,z,yaw,nx:nx*side,nz:nz*side});
+      poleItems.push({x,z,yaw});
       crossarmItems.push({x,z,yaw,nx,nz});
       if(poleItems.length%4===0)transformerItems.push({x:x-nx*side*.24,z:z-nz*side*.24,yaw});
       colliders.push({x,z,radius:.18,kind:'utility pole'});
@@ -122,7 +122,6 @@ export function addStreetDetail(scene,Geo=window.Geo,lampHeadMat=null){
   mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
  }
  // Instanced wooden utility poles, crossarms, pole transformers, and overhead lines.
- const lampPoints=[];
  if(poleItems.length){
   const wood=new T.MeshStandardMaterial({color:'#4c4036',roughness:.95});
   const poleMesh=new T.InstancedMesh(new T.CylinderGeometry(.11,.16,9.2,7),wood,poleItems.length);
@@ -131,18 +130,6 @@ export function addStreetDetail(scene,Geo=window.Geo,lampHeadMat=null){
   const armMesh=new T.InstancedMesh(new T.BoxGeometry(1.85,.12,.12),wood,crossarmItems.length);
   for(let i=0;i<crossarmItems.length;i++){o.position.set(crossarmItems[i].x,8.48,crossarmItems[i].z);o.rotation.set(0,crossarmItems[i].yaw,0);o.scale.set(1,1,1);o.updateMatrix();armMesh.setMatrixAt(i,o.matrix)}
   armMesh.castShadow=true;scene.add(armMesh);
-  // Streetlight mast arms and cobra-head fixtures mounted on utility poles facing the road.
-  const mastMat=new T.MeshStandardMaterial({color:'#6e757a',metalness:.6,roughness:.45});
-  const mastMesh=new T.InstancedMesh(new T.BoxGeometry(1.1,.055,.055),mastMat,poleItems.length);
-  const headMat=lampHeadMat||new T.MeshStandardMaterial({color:'#e5e3c6',emissive:'#ffd9a0',emissiveIntensity:.2,roughness:.86});
-  const headMesh=new T.InstancedMesh(new T.BoxGeometry(.52,.13,.24),headMat,poleItems.length);
-  for(let i=0;i<poleItems.length;i++){
-   const p=poleItems[i],lx=p.x-p.nx*1.05,lz=p.z-p.nz*1.05;
-   o.position.set(p.x-p.nx*.55,6.22,p.z-p.nz*.55);o.rotation.set(0,p.yaw,0);o.scale.set(1,1,1);o.updateMatrix();mastMesh.setMatrixAt(i,o.matrix);
-   o.position.set(lx,6.18,lz);o.rotation.set(0,p.yaw,0);o.scale.set(1,1,1);o.updateMatrix();headMesh.setMatrixAt(i,o.matrix);
-   lampPoints.push({x:lx,y:6.18,z:lz});
-  }
-  mastMesh.castShadow=true;scene.add(mastMesh);scene.add(headMesh);
  }
  if(transformerItems.length){
   const trMesh=new T.InstancedMesh(new T.CylinderGeometry(.22,.22,.78,8),new T.MeshStandardMaterial({color:'#6e7478',roughness:.62,metalness:.35}),transformerItems.length);
@@ -171,5 +158,5 @@ export function addStreetDetail(scene,Geo=window.Geo,lampHeadMat=null){
   for(let i=0;i<stopSigns.length;i++){o.position.set(stopSigns[i].x,2.35,stopSigns[i].z);o.rotation.set(0,stopSigns[i].angle,0);o.scale.set(1,1,1);o.updateMatrix();signMesh.setMatrixAt(i,o.matrix)}
   signMesh.castShadow=true;scene.add(signMesh);
  }
- return{colliders,lampPoints};
+ return{colliders};
 }
