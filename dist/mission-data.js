@@ -43,6 +43,16 @@ export function sampleRoute(points,spacing,max){
  const step=(out.length-1)/(max-1);return Array.from({length:max},(_,i)=>out[Math.round(i*step)]);
 }
 
+// Cut `back` map units off the end of a route, so finish lines sit on the approach road
+// instead of the very end of a mapped street (often a dead end, plaza or pier gate).
+export function trimRoute(points,back){
+ if(!points?.length||back<=0)return points||[];let left=back;
+ for(let i=points.length-1;i>0;i--){const a=points[i-1],b=points[i],len=Math.hypot(b.x-a.x,b.y-a.y);
+  if(len>=left){const t=(len-left)/len;return [...points.slice(0,i),{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}]}left-=len}
+ return [points[0]];
+}
+const APPROACH=120;
+
 // snap(place) -> {x,y} on a drivable road; plan(a,b) -> {points,distance}|null
 export function buildMissions(cityId,places,snap,plan){
  const at=p=>({...snap(p),name:p.name}),out=[];
@@ -52,6 +62,7 @@ export function buildMissions(cityId,places,snap,plan){
   if(s.id==='morning-edition'){
    const [start,pick,drop]=ps.map(at);if(!drop)continue;
    const leg=plan(pick,drop),units=leg?.distance??Math.hypot(drop.x-pick.x,drop.y-pick.y)*1.4;
+   if(leg?.points?.length>1&&leg.distance>APPROACH*3){const end=trimRoute(leg.points,APPROACH).at(-1);Object.assign(drop,{x:end.x,y:end.y})}
    out.push({...base,start,objectives:[
     {type:'enterVehicle',text:'Get in a car'},
     {type:'deliver',pickup:pick,drop,radius:20,mode:'vehicle',pickupText:`Collect the bundle at ${pick.name}`,dropText:`Deliver to ${drop.name}`,timeLimit:deliveryTime(units),failOnExitVehicle:12}
@@ -60,7 +71,7 @@ export function buildMissions(cityId,places,snap,plan){
    const [start,...via]=ps.map(at);const pts=[];let units=0;let from=start;
    for(const v of via){const leg=plan(from,v);if(!leg)continue;pts.push(...(pts.length?leg.points.slice(1):leg.points));units+=leg.distance;from=v}
    if(pts.length<2)continue;
-   const points=sampleRoute(pts,170,10);
+   const points=sampleRoute(units>APPROACH*3?trimRoute(pts,APPROACH):pts,170,10);
    out.push({...base,start,objectives:[
     {type:'enterVehicle',text:'Get in a car'},
     {type:'goto',target:start,radius:24,mode:'vehicle',text:'Line up at the start'},

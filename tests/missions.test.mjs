@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {startRun,stepRun,objectiveInfo,createProgress,completeMission,serializeProgress,parseProgress,isUnlocked,saveKey,SAVE_VERSION,formatTime} from '../dist/mission-core.js';
-import {buildMissions,sampleRoute,pickPlaces,STARTERS} from '../dist/mission-data.js';
+import {buildMissions,sampleRoute,pickPlaces,trimRoute,STARTERS} from '../dist/mission-data.js';
 
 const foot=(x,y)=>({pos:{x,y},inVehicle:false,vehicleDestroyed:false});
 const car=(x,y)=>({pos:{x,y},inVehicle:true,vehicleDestroyed:false});
@@ -140,4 +140,12 @@ test('a mission that cannot be routed is skipped and its unlock passes along the
  assert.ok(!ms.some(m=>m.id==='harbor-lights'));
  assert.deepEqual(ms.find(m=>m.id==='morning-edition').unlocks,['field-notes']);
  assert.ok(ms.find(m=>m.id==='morning-edition').unlocked);
+});
+
+test('trimRoute moves the finish back along the road',()=>{
+ const pts=[{x:0,y:0},{x:100,y:0},{x:100,y:100}];
+ assert.deepEqual(trimRoute(pts,40).at(-1),{x:100,y:60});
+ assert.deepEqual(trimRoute(pts,150).at(-1),{x:50,y:0});
+ assert.deepEqual(trimRoute(pts,999),[{x:0,y:0}]);
+ assert.equal(trimRoute(pts,0),pts);
 });
