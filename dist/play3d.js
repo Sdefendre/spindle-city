@@ -21,7 +21,7 @@ try{city=buildCity(canvas,Geo)}catch(e){$('play').disabled=true;$('play').textCo
 // additional destination gets its own independent local progress record.
 const {renderer,scene,camera,sun}=city,character=makeDetailedCharacter(scene),mini=$('mini').getContext('2d'),S=1/1.5,KEY=config.id==='fall-river'?'spindle-city-real-map-v2':'spindle-city-real-map-v3:'+config.id;
 const presentation=makePresentation(renderer,scene,camera),cockpit=makeCockpit(scene,camera),playerDriving=createPlayerDriving(Geo,city),driveFeel=createDriveFeel(camera);let lastHardHit=-9;
-presentation.setLamps(city.propColliders.filter(p=>p.kind==='lamp post'||p.kind==='utility pole').map(p=>({x:p.x,y:p.kind==='lamp post'?5.85:6.2,z:p.z})));
+presentation.setLamps(city.lampPoints||city.propColliders.filter(p=>p.kind==='lamp post').map(p=>({x:p.x,y:5.85,z:p.z})));
 const audioEngine=createDrivingAudio();let soundOn=true,mapStreet=false,mapPreview=null,touchThrottle=0,touchBrake=0,touchReverse=false,touchBoost=0,mapDrawTime=0;
 try{soundOn=localStorage.getItem('tesla-city-sound')!=='off'}catch{}audioEngine.setMuted(!soundOn);
 let graphicsMode='auto';try{graphicsMode=localStorage.getItem('tesla-city-graphics')||'auto'}catch{}
