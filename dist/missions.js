@@ -82,7 +82,7 @@ export function initMissions(g,extras){
  function marker(color,radius,height){
   const grp=new T.Group(),mat=new T.MeshBasicMaterial({color,transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide,fog:false});
   const pillar=new T.Mesh(new T.CylinderGeometry(radius,radius,height,20,1,true),mat);pillar.position.y=height/2;
-  const ring=new T.Mesh(new T.RingGeometry(radius*1.05,radius*1.45,32),new T.MeshBasicMaterial({color,transparent:true,opacity:.75,depthWrite:false,side:T.DoubleSide,fog:false}));
+  const ring=new T.Mesh(new T.RingGeometry(radius*1.05,radius*1.45,32),new T.MeshBasicMaterial({color,transparent:true,opacity:.5,depthWrite:false,side:T.DoubleSide,fog:false}));
   ring.rotation.x=-Math.PI/2;ring.position.y=.22;grp.add(pillar,ring);grp.visible=false;grp.renderOrder=3;scene.add(grp);
   return {grp,mat,ring,place(p){grp.position.set(p.x*S,0,p.y*S);grp.visible=true},hide(){grp.visible=false}};
  }
@@ -204,7 +204,8 @@ export function initMissions(g,extras){
    const m={x:(cx-bigT.ox)/bigT.scale,y:(cy-bigT.oy)/bigT.scale};
    if(waypoint&&Math.hypot((waypoint.x-m.x)*bigT.scale,(waypoint.y-m.y)*bigT.scale-10)<18){setWaypoint(null);toast('Waypoint cleared');return}
    if(m.x<0||m.y<0||m.x>Geo.W||m.y>Geo.H)return;
-   const s=snap(m);setWaypoint({x:s.x,y:s.y});
+   // waypoints always land on the nearest drivable road, even when the tap was on water or a park
+   const road=Geo.nearestRoad(m.x,m.y,true),s=road&&Number.isFinite(road.distance)?{x:road.x,y:road.y}:snap(m);setWaypoint({x:s.x,y:s.y});
   });
   const tabs=toggle?.parentElement;
   if(tabs){const b=document.createElement('button');b.id='waypointClear';b.type='button';b.textContent='Clear waypoint';b.onclick=()=>{setWaypoint(null);toast('Waypoint cleared')};tabs.prepend(b)}
