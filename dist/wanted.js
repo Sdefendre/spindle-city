@@ -269,13 +269,13 @@ body.cinematic #wantedHud{display:none!important}
  g.presentation.render=time=>{const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;
   try{
    const cityOpen=!$('cityOverlay')?.classList.contains('hidden'),live=g.started&&!g.paused&&!g.mapOpen&&!cityOpen&&!document.hidden;
-   if(live)tick(dt);else siren.update(0,'wail',dt);
+   if(live){const t0=performance.now();tick(dt);api.tickMs+=(performance.now()-t0-api.tickMs)*.05}else siren.update(0,'wail',dt);
    if((hudTimer-=dt)<=0){hudTimer=.5;placeHud()}drawHud(now/1000);
   }catch(e){console.error('wanted',e)}
   render(time)};
  addEventListener('resize',()=>{hudTimer=0});
 
- const api={state,active,officers,pool,player,peds:()=>crowd.pedestrians,
+ const api={tickMs:0,state,active,officers,pool,player,peds:()=>crowd.pedestrians,traffic:()=>cars.filter(c=>!c.police&&!c.parked&&c!==g.vehicle),vehicle:()=>g.vehicle,
   setStars(n){n=clamp(Math.round(n),0,5);if(!n){W.clearWanted(state);clearPursuit();return}state.heat=W.heatForStars(n);state.stars=n;state.searching=false;state.unseen=0;state.alert=W.DISPATCH_TIME;maxStarsReached=Math.max(maxStarsReached,n)},
   spawnNow(){let n=0;while(active.filter(c=>c.mode!=='leave').length<W.maxCruisers(state.stars,tier())&&n++<10)spawnChase();return active.length}};
  // Debug/test handle (used by the ?wanted= screenshots and the perf measurement).
