@@ -1,0 +1,48 @@
+name: CI
+
+# Syntax-checks every shipped module and runs the unit tests. No dependencies are
+# installed: dist/ is the source and the tests use only node:test.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Syntax and tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Node version
+        run: node --version
+
+      - name: Syntax check shipped modules and tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(git ls-files 'dist/*' 'tests/*' | grep -E '\.(m?js)$' | grep -v '^dist/vendor/')
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No JavaScript files matched; check the pathspec." >&2
+            exit 1
+          fi
+          for file in "${files[@]}"; do
+            node --check "$file"
+          done
+          echo "Syntax OK for ${#files[@]} files."
+
+      - name: Unit tests
+        run: node --test tests/*.mjs

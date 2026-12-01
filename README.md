@@ -1,86 +1,152 @@
 # Spindle City
 
-Static HTML/Canvas/Three.js city exploration game. Serve `dist/` with any static web server.
+**An open-source browser game about walking, driving and getting to know two real New England cities.**
 
-## Geography
+[Play it now](https://sdefendre.github.io/spindle-city/) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Credits](CREDITS.md) · [Issues](https://github.com/Sdefendre/spindle-city/issues)
 
-`dist/assets/city-map.js` contains projected OpenStreetMap street polylines, building footprints, parks, coastline and water geometry downloaded on October 21, 2026. Bounds: west -71.172, south 41.685, east -71.135, north 41.725. This covers downtown, the waterfront and the South End, not the entire Fall River municipality. North is up. Geometry uses a local equirectangular projection and one consistent scale. Road widths, architecture textures, character scale, traffic behavior and elevation are game approximations; this is not a navigation tool or a photoreal reconstruction. OSM geometry can contain omissions and older edits.
+[![CI](https://github.com/Sdefendre/spindle-city/actions/workflows/ci.yml/badge.svg)](https://github.com/Sdefendre/spindle-city/actions/workflows/ci.yml)
 
-`geography.js` renders the geometry and applies polygon collisions to buildings and water, allowing bridge crossings and mapped tunnel roads. Landmark source coordinates remain recorded separately from their nearest accessible interaction positions. Cars and pedestrians follow real road segments; ambient routes repeat within their segments. Discoveries persist locally under a version-specific key.
+![Spindle City at night: a brick street lit by streetlights, HUD hidden](docs/evidence/night-lights/after/desktop.png)
 
-Map data © OpenStreetMap contributors, under ODbL: https://www.openstreetmap.org/copyright . Compact source data and provenance are included in the deployed assets. `scripts/prepare-map.py` rebuilds these assets from OSM API XML extracts in ignored `data/`. The four bounding-box extracts plus the full Taunton water relation were used. Source query and originals remain locally in that ignored directory.
+Spindle City is a static Three.js game set on real OpenStreetMap streets in Fall River and New Bedford, Massachusetts. Walk the sidewalks, get into a white electric SUV, drive the mapped roads, follow a GPS route, run courier jobs and watch the city go from daylight to streetlights. There is no build step, no bundler and no server: `dist/` is the source, and any static file host can serve it.
 
-Character sprite image supplied/generated in the originating conversation. Controls: WASD/arrows, Shift to sprint, E enter/exit or inspect, M map, Esc pause. Touch joystick and action buttons available on touch devices.
+The live build still carries its original working title, *Tesla City Drive*. Inside the game the Fall River play space is branded **Spindle City** and New Bedford is **Harbor City**. Both are original game worlds assembled from public map data, not ports or recreations of an existing game.
 
-## 3D street-level version
+![Driving the white electric SUV through downtown Fall River in third person](docs/evidence/web-streetview/after/02_driving_3p.jpg)
 
-The main entry is now `entry3d.js` → `play3d.js` and `city3d.js`, using locally vendored Three.js 0.180.0 (MIT license included). Buildings are meshes from the original mapped footprints. Tagged building levels/heights are used when present; otherwise game heights are inferred. Window/brick façades and the museum-ship silhouette are modeled, not photographs or surveyed replicas. Terrain and road elevation remain simplified. The character is an animated 3D interpretation of the original bald, bearded character in tan clothing, not the original flat sprite.
+## Honest status
 
-WASD walks relative to the camera. Shift runs. Drag the view or use left/right arrow keys to turn. V switches between third-person and first-person. E enters/exits a nearby car. While driving, W/S accelerate/reverse and A/D steer. M opens the geographic map; Escape pauses. Discoveries from the mapped 2D version are retained. The mini map shows the local area. Touch devices use a left movement stick and drag the scene to look.
+This is a playable prototype, not a finished game. What is missing is listed in the [roadmap](ROADMAP.md) rather than implied away:
 
-WebGL 2 is required; the start screen reports a browser graphics failure instead of offering a nonfunctional start button. Geometry is batched by neighborhood chunk, and repeated trees and lamp posts use instanced meshes. All runtime libraries are served with the game. OSM attribution remains visible.
+- There is no damage model, no wanted level, no police and no mission chain yet (Wave 1).
+- Traffic does not obey signals or turn at junctions; auto drive follows a road graph and does not model turn restrictions.
+- Buildings are exterior-only; there are no interiors.
+- No frame rate or device performance is claimed anywhere in this repo. Measure it yourself with `?lights=off` and the quality presets.
+- The controller mapping has unit tests but has not been checked against physical hardware in this repo.
 
-## Reference-based architecture and graphics
+## Features
 
-`architecture.js` replaces the original single repeating facade with separate brick, stone, clapboard, roof and reflective-glass batches. Academy Building has four-story Gothic window arches, stone bands and green awnings. Government Center has an elevated concrete base, inset glazing and upper sun fins. The Borden House has green clapboard, shutters, a gable roof and an entrance. The courthouse follows its curved mapped footprint with modern glazing; mill facades use their own window rhythms. Remaining buildings use regional families, not verified individual replicas. Tagged dimensions are used where available; heights, panels and finer details remain approximated. Terrain and highway elevation are still simplified.
+| Area | What works today |
+| --- | --- |
+| Two cities | Fall River and New Bedford, each a separate bounded OSM extract with streets, footprints, parks, coastline and water. Switching cities reloads the map and keeps separate discovery saves. |
+| On foot | Third- and first-person walking, camera-relative movement, sprint, drag or arrow-key look, wheel zoom, building/water/prop collisions. |
+| Driving | Enter and exit the car, fixed-step bicycle model with swept-box collision, 27 m/s on highways and 18 m/s elsewhere, hard brake, reverse, boost with a recharge meter. |
+| Car feel | Speed-linked chase camera and FOV, body roll and pitch, brake and reverse lights, impact shake, all disabled under `prefers-reduced-motion`. |
+| Traffic | Ambient cars ease to a cruise speed, keep to the right-hand lane and stop for the player or a car ahead, then pull away. |
+| Pedestrians | Sidewalk crowds with recycling around the player, plus cannon-es knock-down physics and up to three rigged MakeHuman-derived models. |
+| Navigation | Minimap, full driving display, seven landmarks per city, discovery progress saved locally, highway access buttons, auto drive over a directed road graph. |
+| Courier jobs | Pick up at an orange beacon, deliver to a green one before the timer ends, get paid, keep the cash in local storage. |
+| Time of day | A 20-minute game day, `N` skips three hours, night streetlights run as a deferred screen-space pass (`?lights=off` to compare). |
+| Input | Keyboard, touch (stick, pedals, gear, boost, run, interact) and W3C standard gamepads. |
+| Presentation | Quality presets (auto / high / balanced / mobile), contact AO, optics pass, filmic tonemapping, `C` for a HUD-free cinematic view. |
+| Install | Web manifest and service worker for an installable Home Screen app. The shell is cached; models, maps and audio are not, so it is not fully offline. |
 
-Photographic CC0 Poly Haven textures supply brick color and normal maps, asphalt and concrete. A CC0 sunset HDR environment supplies reflections/lighting; it is not used as a foreign city background. Sources, usage and limits are recorded in `dist/assets/visual-sources.json`; these are reference links, not copied photo facades. Three.js HDRLoader is vendored with the same MIT license. The map provides direct street-side visits to six architectural locations.
+More screenshots and clips live in [`docs/evidence/`](docs/evidence/).
 
-The starter car is an original white Tesla Model Y-inspired mesh with a glass canopy, mirrors, dark trim, wheels, light bars and badging. Normal traffic stays separate. Enter, steer, reverse, exit and first-person behavior use the existing game controls. The vehicle is an approximation, not an official manufacturer CAD model.
+## Controls
 
-## Realism pass
+### Keyboard
 
-`character.js` adds a proportioned articulated character rig, elbows/knees, gait blending, collar, pockets, seams, fabric bump detail and a fuller face while preserving the original bald/bearded tan-outfit design. The player uses the detailed variant; nearby pedestrians use the lighter variant. These are original procedural models, not scanned humans.
+| Key | On foot | In a car |
+| --- | --- | --- |
+| `W` `A` `S` `D` | walk and strafe | throttle, steer, brake and reverse |
+| `↑` `↓` | walk forward and back | throttle and brake |
+| `←` `→` | turn the view | turn the view |
+| `Shift` | sprint | boost while the meter lasts |
+| `Space` | — | hard brake |
+| `E` | get into the nearby car, inspect a landmark | step out |
+| `V` | third person ↔ first person | chase camera ↔ cockpit |
+| `M` | open or close the map | open or close the map |
+| `F` | open the map to pick an auto-drive destination | start or cancel auto drive |
+| `G` | cycle the GPS target through the city's landmarks | same |
+| `N` | skip three hours | same |
+| `C` | hide or show the HUD (cinematic) | same |
+| `Esc` | close a panel, otherwise pause | same |
+| Drag / wheel | look around / zoom the chase camera | same |
 
-`presentation.js` renders through a multisampled target with depth-based ambient occlusion, restrained highlight diffusion, filmic color mapping and a subtle vignette. High enables the depth pass; Balanced reduces rendering resolution and disables it. These settings are in the pause menu. C toggles cinematic HUD visibility. At night, the same fullscreen pass runs a deferred-style screen-space streetlight pass over the nearest lamp posts (up to 32 on High, 16 on Balanced, 8 on Mobile) using reconstructed view positions and normals with windowed inverse-square falloff and an analytic in-scatter haze halo; daytime frames skip the pass completely, and `?lights=off` disables it for performance comparisons. No device-performance or frame-rate claims are made.
+### Touch
 
-`street-detail.js` adds instanced curbs, benches, bins, hydrants, drains and intersection crosswalk markings around downtown. These street-furniture placements are visual approximations, not surveyed fixtures. Curbs crossing another mapped drivable road are omitted. Pedestrian paths render below drivable roads to avoid coplanar flickering artifacts.
+| Control | Action |
+| --- | --- |
+| Left stick | walk or steer |
+| Drag the scene | look around |
+| `GO` (hold) | accelerate |
+| `BRAKE` (hold) | brake; stop first, then `D`/`R` to change direction |
+| `BOOST` (hold) | boost |
+| `RUN` (hold) | sprint on foot |
+| `DRIVE` | get in or step out |
 
-The Model Y body uses a smoothed longitudinal loft and wheel-arch cutouts. Car steering now depends on wheelbase and speed, Space brakes, and coasting models gentle regenerative deceleration. Character collisions include vehicles and street furniture. A movement-return bug that reported motion on a blocked zero-length axis was corrected. Pedestrians become visible again after returning to valid sidewalk positions.
+### Gamepad
 
-Validation for this pass: JavaScript syntax checks; local browser startup with no console errors; third-person walking, entering the Tesla, driving, braking to a stop, steering, exit, first-person movement, pause/resume, Balanced selection and cinematic HUD toggle. Existing real-map architecture, map shortcuts, public no-login access and discoveries are retained. Full city photogrammetry, surveyed terrain elevation, interiors, production game AI and AAA character assets remain outside this prototype.
-
-## Two-city driving and pedestrians
-
-The game offers separate Fall River and New Bedford destinations. New Bedford covers a bounded downtown, historic district and waterfront extract; it is not the full city. City selection reloads the chosen map and keeps separate local discovery records. There is no continuous road trip between cities. Map geometry is © OpenStreetMap contributors under ODbL; the New Bedford extract and harbor relation source are recorded in `dist/assets/new-bedford-map-source.json`.
-
-The I-195 access button in Fall River and Route 18 access button in New Bedford move the player and car to mapped highway segments. The map's terrain and road elevations are simplified. V switches to first-person; in the white Model Y that view includes an original dashboard, steering wheel and center display. The Model Y remains an approximation, with animated wheels and steering.
-
-Auto drive is a game-only prototype. While in a car, open Auto drive or press F, pick a landmark on the map, and start the route. The planner follows a directed graph derived from mapped road geometry; it does not model all turn restrictions, traffic signals, lanes, road elevations, or real Tesla Full Self-Driving. It can stop if a route is blocked; steering, accelerating, braking or F returns control to the player. Some destinations may not be reachable in the bounded map extract.
-
-Nearby pedestrians use varied appearances and movement. Up to three use locally hosted, rigged MakeHuman-derived models generated with Ara 3D Gen; the rest use lighter procedural figures. Character and CMU motion notices are bundled under `dist/assets/models/npcs/`. Braga Bridge and New Bedford's Custom House have original reference-inspired geometry; they are interpretations rather than surveyed 3D models.
-
-## Controller and detailed Model Y
-
-**Controller.** Plug in or pair a controller, then press any button. Browsers only show a gamepad after you press something. The game only accepts the W3C `standard` mapping (Xbox/PlayStation layouts in current Chrome, Edge and Safari). If your controller uses a non-standard mapping, the start screen and pause panel say so and the controller is ignored.
+The game accepts only the W3C `standard` mapping (Xbox and PlayStation layouts in current Chrome, Edge and Safari). Plug in or pair a controller, then press a button: browsers hide gamepads until then. A non-standard mapping is reported on the start screen and in the pause panel, and the controller is ignored.
 
 | Input | Action |
 | --- | --- |
-| Left stick | walk / steer |
+| Left stick | walk or steer |
 | Right stick | look (the car camera stops auto-following for 1.5 s) |
 | RT / R2 | accelerate |
-| LT / L2 | brake; keep holding once stopped to reverse (release to switch back to braking) |
-| A / ✕ | interact, enter or exit the car; confirm in menus (starts the game from the title screen) |
-| B / ○ | close or back in menus |
+| LT / L2 | brake; hold once stopped to reverse |
+| A / ✕ | interact, enter or exit the car, confirm in menus |
+| B / ○ | close or back |
 | X / □ · Y / △ | camera view · map |
 | L3 · Start / Options | sprint · pause and resume |
-| D-pad | move menu focus; ◀ ▶ change the focused list (graphics, destination) |
+| D-pad | menu focus; ◀ ▶ change the focused list |
+| Left stick fully forward | boost while driving |
 
-Any stick or trigger input cancels auto drive. When a controller connects or reconnects, when an overlay opens or closes, and on pause, the game ignores the controller until every stick, trigger and button is released. A disconnect or a hidden tab stops all motion, including auto drive, and pauses the game. The game never resumes on its own. `node --test tests/` covers the mapping logic only. It has not been checked against physical controller hardware.
+Any stick or trigger input cancels auto drive. After a connect, reconnect, overlay change or pause, the controller is ignored until every input is released. A disconnect or hidden tab stops all motion and pauses the game, which never resumes on its own.
 
-**Model Y.** The parked white car is "Tesla Model Y 2021" by 763468712 (CC BY 4.0; see `CREDITS.md` and `dist/assets/models/tesla-model-y/LICENSE.txt`). The geometry was simplified locally, and the paint, glass, tyres and trim were re-tuned at runtime to pearl white. It shows the 2021 exterior, not the 2025 "Juniper" refresh. The procedural car appears first and stays in place if the GLB fails to load. The first-person view still uses the procedural cockpit, not the model's interior.
+## Tech stack
 
-## Driving model and traffic
+| Layer | What is used |
+| --- | --- |
+| Renderer | Three.js r180, vendored in `dist/vendor/` (MIT), with GLTFLoader, HDRLoader and RGBELoader |
+| Physics | cannon-es, vendored in `dist/vendor/` (MIT), for pedestrian knock-downs |
+| Map data | OpenStreetMap, ODbL, prepared offline by `scripts/prepare-map.py` into compact JS assets |
+| App code | Plain ES modules and Canvas 2D. No bundler, no package.json, no framework |
+| Audio | WebAudio synthesis for the car and road, plus licensed clips on the deployed site |
+| PWA | `manifest.webmanifest` and a hand-written service worker |
+| Tests | The Node.js built-in test runner (`node:test`) |
 
-**Player car.** Manual driving now uses `driving.js`: a fixed-step bicycle model in metres with a swept, oriented car-sized box. `player-car.js` builds its collision world once per city from the mapped building footprints, street-furniture colliders and `Geo.blocked` (shoreline, map edge, bridge crossings). Roads tagged as tunnels, culverts or building passages still pass under footprints, using the same rule as `geography.js`. Top speeds are unchanged: 27 m/s (60 MPH) on motorways, motorway links and trunk roads, 18 m/s (40 MPH) elsewhere. Leaving a faster road eases the car down rather than snapping its speed. Space is a hard brake. S, or LT once stopped, reverses to about 13 MPH. A collision stops the car at the point of contact; reverse or steer away to continue. A car that starts a frame already overlapping something only checks its centre point until it is clear, so it cannot get stuck. There is no damage model. Auto drive keeps its simpler route follower.
+Everything runs client-side. There is no backend, no account and no telemetry.
 
-**Traffic.** Ambient cars ease up to a cruise speed and slow to a stop for the player (on foot or in a car) or another car in their lane ahead. Things behind them or on the pavement do not stop them. They pull away again once the lane clears. Cars drive in the right-hand lane of the mapped centreline, so oncoming cars on the same road pass beside each other. The parked Model Y now starts at the right-hand curb. Traffic does not follow signals, turn at junctions or avoid pedestrians other than the player. A car stopped behind a stationary player just waits.
+## Architecture
 
-**Feel.** In the third-person driving view the chase camera pulls back a little and the field of view widens by up to 10° with speed. Both return to normal on foot or in first person. The body rolls and pitches slightly with cornering and acceleration. Only the body moves; the wheels and collision box stay put. Brake and reversing lights brighten on both the procedural and the detailed Model Y, and traffic shows brake lights when stopping. Impacts shake the camera in proportion to speed, and hard hits (about 18 MPH and up) show a notice. With `prefers-reduced-motion` set, the FOV change and the shake are off.
+`dist/` is both the source and the deployable site. `index.html` loads three classic scripts (`cities.js`, `geography.js`, `app.js`), then `entry3d.js` as a module; that boots the city and imports the rest.
 
-**Hooks.** While driving, the current vehicle carries `vehicle.drive = {speed, acceleration, lateral, impact, collision, braking, reversing, auto}` (metres and seconds; `impact` is the speed at contact, `collision` names what was hit). It is `null` after stepping out. Ambient cars expose `speed`, `braking` and `waiting` (seconds stopped behind something).
+| Module | Responsibility |
+| --- | --- |
+| `entry3d.js` | Boot: loads the selected city's map script, builds `Geo`, imports the game. |
+| `cities.js` | Per-city config: map asset, spawn, landmarks, highway access, branding. |
+| `geography.js` | `Geo`: parses map data, road and landmark lookup, `blocked()` polygon tests. |
+| `play3d.js` | Main loop and glue: input, camera, character, car enter/exit, HUD, map, pause. |
+| `city3d.js` | Builds the 3D city (terrain, roads, buildings, water, lamps, sky); re-exports Three. |
+| `architecture.js` | Façade batches (brick, stone, clapboard, glass) and named landmark buildings. |
+| `street-detail.js` | Instanced curbs, benches, bins, hydrants, drains and crosswalks, with colliders. |
+| `fall-river-landmarks.js` | Reference-inspired Braga Bridge geometry anchored to the mapped roads. |
+| `character.js` | Procedural articulated character rig, also used for light pedestrians. |
+| `character-model.js` | Replaces the player rig with the detailed GLB once it decodes. |
+| `npc-model.js` | Up to three rigged MakeHuman-derived pedestrians. |
+| `pedestrians.js` | Sidewalk crowd routing, recycling and visibility. |
+| `pedestrian-physics.js` | cannon-es ragdoll-style knock-down physics for pedestrians. |
+| `vehicles.js` | The procedural white electric SUV mesh and runtime materials. |
+| `model-y-detail.js` | Loads and tunes the detailed CC BY car exterior GLB. |
+| `cockpit.js` | First-person dashboard, steering wheel and centre display. |
+| `fsd-view.js` | Canvas minimap and driving display with roads, actors and the active route. |
+| `route-planner.js` | Directed road graph and route search that honours OSM `oneway` tags. |
+| `driving.js` | Fixed-step bicycle model and swept-box collision, in metres. |
+| `player-car.js` | Adapter between `driving.js` and map units; builds the per-city collision world. |
+| `drive-feel.js` | Chase camera, FOV, body roll, brake lights and impact shake. |
+| `traffic.js` | Ambient traffic easing, lane offset and stopping rules. |
+| `presentation.js` | Post pass: MSAA, contact AO, optics, tonemapping, vignette and the night lamp pass. |
+| `extras.js` | Day/night cycle, GPS ribbon, courier jobs, cash and the time skip. |
+| `audio.js` | WebAudio synthesis and licensed clips, one context, bounded voices. |
+| `gamepad.js` | DOM-free W3C standard gamepad state machine, covered by the unit tests. |
+| `game.js` | Legacy 2D map prototype. Not loaded by `index.html`. |
+| `app.js` | PWA shell: update prompt and background pausing. |
+| `sw.js` | Service worker shell and asset cache. Bump `VERSION` when shipped files change. |
+| `style.css` | HUD, overlays, responsive and touch layout. |
 
-**Verified.** `node --check` on every changed file, and `node --test tests/`. The tests cover the driving model (acceleration to the cap, braking, reverse cap, steering, building, tunnel, prop and vehicle collisions, recovering from an overlap), the map-unit wrapper, traffic stopping and resuming, queueing, lane offset, and the existing controller mapping. **Not verified:** none of this has been checked in a browser. That includes how the new collision feels against real footprints, tunnel and bridge crossings on the real maps, frame rate, camera and FOV changes, body tilt on the GLB, brake-light brightness, and traffic behaviour at real junctions.
+Two conventions matter when contributing. Large, dense modules (`play3d.js` in particular) are shared by parallel work, so new features go in new modules and hook in through the context object at the bottom of `play3d.js`, the way `extras.js` does. And `dist/` is shipped as-is, so the service worker version must be bumped whenever a cached file changes.
 
 ## Missions and waypoints
 
@@ -95,3 +161,56 @@ Rules live in `dist/mission-core.js`. It is pure and has no DOM, so `tests/missi
 Cash is the same wallet courier jobs use in `extras.js`. Courier jobs pause while a mission is active. The active objective drives the GPS ribbon. Clicking or tapping the full map in street view sets a custom waypoint, snapped to the nearest drivable road. It shows on the minimap, the full map, as a violet 3D pillar and on the GPS route. Click the pin or use **Clear waypoint** to remove it.
 
 Progress is saved per city in `localStorage` under `spindle-missions-v1:<city>`. The pause menu shows a summary and offers **Abandon mission** and **Reset mission progress** (two taps; this also clears cash).
+
+## Run locally
+
+ES modules need an HTTP origin; opening `dist/index.html` from the filesystem will not work. WebGL 2 is required.
+
+```sh
+npx serve dist
+# or
+python3 -m http.server 8000 -d dist
+```
+
+Then open the printed URL (for example <http://localhost:3000> or <http://localhost:8000>). Append `?lights=off` to disable the night streetlight pass when comparing performance.
+
+## Tests
+
+```sh
+node --test tests/*.mjs
+```
+
+The suite covers the driving model and its collisions, the map-unit wrapper, traffic stopping and resuming, pedestrian knock-down state, and the gamepad mapping. It uses only `node:test` and `node:assert`, so there is nothing to install. Node 22 is the target; `node --test` with no arguments discovers the same files.
+
+CI runs a syntax check over every shipped module and then the tests on every pull request and on `main` (`.github/workflows/ci.yml`).
+
+## Roadmap
+
+The short version: the open-source polish is this PR; missions, police and a wanted level come first; then perf and settings, smarter traffic, vehicle damage and variety; then audio, weather, photo mode and side activities.
+
+The full, honest list with acceptance criteria lives in [ROADMAP.md](ROADMAP.md) and as GitHub issues labelled [`roadmap`](https://github.com/Sdefendre/spindle-city/issues?q=is%3Aissue+label%3Aroadmap). Issues marked `good first issue` are genuinely small and self-contained.
+
+## Credits and attribution
+
+Full details, including per-file sources, are in [CREDITS.md](CREDITS.md), `dist/assets/visual-sources.json` and the license files next to each asset.
+
+| Asset or data | Source | License |
+| --- | --- | --- |
+| Map geometry, roads, buildings, water, parks | © OpenStreetMap contributors | ODbL 1.0 |
+| Brick, asphalt, concrete and sidewalk textures; sunset HDR | Poly Haven | CC0 |
+| Car exterior model, "Tesla Model Y 2021" | 763468712 on Sketchfab | CC BY 4.0, modified |
+| Player and pedestrian characters | MakeHuman-derived assets, exported with Ara 3D Gen | CC0 |
+| Character animation | CMU Graphics Lab Motion Capture Database | Free to use with acknowledgement |
+| Three.js r180, GLTFLoader, HDRLoader, RGBELoader | three.js authors | MIT |
+| cannon-es | cannon-es contributors | MIT |
+| Audio clips on the deployed site | see the deployed `assets/audio/sources.json` | CC0 and CC BY 3.0 |
+
+Map data © OpenStreetMap contributors, available under the [Open Database License](https://www.openstreetmap.org/copyright). The attribution also stays visible in the game itself.
+
+The white electric SUV is an original in-game vehicle built around a CC BY 4.0 exterior asset. The asset is credited as "Tesla Model Y 2021" by 763468712 because that is its required attribution; in the game it is presented neutrally as a white electric SUV. "Tesla" and "Model Y" are trademarks of Tesla, Inc. This project is not affiliated with, sponsored by or endorsed by Tesla. The procedural fallback car and the cockpit are original geometry.
+
+## License
+
+[MIT](LICENSE) © Steve Defendre. Third-party assets keep their own licenses, listed above.
+
+Long-form development history, including what was validated in each graphics pass and what was not, is in [docs/DEVELOPMENT_NOTES.md](docs/DEVELOPMENT_NOTES.md).

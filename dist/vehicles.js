@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.js';
 import {loadDetailedModelY} from './model-y-detail.js';
 export function makeModelY(city){
- const root=new T.Group();root.name='White Tesla Model Y';city.scene.add(root);
+ const root=new T.Group();root.name='White Electric SUV';city.scene.add(root);
  // Body panels live in their own group so roll/pitch never moves the wheel pivots.
  const bodyGroup=new T.Group();bodyGroup.name='Model Y body';root.add(bodyGroup);
  const pearl=new T.MeshPhysicalMaterial({color:'#f5f5f1',metalness:.16,roughness:.18,clearcoat:1,clearcoatRoughness:.12}),trim=new T.MeshStandardMaterial({color:'#171c20',roughness:.57}),glass=new T.MeshPhysicalMaterial({color:'#233b48',metalness:.5,roughness:.1,clearcoat:1,envMapIntensity:1.7}),rubber=new T.MeshStandardMaterial({color:'#121617',roughness:.92}),rim=new T.MeshStandardMaterial({color:'#78838a',metalness:.85,roughness:.27}),red=new T.MeshStandardMaterial({color:'#d33431',emissive:'#991714',emissiveIntensity:.6}),lamp=new T.MeshStandardMaterial({color:'#f5f8ff',emissive:'#dceaff',emissiveIntensity:1.8});
