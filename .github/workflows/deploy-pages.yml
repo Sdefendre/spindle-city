@@ -1,0 +1,120 @@
+name: Deploy dist/ to gh-pages
+
+# Publishes the static game in dist/ to the gh-pages branch, which serves
+# https://sdefendre.github.io/spindle-city/ (Pages source: gh-pages, "/").
+#
+# gh-pages has no shared history with main and holds files that are NOT in
+# dist/: the PWA icons, .nojekyll, the .m4a audio clips and their sources, and
+# a few retired modules still referenced by cached pages. Those paths are
+# excluded from rsync --delete so they survive every deploy.
+#
+# A push made with GITHUB_TOKEN does NOT trigger a legacy Pages build (GitHub
+# documents this), so after pushing we request a build through the Pages API
+# and wait for it. Without that step the branch updates but the live site does
+# not.
+#
+# This workflow needs owner approval before it is merged, and it cannot be
+# fully tested without merging: the push step only runs on main.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'dist/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+# Never run two deploys at once, and never cancel one mid-push.
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Publish dist/ to gh-pages
+    # Manual dispatch can target any branch or tag. Publishing from anything
+    # other than main would overwrite the live site with unmerged content.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Check out the gh-pages branch
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin gh-pages
+          git worktree add --detach deploy origin/gh-pages
+          git -C deploy checkout -B gh-pages
+
+      - name: Sync dist/ over the site
+        run: |
+          set -euo pipefail
+          rsync -a --delete \
+            --exclude '.git' \
+            --exclude '.nojekyll' \
+            --exclude 'assets/icons/' \
+            --exclude 'assets/audio/*.m4a' \
+            --exclude 'assets/audio/sources.json' \
+            --exclude 'assets/elevation.json' \
+            --exclude 'gaussian-splat.js' \
+            --exclude 'parked-cars.js' \
+            --exclude 'photoreal-tiles.js' \
+            --exclude 'reality-view.js' \
+            --exclude 'terrain.js' \
+            --exclude 'trees.js' \
+            dist/ deploy/
+
+      - name: Commit and push only if something changed
+        id: publish
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          echo "changed=false" >> "$GITHUB_OUTPUT"
+          cd deploy
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "dist/ already matches gh-pages; nothing to publish."
+            exit 0
+          fi
+          git add -A
+          git commit -m "deploy: main ${COMMIT_SHA}"
+          git push origin gh-pages
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Request a GitHub Pages build
+        if: steps.publish.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # The push above used GITHUB_TOKEN, so Pages will not build on its own.
+          gh api -X POST "repos/$REPO/pages/builds" >/dev/null
+          for attempt in $(seq 1 36); do
+            sleep 5
+            status=$(gh api "repos/$REPO/pages/builds/latest" --jq '.status')
+            case "$status" in
+              built)
+                echo "Pages build finished."
+                exit 0
+                ;;
+              errored)
+                echo "Pages build failed:" >&2
+                gh api "repos/$REPO/pages/builds/latest" --jq '.error.message' >&2 || true
+                exit 1
+                ;;
+              *)
+                echo "Pages build status: $status"
+                ;;
+            esac
+          done
+          echo "Timed out after 3 minutes waiting for the Pages build." >&2
+          exit 1
