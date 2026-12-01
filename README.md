@@ -81,3 +81,14 @@ Any stick or trigger input cancels auto drive. When a controller connects or rec
 **Hooks.** While driving, the current vehicle carries `vehicle.drive = {speed, acceleration, lateral, impact, collision, braking, reversing, auto}` (metres and seconds; `impact` is the speed at contact, `collision` names what was hit). It is `null` after stepping out. Ambient cars expose `speed`, `braking` and `waiting` (seconds stopped behind something).
 
 **Verified.** `node --check` on every changed file, and `node --test tests/`. The tests cover the driving model (acceleration to the cap, braking, reverse cap, steering, building, tunnel, prop and vehicle collisions, recovering from an overlap), the map-unit wrapper, traffic stopping and resuming, queueing, lane offset, and the existing controller mapping. **Not verified:** none of this has been checked in a browser. That includes how the new collision feels against real footprints, tunnel and bridge crossings on the real maps, frame rate, camera and FOV changes, body tilt on the GLB, brake-light brightness, and traffic behaviour at real junctions.
+
+## Wanted level and police pursuit
+
+`dist/wanted.js` adds an original heat system (0–5 stars) and police pursuit; the pure rules live in `dist/wanted-core.js` (tested by `tests/wanted-core.test.mjs`).
+
+- **Heat**: knocking down a pedestrian, hard crashes into traffic, ramming a police cruiser and speeding in view of police raise heat. Right after an offence police know where you are; once they lose line of sight (stars blink, `SEARCHING`) heat cools after a few seconds and you **evade** (small cash reward from two stars).
+- **Police**: procedural white/navy cruisers with generic `POLICE` text and an emissive red/blue lightbar (plus a cheap glow sprite, larger at night). They spawn off-screen on nearby roads, follow the road graph (route refresh about every second), seek directly when close, avoid traffic, reverse out when wedged and box you in. From three stars a cruiser may block the road ahead. Officers step out beside a stopped player.
+- **Busted**: stay stopped beside police for three seconds and you are released at a precinct near the closest landmark, minus 10–20% of your cash.
+- **Caps** per graphics preset: up to 3 cruisers on mobile, 4 balanced, 6 high. Pursuit freezes while paused or on the map; the stars hide in cinematic mode (C).
+- **Siren**: WebAudio-synthesised wail/yelp, louder with distance to the nearest cruiser, silent when sound is off.
+- **Debug**: `?wanted=3` starts at a given level; `window.spindleWanted` exposes state for testing.
