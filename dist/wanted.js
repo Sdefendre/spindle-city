@@ -67,7 +67,8 @@ export function initWanted(g){
  function roadSpot(minM,maxM,preferBehind=true){
   const fx=Math.sin(player.heading),fy=Math.cos(player.heading);let best=null,bestScore=-Infinity;
   for(let i=0;i<40;i++){
-   const r=Geo.driving[Math.floor(Math.random()*Geo.driving.length)],p=Geo.routePoint(r,Math.random()*2000),d=distMap(p,player)*S;
+   const ang=Math.random()*Math.PI*2,rad=(minM+Math.random()*(maxM-minM))*M,p=Geo.nearestRoad(player.x+Math.sin(ang)*rad,player.y+Math.cos(ang)*rad,true);
+   if(!p?.r||p.r.type?.includes('motorway'))continue;const d=distMap(p,player)*S;
    if(d<minM||d>maxM||Geo.blocked(p.x,p.y))continue;
    const ahead=((p.x-player.x)*fx+(p.y-player.y)*fy)/(d*M);const score=(preferBehind?-ahead:ahead)+Math.random()*.3;
    if(score>bestScore){bestScore=score;const h=Math.PI/2-p.angle,toward=Math.atan2(player.x-p.x,player.y-p.y);best={x:p.x,y:p.y,heading:Math.abs(angleDelta(h,toward))<Math.PI/2?h:h+Math.PI}}
@@ -75,7 +76,7 @@ export function initWanted(g){
   }
   return best;
  }
- function spawnChase(){const p=roadSpot(85,170);if(!p)return false;activate(getCruiser(),p.x,p.y,p.heading,'chase');return true}
+ function spawnChase(){const p=roadSpot(70,140);if(!p)return false;activate(getCruiser(),p.x,p.y,p.heading,'chase');return true}
  function spawnRoadblock(){
   const v=g.vehicle;if(!v||Math.abs(v.velocity||0)<6)return false;
   const fx=Math.sin(v.heading),fy=Math.cos(v.heading),dist=clamp(Math.abs(v.velocity)*7,90,150)*M;
@@ -116,12 +117,17 @@ export function initWanted(g){
   let throttle=c.velocity<target?1:0,brake=c.velocity>target+1.5?.7:0;
   // stuck: reverse out with opposite lock
   if(c.reverse>0){c.reverse-=dt;throttle=-1;brake=0;steer=-steer||1}
-  else if(target>2&&Math.abs(c.velocity)<.7){c.stuck+=dt;if(c.stuck>1.1){c.reverse=1.1;c.stuck=0;c.stuckTotal=(c.stuckTotal||0)+1}}else c.stuck=Math.max(0,c.stuck-dt);
+  else if(target>2&&Math.abs(c.velocity)<.7){c.stuck+=dt;if(c.stuck>1.1){c.stuck=0;c.stuckTotal=(c.stuckTotal||0)+1;
+   // Off-screen and wedged on a corner: hop to the next route point instead of a long shuffle.
+   if(dM>35&&c.path&&hopAlong(c))return;c.reverse=1.1}}else{c.stuck=Math.max(0,c.stuck-dt);if(Math.abs(c.velocity)>4)c.stuckTotal=0}
   playerDriving.step(c,{throttle,steer,brake,maxSpeed:topSpeed+2},dt,cars);
   c.speed=c.velocity;c.root.userData.setBrake?.(brake>0?1:0);
   c.root.position.set(c.x*S,.08,c.y*S);c.root.rotation.y=c.heading;
-  if((c.stuckTotal||0)>4&&dM>60){deactivate(c);c.stuckTotal=0}
+  if((c.stuckTotal||0)>5&&dM>60){deactivate(c);c.stuckTotal=0}
  }
+
+ function hopAlong(c){const pts=c.path.points,i=Math.min(pts.length-1,c.pathIdx+1),a=pts[i],b=pts[Math.min(pts.length-1,i+1)];if(Geo.blocked(a.x,a.y))return false;
+  c.x=a.x;c.y=a.y;if(b!==a)c.heading=Math.atan2(b.x-a.x,b.y-a.y);c.velocity=4;c.pathIdx=i;c.root.position.set(c.x*S,.08,c.y*S);c.root.rotation.y=c.heading;return true}
 
  // ---------- lightbar flash (+ cheap glow sprites; bigger at night)
  function nightAmount(){const h=g.extras?.state?.hour??12,elev=Math.sin((h-6)/12*Math.PI),d=clamp((elev+.1)/.35,0,1);return 1-d*d*(3-2*d)}
@@ -190,7 +196,7 @@ body.cinematic #wantedHud{display:none!important}
  }
  // A "station" is a fixed generic precinct spot beside the closest landmark (no real department is named).
  function nearestStation(){const places=g.places||[];let best=null,bd=Infinity;for(const p of places){const d=distMap(p,player);if(d<bd){bd=d;best=p}}
-  const base=best||player,point=Geo.safePoint(base.x+12,base.y+12);return {point,heading:player.heading,name:best?`precinct near ${best.name}`:'precinct'}}
+  const base=best||player,a=Math.random()*Math.PI*2,road=Geo.nearestRoad(base.x+Math.sin(a)*70,base.y+Math.cos(a)*70,true),point=Geo.safePoint(road?.x??base.x+70,road?.y??base.y);return {point,heading:player.heading,name:best?`precinct near ${best.name}`:'precinct'}}
  function evaded(){
   const reward=maxStarsReached>=2?maxStarsReached*15:0;if(reward&&g.extras?.state)g.extras.state.cash+=reward;
   toast(reward?`Evaded · the police lost your trail · +$${reward}`:'Evaded · the police lost your trail');maxStarsReached=0;
@@ -269,8 +275,8 @@ body.cinematic #wantedHud{display:none!important}
   render(time)};
  addEventListener('resize',()=>{hudTimer=0});
 
- const api={state,active,officers,pool,
-  setStars(n){n=clamp(Math.round(n),0,5);if(!n){W.clearWanted(state);clearPursuit();return}state.heat=W.heatForStars(n);state.stars=n;state.searching=false;state.unseen=0;maxStarsReached=Math.max(maxStarsReached,n)},
+ const api={state,active,officers,pool,player,
+  setStars(n){n=clamp(Math.round(n),0,5);if(!n){W.clearWanted(state);clearPursuit();return}state.heat=W.heatForStars(n);state.stars=n;state.searching=false;state.unseen=0;state.alert=W.DISPATCH_TIME;maxStarsReached=Math.max(maxStarsReached,n)},
   spawnNow(){let n=0;while(active.filter(c=>c.mode!=='leave').length<W.maxCruisers(state.stars,tier())&&n++<10)spawnChase();return active.length}};
  // Debug/test handle (used by the ?wanted= screenshots and the perf measurement).
  globalThis.spindleWanted=api;

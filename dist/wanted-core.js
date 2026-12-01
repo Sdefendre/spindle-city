@@ -18,6 +18,7 @@ export const OFFENSES={
 export const CRUISERS_BY_STARS=[0,1,2,3,4,6];
 export const TIER_CAP={mobile:3,balanced:4,high:6};
 export const SEARCH_GRACE=5;      // seconds unseen before heat starts to cool
+export const DISPATCH_TIME=8;     // seconds after an offence when police know where you are
 export const BUST_TIME=3;         // seconds stopped beside police before BUSTED
 export const BUST_RANGE=10;       // metres
 export const BUST_SPEED=1.6;      // m/s: "stopped or crawling"
@@ -28,11 +29,11 @@ export function starsFor(heat){let s=0;for(let i=1;i<=MAX_STARS;i++)if(heat>=STA
 export function heatForStars(stars){return STAR_HEAT[clamp(Math.round(stars),0,MAX_STARS)]}
 export function maxCruisers(stars,tier='high'){const want=CRUISERS_BY_STARS[clamp(stars|0,0,MAX_STARS)];return Math.min(want,TIER_CAP[tier]??TIER_CAP.high)}
 // Heat cools faster at low levels so one bump is easy to shake, five stars is not.
-export function coolRate(stars){return [0,7,5.5,4.5,3.6,3][clamp(stars|0,0,MAX_STARS)]}
+export function coolRate(stars){return [0,4,3.2,2.6,2.2,1.8][clamp(stars|0,0,MAX_STARS)]}
 
 export function createWanted(stars=0){
  const heat=heatForStars(stars);
- return {heat,stars:starsFor(heat),unseen:0,searching:false,bust:0,busted:false,seenEver:stars>0,stopped:0};
+ return {heat,stars:starsFor(heat),unseen:0,searching:false,bust:0,busted:false,alert:stars>0?DISPATCH_TIME:0};
 }
 
 /** Add an offence. Returns the new star count. A star level never drops on an offence. */
@@ -42,7 +43,7 @@ export function addOffense(state,type,scale=1){
  // Any offence lifts at least to the next star threshold when currently clean.
  state.heat=clamp(Math.max(state.heat+amount,state.stars===0?STAR_HEAT[1]:0),0,100);
  state.stars=starsFor(state.heat);
- if(type!=='resist'){state.unseen=0;state.searching=false}
+ if(type!=='resist'){state.unseen=0;state.searching=false;state.alert=DISPATCH_TIME}
  return state.stars;
 }
 
@@ -55,6 +56,8 @@ export function addOffense(state,type,scale=1){
 export function stepWanted(state,{dt=0,seen=false,nearPolice=Infinity,playerSpeed=0}={}){
  const events=[];if(state.busted||state.stars===0){state.bust=0;return events}
  dt=clamp(Number.isFinite(dt)?dt:0,0,.25);const before=state.stars;
+ // Dispatch window: right after an offence the police know where the player is.
+ state.alert=Math.max(0,(state.alert||0)-dt);if(state.alert>0)seen=true;
  if(seen){
   if(state.searching)events.push('spotted');
   state.unseen=0;state.searching=false;

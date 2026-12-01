@@ -2,7 +2,7 @@
 // without line of sight, the BUSTED timer and the per-tier cruiser cap.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWanted,addOffense,stepWanted,starsFor,heatForStars,maxCruisers,clearWanted,starsVisible,bustPenalty,sirenGain,SEARCH_GRACE,BUST_TIME,TIER_CAP,MAX_STARS} from '../dist/wanted-core.js';
+import {createWanted,addOffense,stepWanted,starsFor,heatForStars,maxCruisers,clearWanted,starsVisible,bustPenalty,sirenGain,SEARCH_GRACE,DISPATCH_TIME,BUST_TIME,TIER_CAP,MAX_STARS} from '../dist/wanted-core.js';
 
 const run=(w,obs,seconds,dt=1/30)=>{const events=[];for(let t=0;t<seconds;t+=dt)events.push(...stepWanted(w,{dt,...obs}));return events};
 
@@ -41,18 +41,26 @@ test('heat does not cool while police can see the player', ()=>{
  assert.ok(w.heat>=heat);assert.equal(w.stars,2,'being seen alone never adds a star');assert.equal(w.searching,false);
 });
 
+test('dispatch window: right after an offence the police know where the player is', ()=>{
+ const w=createWanted();addOffense(w,'pedestrian');const heat=w.heat;
+ const ev=run(w,{seen:false,nearPolice:300,playerSpeed:20},DISPATCH_TIME-.5);
+ assert.ok(!ev.includes('searching'));assert.ok(w.heat>=heat);
+ const later=run(w,{seen:false,nearPolice:300,playerSpeed:20},1.5);assert.ok(later.includes('searching'));
+});
+
 test('out of sight: searching starts, heat holds during the grace period, then cools to EVADED', ()=>{
- const w=createWanted(2),heat=w.heat;
+ const w=createWanted(2);run(w,{seen:true},DISPATCH_TIME+.1);const heat=w.heat;
  const early=run(w,{seen:false,nearPolice:300,playerSpeed:20},SEARCH_GRACE-.5);
  assert.ok(early.includes('searching'));assert.equal(w.searching,true);assert.equal(w.heat,heat);
  const later=run(w,{seen:false,nearPolice:300,playerSpeed:20},60);
  assert.ok(later.includes('stars-down'));assert.ok(later.includes('evaded'));assert.equal(w.stars,0);assert.equal(w.heat,0);
 });
 
-test('being spotted again resets the search timer', ()=>{
- const w=createWanted(1);run(w,{seen:false},SEARCH_GRACE+1);const cooled=w.heat;assert.ok(cooled<heatForStars(1)+.01);
+test('being spotted again resets the search timer and stops cooling', ()=>{
+ const w=createWanted(1);run(w,{seen:true,playerSpeed:0},DISPATCH_TIME+.1);const start=w.heat;
+ run(w,{seen:false},SEARCH_GRACE+1);const cooled=w.heat;assert.ok(cooled<start,'cooling after the grace period');
  const ev=run(w,{seen:true,nearPolice:50,playerSpeed:20},.2);assert.ok(ev.includes('spotted'));assert.equal(w.unseen,0);
- run(w,{seen:false},SEARCH_GRACE-1);assert.ok(Math.abs(w.heat-Math.max(cooled,w.heat))<1e-9,'no cooling inside the new grace period');
+ const seenHeat=w.heat;run(w,{seen:false},SEARCH_GRACE-1);assert.equal(w.heat,seenHeat,'no cooling inside the new grace period');
 });
 
 test('BUSTED after BUST_TIME seconds stopped beside police', ()=>{
