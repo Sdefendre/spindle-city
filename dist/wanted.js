@@ -42,7 +42,7 @@ export function initWanted(g){
   root.visible=false;
   return {root,red,blue,gr,gb,x:0,y:0,heading:0,velocity:0,speed:0,steer:0,police:true,parked:false,model:null,active:false,mode:'chase',path:null,pathIdx:0,replan:0,stuck:0,reverse:0,seen:false,losTimer:0,blockTimer:0,officer:null,phase:Math.random()*6};
  }
- const pool=[],active=[],officers=[];
+ const pool=[],active=[],officers=[],officerPool=[];
  function getCruiser(){return pool.find(c=>!c.active)||(pool.push(makeCruiser()),pool.at(-1))}
  function activate(c,x,y,heading,mode='chase'){
   Object.assign(c,{x,y,heading,velocity:mode==='block'?0:8,speed:0,steer:0,active:true,mode,path:null,pathIdx:0,replan:0,stuck:0,reverse:0,seen:false,losTimer:0,blockTimer:0,leaveTime:0,stuckTotal:0});
@@ -55,12 +55,15 @@ export function initWanted(g){
  const capGeo=new T.CylinderGeometry(.12,.13,.09,12),capMat=new T.MeshStandardMaterial({color:'#14213d',roughness:.6});
  function spawnOfficer(c){
   const maxOfficers=tier()==='mobile'?1:2;if(officers.length>=maxOfficers)return;
-  let body;try{body=makeCharacter(scene,{variant:officerVariant})}catch(e){console.warn('officer model',e);return}
-  const cap=new T.Mesh(capGeo,capMat);cap.position.y=1.8;body.root.add(cap);
+  // Officer models are pooled: creating one clones materials, so reuse instead of rebuilding.
+  let body=officerPool.pop();
+  if(!body){try{body=makeCharacter(scene,{variant:officerVariant})}catch(e){console.warn('officer model',e);return}
+   const cap=new T.Mesh(capGeo,capMat);cap.position.y=1.8;body.root.add(cap)}
+  body.root.visible=true;
   const s=Math.cos(c.heading),k=-Math.sin(c.heading);const o={body,car:c,x:c.x+s*1.6*M,y:c.y+k*1.6*M,heading:c.heading,state:'out'};
   c.officer=o;officers.push(o);
  }
- function removeOfficer(o){scene.remove(o.body.root);const i=officers.indexOf(o);if(i>=0)officers.splice(i,1);if(o.car.officer===o)o.car.officer=null}
+ function removeOfficer(o){o.body.root.visible=false;officerPool.push(o.body);const i=officers.indexOf(o);if(i>=0)officers.splice(i,1);if(o.car.officer===o)o.car.officer=null}
 
  // ---------- spawning on the road graph, off-screen
  const distMap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
