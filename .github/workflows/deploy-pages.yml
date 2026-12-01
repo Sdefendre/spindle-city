@@ -1,0 +1,76 @@
+name: Deploy dist/ to gh-pages
+
+# Publishes the static game in dist/ to the gh-pages branch, which serves
+# https://sdefendre.github.io/spindle-city/.
+#
+# gh-pages has no shared history with main and holds files that are NOT in
+# dist/: the PWA icons, .nojekyll, the .m4a audio clips and their sources, and
+# a few retired modules still referenced by cached pages. Those paths are
+# excluded from rsync --delete so they survive every deploy.
+#
+# This workflow needs owner approval before it is merged, and it cannot be
+# fully tested without merging: the push step only runs on main.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'dist/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Never run two deploys at once, and never cancel one mid-push.
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Publish dist/ to gh-pages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Check out the gh-pages branch
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin gh-pages
+          git worktree add --detach deploy origin/gh-pages
+          git -C deploy checkout -B gh-pages
+
+      - name: Sync dist/ over the site
+        run: |
+          set -euo pipefail
+          rsync -a --delete \
+            --exclude '.git' \
+            --exclude '.nojekyll' \
+            --exclude 'assets/icons/' \
+            --exclude 'assets/audio/*.m4a' \
+            --exclude 'assets/audio/sources.json' \
+            --exclude 'assets/elevation.json' \
+            --exclude 'gaussian-splat.js' \
+            --exclude 'parked-cars.js' \
+            --exclude 'photoreal-tiles.js' \
+            --exclude 'reality-view.js' \
+            --exclude 'terrain.js' \
+            --exclude 'trees.js' \
+            dist/ deploy/
+
+      - name: Commit and push only if something changed
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          cd deploy
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "dist/ already matches gh-pages; nothing to publish."
+            exit 0
+          fi
+          git add -A
+          git commit -m "deploy: main ${COMMIT_SHA}"
+          git push origin gh-pages
