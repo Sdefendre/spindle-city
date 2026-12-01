@@ -131,3 +131,13 @@ test('buildMissions uses named landmarks per city and falls back for unknown cit
  assert.deepEqual(pickPlaces(places,['Bicentennial Park','nope'],2).map(p=>p.name),['Bicentennial Park','Fall River City Hall']);
  assert.equal(formatTime(61.2),'1:02');
 });
+
+test('a mission that cannot be routed is skipped and its unlock passes along the chain',()=>{
+ const places=['A','B','C','D'].map((name,i)=>({name,x:i*500,y:0}));
+ const snap=p=>({x:p.x,y:p.y});
+ const noRoutes=()=>null;
+ const ms=buildMissions('elsewhere',places,snap,noRoutes);
+ assert.ok(!ms.some(m=>m.id==='harbor-lights'));
+ assert.deepEqual(ms.find(m=>m.id==='morning-edition').unlocks,['field-notes']);
+ assert.ok(ms.find(m=>m.id==='morning-edition').unlocked);
+});

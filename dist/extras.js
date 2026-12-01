@@ -48,7 +48,8 @@ export function initExtras(g){
    pos.push(...q[0],...q[1],...q[2],...q[1],...q[3],...q[2])}
   ribbon.geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));ribbon.visible=pos.length>0;
  }
- function setTarget(point,label){target=point?{x:point.x,y:point.y,label}:null;route=null;routeTimer=0;if(!target)drawRoute()}
+ // sticky targets (mission objectives) stay until their owner clears them; others clear on arrival.
+ function setTarget(point,label,opts={}){target=point?{x:point.x,y:point.y,label,sticky:!!opts.sticky,onArrive:opts.onArrive}:null;route=null;routeTimer=0;if(!target)drawRoute()}
  function updateRoute(dt){
   if(!target)return;routeTimer-=dt;if(routeTimer>0)return;routeTimer=2;
   route=planRoadRoute(Geo,g.player,target);drawRoute();
@@ -56,7 +57,7 @@ export function initExtras(g){
 
  // ---- courier jobs: drive into the orange beacon, then to the drop-off
  const beacon=color=>{const m=new T.Mesh(new T.CylinderGeometry(3.2,3.2,34,24,1,true),new T.MeshBasicMaterial({color,transparent:true,opacity:.3,depthWrite:false,side:T.DoubleSide}));m.visible=false;scene.add(m);return m};
- const pickupMesh=beacon('#ff9d3c'),dropMesh=beacon('#c4f678');let offer=null,job=null;
+ const pickupMesh=beacon('#ff9d3c'),dropMesh=beacon('#c4f678');let offer=null,job=null,jobsEnabled=true;
  const place=(mesh,p)=>{mesh.position.set(p.x*S,17,p.y*S);mesh.visible=true};
  function roadPoint(from,min,max){
   for(let i=0;i<60;i++){const r=Geo.driving[Math.floor(Math.random()*Geo.driving.length)],p=Geo.routePoint(r,Math.random()*400),d=dist(p,from);
@@ -75,7 +76,7 @@ export function initExtras(g){
   job=null;dropMesh.visible=false;setTarget(null);newOffer();
  }
  function updateJobs(dt){
-  const p=g.player;
+  if(!jobsEnabled)return;const p=g.player;
   if(job){job.left-=dt;if(dist(p,job.drop)<16)endJob(true);else if(job.left<=0)endJob(false);return}
   if(!offer||dist(p,offer)>1500)newOffer();
   if(offer&&g.vehicle&&dist(p,offer)<14)startJob();
@@ -84,18 +85,18 @@ export function initExtras(g){
  addEventListener('keydown',e=>{
   if(e.repeat||!g.started||e.target instanceof Element&&e.target.closest('input,select,textarea'))return;
   const k=e.key.toLowerCase();
-  if(k==='g'&&!job){gpsIndex=gpsIndex+1>=places.length?-1:gpsIndex+1;const p=places[gpsIndex];setTarget(p||null,p?.name);toast(p?'GPS · '+p.name:'GPS off')}
+  if(k==='g'&&!job&&!target?.sticky){gpsIndex=gpsIndex+1>=places.length?-1:gpsIndex+1;const p=places[gpsIndex];setTarget(p||null,p?.name);toast(p?'GPS · '+p.name:'GPS off')}
   if(k==='n'){st.hour=(st.hour+3)%24;toast('Time skipped three hours')}
  });
 
  let saveTimer=0;
  function tick(dt){
   st.hour=(st.hour+dt/50)%24;applySky();updateJobs(dt);updateRoute(dt);
-  if(target&&!job&&dist(g.player,target)<26){toast('Arrived · '+target.label);gpsIndex=-1;setTarget(null)}
+  if(target&&!job&&!target.sticky&&dist(g.player,target)<26){const t=target;toast('Arrived · '+t.label);gpsIndex=-1;setTarget(null);t.onArrive?.()}
   const s=Math.sin(performance.now()/400)*.5+.5;pickupMesh.material.opacity=.2+.16*s;dropMesh.material.opacity=.2+.16*s;
   const bits=['$'+st.cash];
   if(job)bits.push('PARCEL '+Math.floor(job.left/60)+':'+String(Math.floor(job.left%60)).padStart(2,'0'));
-  else if(offer)bits.push('JOB '+Math.round(dist(g.player,offer)/1.5)+' m');
+  else if(offer&&jobsEnabled)bits.push('JOB '+Math.round(dist(g.player,offer)/1.5)+' m');
   if(target)bits.push('GPS '+target.label.toUpperCase()+' '+((route?route.distance:dist(g.player,target))/1.5/1609).toFixed(1)+' mi');
   chip.textContent=bits.join('  ·  ');chip.style.display=document.body.classList.contains('cinematic')?'none':'';
   saveTimer+=dt;if(saveTimer>10){saveTimer=0;save()}
@@ -104,5 +105,12 @@ export function initExtras(g){
  const render=g.presentation.render.bind(g.presentation);let last=performance.now();
  g.presentation.render=time=>{const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;try{if(g.started&&!g.paused&&!g.mapOpen)tick(dt);else applySky()}catch(e){console.error('extras',e)}render(time)};
  applySky();
- return{state:st,setTarget,tick};
+ // Missions share this cash and GPS. While one runs, courier jobs pause (a job in progress is dropped).
+ function setJobsEnabled(on){
+  if(jobsEnabled===!!on)return;jobsEnabled=!!on;
+  if(!on){if(job){job=null;dropMesh.visible=false;toast('Courier job dropped · mission started')}offer=null;pickupMesh.visible=false;if(!target?.sticky)setTarget(null)}
+ }
+ const addCash=n=>{st.cash+=Math.round(n);save()};
+ const resetCash=()=>{st.cash=0;st.jobs=0;save()};
+ return{state:st,setTarget,tick,setJobsEnabled,addCash,resetCash,getTarget:()=>target,getRoute:()=>route};
 }

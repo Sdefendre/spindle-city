@@ -11,7 +11,7 @@ export const STARTERS=[
  {id:'harbor-lights',title:'Harbor Lights',kind:'Checkpoint drive',reward:400,unlocks:['field-notes'],
   intro:'A photographer wants the waterfront lit by headlights. Hit every checkpoint before the light changes.',
   passText:'Every frame in focus. The waterfront never looked better.',
-  places:{'fall-river':['Battleship Cove','Fall River Heritage State Park','Bicentennial Park'],'new-bedford':['New Bedford Fishing Heritage Center','State Pier','New Bedford Whaling Museum']}},
+  places:{'fall-river':['Fall River Heritage State Park','Battleship Cove'],'new-bedford':['New Bedford Fishing Heritage Center','State Pier','New Bedford Whaling Museum']}},
  {id:'field-notes',title:'Field Notes',kind:'On-foot scouting',reward:300,unlocks:[],
   intro:'The city guide needs fresh notes. Walk to two landmarks, hold still for a clean shot, then find a ride.',
   passText:'Notes filed. The guide goes to print next week.',
@@ -58,7 +58,7 @@ export function buildMissions(cityId,places,snap,plan){
    ]});
   }else if(s.id==='harbor-lights'){
    const [start,...via]=ps.map(at);const pts=[];let units=0;let from=start;
-   for(const v of via){const leg=plan(from,v);if(!leg)break;pts.push(...(pts.length?leg.points.slice(1):leg.points));units+=leg.distance;from=v}
+   for(const v of via){const leg=plan(from,v);if(!leg)continue;pts.push(...(pts.length?leg.points.slice(1):leg.points));units+=leg.distance;from=v}
    if(pts.length<2)continue;
    const points=sampleRoute(pts,170,10);
    out.push({...base,start,objectives:[
@@ -76,5 +76,10 @@ export function buildMissions(cityId,places,snap,plan){
    ]});
   }
  }
+ // A mission that could not be built here (no route) passes its unlocks on, so the chain never dead-ends.
+ const built=new Set(out.map(m=>m.id)),byId=new Map(STARTERS.map(s=>[s.id,s]));
+ const resolve=(ids,seen=new Set())=>ids.flatMap(id=>built.has(id)?[id]:seen.has(id)?[]:(seen.add(id),resolve(byId.get(id)?.unlocks||[],seen)));
+ for(const m of out)m.unlocks=[...new Set(resolve(m.unlocks))];
+ if(out.length&&!out.some(m=>m.unlocked))out[0].unlocked=true;
  return out;
 }
