@@ -81,3 +81,17 @@ Any stick or trigger input cancels auto drive. When a controller connects or rec
 **Hooks.** While driving, the current vehicle carries `vehicle.drive = {speed, acceleration, lateral, impact, collision, braking, reversing, auto}` (metres and seconds; `impact` is the speed at contact, `collision` names what was hit). It is `null` after stepping out. Ambient cars expose `speed`, `braking` and `waiting` (seconds stopped behind something).
 
 **Verified.** `node --check` on every changed file, and `node --test tests/`. The tests cover the driving model (acceleration to the cap, braking, reverse cap, steering, building, tunnel, prop and vehicle collisions, recovering from an overlap), the map-unit wrapper, traffic stopping and resuming, queueing, lane offset, and the existing controller mapping. **Not verified:** none of this has been checked in a browser. That includes how the new collision feels against real footprints, tunnel and bridge crossings on the real maps, frame rate, camera and FOV changes, body tilt on the GLB, brake-light brightness, and traffic behaviour at real junctions.
+
+## Missions and waypoints
+
+Three original starter missions run in both cities, each starting at a gold beacon on the road beside a mapped landmark (`places`). Drive or walk into one and press **E**, **A** on a controller, or tap **Start mission**. Only the first is open at the start; passing one unlocks the next.
+
+- **Morning Edition** (timed delivery): collect a bundle at one landmark and deliver it across downtown. The clock starts at pickup, and leaving the car for more than 12 s fails it.
+- **Harbor Lights** (checkpoint drive): drive a timed run of up to ten checkpoints along a planned waterfront road route.
+- **Field Notes** (on-foot scouting): walk to landmarks, hold still for 1.5 s to take each photo, then get into any car.
+
+Rules live in `dist/mission-core.js`. It is pure and has no DOM, so `tests/missions.test.mjs` covers it: objective progression, the timer and abandon fail paths, the reward being paid once, unlocks, and the save round trip. The starter missions are data in `dist/mission-data.js`. Their timers come from route length: deliveries allow 6.5 m/s plus 30 s, checkpoint runs 8.5 m/s plus 25 s, against an 18 m/s city top speed. `dist/missions.js` adds the world markers, the objective HUD (hidden in C cinematic mode), pass/fail banners with retry, and synthesized sound cues.
+
+Cash is the same wallet courier jobs use in `extras.js`. Courier jobs pause while a mission is active. The active objective drives the GPS ribbon. Clicking or tapping the full map in street view sets a custom waypoint, snapped to the nearest drivable road. It shows on the minimap, the full map, as a violet 3D pillar and on the GPS route. Click the pin or use **Clear waypoint** to remove it.
+
+Progress is saved per city in `localStorage` under `spindle-missions-v1:<city>`. The pause menu shows a summary and offers **Abandon mission** and **Reset mission progress** (two taps; this also clears cash).
