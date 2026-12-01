@@ -48,7 +48,7 @@ export function initMissions(g,extras){
 #missionBanner p{font:500 13px/1.4 -apple-system,system-ui,Arial;margin:8px auto 0;max-width:420px}
 #waypointClear{display:none}#waypointClear.on{display:inline-block}
 .mission-admin{margin:14px 0;padding:12px 0;border-top:1px solid #0001;border-bottom:1px solid #0001}
-.mission-admin p{margin:4px 0 8px}.mission-admin button{margin:4px 6px 0 0}
+.mission-admin p{margin:4px 0 8px;font-size:12px;color:#5f6873}.mission-admin button{margin:4px 6px 0 0}
 .cinematic #missionHud,.cinematic #missionBanner{display:none!important}
 @media(max-width:800px){#missionHud{left:max(14px,env(safe-area-inset-left));top:calc(max(14px,env(safe-area-inset-top)) + 136px);width:min(205px,calc(100vw - 190px));padding:10px 11px 11px;font-size:11px}
  #missionHud b{font-size:14px}#missionHud .mh-intro{display:none}#missionHud .mh-dialog{display:none}#missionHud button{min-height:44px}}
