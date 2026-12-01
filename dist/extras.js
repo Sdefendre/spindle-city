@@ -49,7 +49,9 @@ export function initExtras(g){
   ribbon.geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));ribbon.visible=pos.length>0;
  }
  // sticky targets (mission objectives) stay until their owner clears them; others clear on arrival.
- function setTarget(point,label,opts={}){target=point?{x:point.x,y:point.y,label,sticky:!!opts.sticky,onArrive:opts.onArrive}:null;route=null;routeTimer=0;if(!target)drawRoute()}
+ function setTarget(point,label,opts={}){target=point?{x:point.x,y:point.y,label,sticky:!!opts.sticky,onArrive:opts.onArrive}:null;route=null;routeTimer=2;
+  // plan straight away so the map shows the route even while the game is paused behind it
+  if(target)try{route=planRoadRoute(Geo,g.player,target)}catch{}drawRoute()}
  function updateRoute(dt){
   if(!target)return;routeTimer-=dt;if(routeTimer>0)return;routeTimer=2;
   route=planRoadRoute(Geo,g.player,target);drawRoute();
