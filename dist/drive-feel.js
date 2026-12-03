@@ -10,23 +10,24 @@ export function createDriveFeel(camera){
  return {
   get reducedMotion(){return reduce},
   // Body attitude and lights for the car the player is in. v.drive comes from play3d.
-  updateCar(v,dt){const d=v.drive||{},u=v.root.userData;
-   v.pitch=damp(v.pitch||0,clamp(-(d.acceleration||0)*.005,-.028,.028),6,dt);
-   v.roll=damp(v.roll||0,clamp((d.lateral||0)*.003,-.045,.045),6,dt);
+  updateCar(v,dt){const h=Number.isFinite(dt)&&dt>0?Math.min(dt,.1):0,d=v.drive||{},u=v.root.userData;
+   v.pitch=damp(v.pitch||0,clamp(-(d.acceleration||0)*.005,-.028,.028),6,h);
+   v.roll=damp(v.roll||0,clamp((d.lateral||0)*.003,-.045,.045),6,h);
    u.setTilt?.(v.pitch,v.roll);u.setBrake?.(d.braking||d.reversing?1:0)},
   resetCar(v){if(!v)return;v.drive=null;v.pitch=v.roll=0;v.root.userData.setTilt?.(0,0);v.root.userData.setBrake?.(0)},
-  impact(speed){if(reduce||speed<SHAKE_HIT)return;shake=Math.max(shake,Math.min(.4,(speed-SHAKE_HIT)*.028+.05))},
+  impact(speed){if(reduce||!Number.isFinite(speed)||speed<SHAKE_HIT)return;shake=Math.max(shake,Math.min(.4,(speed-SHAKE_HIT)*.028+.05))},
   // Call before positioning the camera: removes last frame's shake so smoothing stays clean.
   begin(){camera.position.sub(offset);offset.set(0,0,0)},
   // Returns extra chase distance (metres) for the third-person driving camera.
   chase(dt,{driving,thirdPerson,speed,snap}){
-   const target=driving&&thirdPerson?clamp(Math.abs(speed)/TOP_SPEED,0,1):0;
-   speedFrac=!driving||snap?target:damp(speedFrac,target,2.5,dt);if(speedFrac<.002)speedFrac=0;
+   const h=Number.isFinite(dt)&&dt>0?Math.min(dt,.1):0;
+   const target=driving&&thirdPerson?clamp(Math.abs(speed||0)/TOP_SPEED,0,1):0;
+   speedFrac=!driving||snap?target:damp(speedFrac,target,2.5,h);if(speedFrac<.002)speedFrac=0;
    const fov=reduce?baseFov:baseFov+10*speedFrac;
    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
    return speedFrac*2.2},
   // Call after positioning the camera.
-  end(dt){clock+=dt;if(shake<.003){shake=0;return}if(reduce){shake=0;return}
-   offset.set(Math.sin(clock*47)*shake,Math.sin(clock*61+1.3)*shake*.6,Math.sin(clock*53+2.1)*shake);camera.position.add(offset);shake*=Math.exp(-7*dt)}
+  end(dt){const h=Number.isFinite(dt)&&dt>0?Math.min(dt,.1):0;clock+=h;if(shake<.003){shake=0;return}if(reduce){shake=0;return}
+   offset.set(Math.sin(clock*47)*shake,Math.sin(clock*61+1.3)*shake*.6,Math.sin(clock*53+2.1)*shake);camera.position.add(offset);shake*=Math.exp(-7*h)}
  };
 }

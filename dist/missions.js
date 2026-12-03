@@ -173,7 +173,7 @@ export function initMissions(g,extras){
    const d=Math.hypot(m.grp.position.x-g.player.x*S,m.grp.position.z-g.player.y*S),fade=Math.min(1,Math.max(0,(d-6)/22));
    m.mat.opacity=(.2+.18*pulse)*fade;const s=1+.12*pulse;m.ring.scale.set(s,s,1)}
   // interaction prompt (the game's own prompt pill)
-  if(near||retry){const p=$('prompt');const txt=retry?(isTouch?'Tap Retry':'E · Retry '+retry.def.title):(isTouch?'Tap Start mission':'E · Start mission: '+near.title);if(p.textContent!==txt)p.textContent=txt}
+  if(near||retry){const p=$('prompt');if(p){const txt=retry?(isTouch?'Tap Retry':'E · Retry '+retry.def.title):(isTouch?'Tap Start mission':'E · Start mission: '+near.title);if(p.textContent!==txt)p.textContent=txt;if(p.style.display!=='block')p.style.display='block'}}
   renderHud(now);
  }
 
@@ -230,7 +230,7 @@ export function initMissions(g,extras){
 
  // Run after the game's frame update and before the render, like extras.js.
  const render=g.presentation.render.bind(g.presentation),cityOverlay=$('cityOverlay');let last=performance.now();
- g.presentation.render=time=>{const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;
+ g.presentation.render=time=>{const now=performance.now(),dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
   // Same gate and the same 50 ms step cap as the game's own update, so the mission clock never outruns the player.
   try{if(g.started&&!g.paused&&!g.mapOpen&&cityOverlay?.classList.contains('hidden')!==false)tick(dt,now)}catch(e){console.error('missions',e)}render(time)};
 

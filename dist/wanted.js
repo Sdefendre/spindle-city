@@ -254,7 +254,7 @@ body.cinematic #wantedHud{display:none!important}
    const car=o.car,dx=player.x-o.x,dy=player.y-o.y,dM=Math.hypot(dx,dy)*S,goBack=state.stars===0||playerSpeed>4||dM>35;
    let tx=goBack?car.x:player.x,ty=goBack?car.y:player.y,ex=tx-o.x,ey=ty-o.y,ed=Math.hypot(ex,ey)*S,moving=false;
    if(goBack&&ed<1.2||!car.active){removeOfficer(o);continue}
-   if(ed>1.3){const step=Math.min(ed-1.2,(goBack?3.2:2.4)*dt)*M;o.x+=ex/(ed*M)*step;o.y+=ey/(ed*M)*step;o.heading=Math.atan2(ex,ey);moving=true}
+   if(ed>1.3){const step=Math.min(ed-1.2,(goBack?3.2:2.4)*dt)*M,nx=o.x+ex/(ed*M)*step,ny=o.y+ey/(ed*M)*step;if(!Geo.blocked(nx,o.y))o.x=nx;if(!Geo.blocked(o.x,ny))o.y=ny;o.heading=Math.atan2(ex,ey);moving=true}
    o.body.root.position.set(o.x*S,.08,o.y*S);o.body.root.rotation.y=o.heading;o.body.update(t,moving,goBack);
    if(!goBack){nearest=Math.min(nearest,dM);if(dM<30)seen=true}
   }
@@ -273,7 +273,7 @@ body.cinematic #wantedHud{display:none!important}
 
  // freeze everything (incl. siren) while paused, on the map or before start
  const render=g.presentation.render.bind(g.presentation);let last=performance.now(),lastLive=-1e9;
- g.presentation.render=time=>{const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;
+ g.presentation.render=time=>{const now=performance.now(),dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
   try{
    const cityOpen=!$('cityOverlay')?.classList.contains('hidden'),live=g.started&&!g.paused&&!g.mapOpen&&!cityOpen&&!document.hidden;
    if(live){lastLive=now;const t0=performance.now();tick(dt);api.tickMs+=(performance.now()-t0-api.tickMs)*.05}else siren.update(0,'wail',dt);

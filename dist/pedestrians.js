@@ -58,46 +58,60 @@ export function createPedestrians(scene,Geo,random=Math.random){
  const rand=typeof random==='function'?random:Math.random;
  const allEligibleRoutes=eligibleRoutes(Geo),routes=selectRoutes(Geo,rand,allEligibleRoutes);
  const pedestrians=[];
+ const CLEAR_R=1.35,CLEAR_D=CLEAR_R*.71;
+ function sidewalkClear(x,y){
+  if(!Number.isFinite(x)||!Number.isFinite(y))return false;
+  return ![[0,0],[CLEAR_R,0],[-CLEAR_R,0],[0,CLEAR_R],[0,-CLEAR_R],[CLEAR_D,CLEAR_D],[-CLEAR_D,CLEAR_D],[CLEAR_D,-CLEAR_D],[-CLEAR_D,-CLEAR_D]].some(([dx,dy])=>Geo.blocked(x+dx,y+dy));
+ }
+ function findSidewalkPos(route,point,preferredSide){
+  const hw=route.width/2;
+  for(const extra of [1.45,1.05,1.95]){
+   const offset=hw+extra;
+   for(const side of [preferredSide,-preferredSide]){
+    const x=point.x-Math.sin(point.angle)*offset*side,y=point.y+Math.cos(point.angle)*offset*side;
+    if(sidewalkClear(x,y))return{x,y,side};
+   }
+  }
+  return null;
+ }
  for(const [index,route] of routes.entries()){
   const routeDistance=routeLength(route);let pos=rand()*routeDistance,side=rand()<.5?-1:1;
-  let point=Geo.routePoint(route,pos),offset=route.width/2+2.2;
-  if(Geo.blocked(point.x-Math.sin(point.angle)*offset*side,point.y+Math.cos(point.angle)*offset*side))side*=-1;
+  let point=Geo.routePoint(route,pos);
+  const clear=findSidewalkPos(route,point,side);
+  if(clear)side=clear.side;
   const variant=CIVILIANS[index%CIVILIANS.length],person={
-   id:index,route,pos,side,direction:rand()<.5?-1:1,speed:.82+rand()*.68,
+   id:index,route,routeLen:routeDistance,pos,side,direction:rand()<.5?-1:1,speed:.82+rand()*.68,
    variant,gaitOffset:rand()*9,pauseOffset:rand()*12,pauseCycle:8+rand()*11,pauseDuration:.45+rand()*1.35,
-   scale:variant.scale*(.96+rand()*.08),x:point.x,y:point.y,c:null,
+   scale:variant.scale*(.96+rand()*.08),x:clear?clear.x:point.x,y:clear?clear.y:point.y,c:null,
   };
   person.c=defaultFactory(scene,person);person.c.root.scale.setScalar(person.scale);person.c.root.visible=false;pedestrians.push(person);
  }
 
  function place(person,point=Geo.routePoint(person.route,person.pos)){
-  const offset=person.route.width/2+2.2;
-  for(const side of [person.side,-person.side]){
-   const x=point.x-Math.sin(point.angle)*offset*side,y=point.y+Math.cos(point.angle)*offset*side;
-   if(!Geo.blocked(x,y)){person.side=side;person.x=x;person.y=y;return point}
-  }
-  return null;
+  const clear=findSidewalkPos(person.route,point,person.side);
+  if(!clear)return null;
+  person.side=clear.side;person.x=clear.x;person.y=clear.y;return point;
  }
 
  function suitablePlacement(player,minDistance,maxDistance,initial=false,forward=false){
   const limitSquared=maxDistance*maxDistance,nearbyRoutes=allEligibleRoutes.filter(route=>boxDistanceSquared(route.box,player.x,player.y)<=limitSquared);
   if(!nearbyRoutes.length)return null;
   for(let attempt=0;attempt<96;attempt++){
-   const route=nearbyRoutes[Math.floor(rand()*nearbyRoutes.length)],pos=rand()*routeLength(route),point=Geo.routePoint(route,pos),offset=route.width/2+2.2;
-   for(const side of rand()<.5?[-1,1]:[1,-1]){
-    const x=point.x-Math.sin(point.angle)*offset*side,y=point.y+Math.cos(point.angle)*offset*side,distance=Math.hypot(x-player.x,y-player.y);
-    if(distance<minDistance||distance>maxDistance||Geo.blocked(x,y))continue;
-    // Prefer a side or rear approach when a heading is available, so recycled
-    // walkers do not visibly materialize in the player’s immediate view.
-    if(Number.isFinite(player.heading)){const forwardX=Math.sin(player.heading),forwardY=Math.cos(player.heading),dot=((x-player.x)*forwardX+(y-player.y)*forwardY)/distance;if(forward&&dot<.25)continue;if(!initial&&distance<CLOSE_VIEW_RADIUS*2.4&&dot>.45)continue}
-    return{route,pos,side,x,y};
-   }
+   const route=nearbyRoutes[Math.floor(rand()*nearbyRoutes.length)],pos=rand()*routeLength(route),point=Geo.routePoint(route,pos);
+   const clear=findSidewalkPos(route,point,rand()<.5?-1:1);
+   if(!clear)continue;
+   const {x,y,side}=clear,distance=Math.hypot(x-player.x,y-player.y);
+   if(distance<minDistance||distance>maxDistance)continue;
+   // Prefer a side or rear approach when a heading is available, so recycled
+   // walkers do not visibly materialize in the player’s immediate view.
+   if(Number.isFinite(player.heading)){const forwardX=Math.sin(player.heading),forwardY=Math.cos(player.heading),dot=((x-player.x)*forwardX+(y-player.y)*forwardY)/distance;if(forward&&dot<.25)continue;if(!initial&&distance<CLOSE_VIEW_RADIUS*2.4&&dot>.45)continue}
+   return{route,pos,side,x,y};
   }
   return null;
  }
 
  function relocate(person,placement){
-  person.route=placement.route;person.pos=placement.pos;person.side=placement.side;person.direction=rand()<.5?-1:1;person.x=placement.x;person.y=placement.y;person.c.root.visible=false;
+  person.route=placement.route;person.routeLen=routeLength(placement.route);person.pos=placement.pos;person.side=placement.side;person.direction=rand()<.5?-1:1;person.x=placement.x;person.y=placement.y;person.c.root.visible=false;
  }
 
  let initialized=false,recycleTimer=0;
@@ -109,8 +123,9 @@ export function createPedestrians(scene,Geo,random=Math.random){
  }
 
  function update(phase,dt,player){
+  const step=Number.isFinite(dt)&&dt>0?Math.min(dt,.1):0;
   if(!initialized){seedLocalCrowd(player);initialized=true}
-  recycleTimer+=dt;
+  recycleTimer+=step;
   if(recycleTimer>=RECYCLE_INTERVAL){
    recycleTimer=0;
    // One hidden, far-away walker is recycled per interval to keep exploration
@@ -122,7 +137,12 @@ export function createPedestrians(scene,Geo,random=Math.random){
   for(const person of pedestrians){
    if(person.knocked){person.c.root.visible=false;continue;}
    const pause=(phase+person.pauseOffset)%person.pauseCycle<person.pauseDuration;
-   if(!pause)person.pos+=person.direction*person.speed*dt*1.5;
+   if(!pause){
+    person.pos+=person.direction*person.speed*step*1.5;
+    const maxLen=person.routeLen||routeLength(person.route);
+    if(person.pos<=2){person.pos=2;person.direction=1}
+    else if(person.pos>=maxLen-2){person.pos=Math.max(2,maxLen-2);person.direction=-1}
+   }
    const roadPoint=Geo.routePoint(person.route,person.pos),roadDistance=Math.hypot(roadPoint.x-player.x,roadPoint.y-player.y);
    // Most walkers are offscreen. Avoid the more expensive building/water path
    // test until their road segment is close enough to matter.
@@ -130,7 +150,9 @@ export function createPedestrians(scene,Geo,random=Math.random){
    const point=place(person,roadPoint),near=point&&Math.hypot(person.x-player.x,person.y-player.y)<ACTIVE_RADIUS;
    person.c.root.visible=!!near;
    if(!near)continue;
-   person.c.root.position.set(person.x*WORLD_SCALE,.08,person.y*WORLD_SCALE);
+   const wx=person.x*WORLD_SCALE,wz=person.y*WORLD_SCALE;
+   if(!Number.isFinite(wx)||!Number.isFinite(wz)){person.c.root.visible=false;continue}
+   person.c.root.position.set(wx,.05,wz);
    person.c.root.rotation.y=(person.direction>0?Math.PI/2:-Math.PI/2)-point.angle;
    person.c.update(phase+person.gaitOffset,!pause,false);
   }

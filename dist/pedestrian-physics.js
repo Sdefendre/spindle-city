@@ -8,7 +8,7 @@ export function createPedestrianPhysics(scene,Geo,{mobile=false}={}){
  const vehicle=new C.Body({mass:0,type:C.Body.KINEMATIC,shape:new C.Box(new C.Vec3(.96,.63,2.38))});vehicle.position.set(0,-100,0);world.addBody(vehicle);
  const fallen=[],walls=[];let lastImpact=0;
  function clear(record){for(const j of record.joints)world.removeConstraint(j);for(const part of record.parts){world.removeBody(part.body);scene.remove(part.mesh);part.mesh.geometry.dispose();part.mesh.material.dispose();}record.person.knocked=false;}
- function addWalls(x,z){if(walls.length)return;for(const b of Geo.buildings){if(x<b.box.x*S-35||x>b.box.r*S+35||z<b.box.y*S-35||z>b.box.b*S+35)continue;for(let i=1;i<b.p.length;i++){const a=b.p[i-1],q=b.p[i],dx=(q[0]-a[0])*S,dz=(q[1]-a[1])*S,len=Math.hypot(dx,dz);if(len<.1)continue;const wall=new C.Body({mass:0,shape:new C.Box(new C.Vec3(.1,2,len/2))});wall.position.set((a[0]+q[0])*S/2,2,(a[1]+q[1])*S/2);wall.quaternion.setFromEuler(0,Math.atan2(dx,dz),0);world.addBody(wall);walls.push(wall);}}}
+ function addWalls(x,z){for(const b of Geo.buildings){if(x<b.box.x*S-35||x>b.box.r*S+35||z<b.box.y*S-35||z>b.box.b*S+35)continue;if(walls.some(w=>w._b===b))continue;for(let i=1;i<b.p.length;i++){const a=b.p[i-1],q=b.p[i],dx=(q[0]-a[0])*S,dz=(q[1]-a[1])*S,len=Math.hypot(dx,dz);if(len<.1)continue;const wall=new C.Body({mass:0,shape:new C.Box(new C.Vec3(.1,3,len/2))});wall._b=b;wall.position.set((a[0]+q[0])*S/2,3,(a[1]+q[1])*S/2);wall.quaternion.setFromEuler(0,Math.atan2(dx,dz),0);world.addBody(wall);walls.push(wall);}}}
  function knock(person,dx,dz,speed){
   if(person.knocked)return;const cap=mobile?3:6;if(fallen.length>=cap){const old=fallen.shift();clear(old);}
   person.knocked=true;person.c.root.visible=false;const scale=person.scale||1,x=person.x*S,z=person.y*S,parts=[],joints=[],byName={};addWalls(x,z);
@@ -27,8 +27,8 @@ export function createPedestrianPhysics(scene,Geo,{mobile=false}={}){
   if(car){const x=car.x*S,z=car.y*S,speed=car.velocity||0;vehicle.position.set(x,.75,z);vehicle.quaternion.setFromEuler(0,car.heading,0);vehicle.velocity.set(Math.sin(car.heading)*speed,0,Math.cos(car.heading)*speed);
    if(Math.abs(speed)>1)for(const p of people){if(p.knocked||!p.c.root.visible)continue;const dx=p.x*S-x,dz=p.y*S-z,c=Math.cos(car.heading),s=Math.sin(car.heading);if(Math.abs(dx*c-dz*s)<1.2&&Math.abs(dx*s+dz*c)<2.75){knock(p,Math.sin(car.heading)*Math.sign(speed),Math.cos(car.heading)*Math.sign(speed),Math.abs(speed));lastImpact=Math.abs(speed);car.velocity*=.75;}}
   }else vehicle.position.set(0,-100,0);
-  if(!fallen.length)return 0;world.step(1/60,Math.min(dt,.05),mobile?2:3);
-  for(let i=fallen.length-1;i>=0;i--){const f=fallen[i];f.age+=dt;f.person.x=f.pelvis.position.x/S;f.person.y=f.pelvis.position.z/S;for(const p of f.parts){p.mesh.position.copy(p.body.position);p.mesh.quaternion.copy(p.body.quaternion);}if(f.age>16&&Math.hypot(f.person.x-player.x,f.person.y-player.y)>90){clear(f);fallen.splice(i,1);}}
+  if(!fallen.length)return 0;const step=Number.isFinite(dt)&&dt>0?Math.min(dt,.05):0;if(step>0)world.step(1/60,step,mobile?2:3);
+  for(let i=fallen.length-1;i>=0;i--){const f=fallen[i];f.age+=step;let bad=false;for(const p of f.parts){const bp=p.body.position,bq=p.body.quaternion;if(!Number.isFinite(bp.x)||!Number.isFinite(bp.y)||!Number.isFinite(bp.z)||!Number.isFinite(bq.x)||!Number.isFinite(bq.w)){bad=true;break}p.mesh.position.copy(bp);p.mesh.quaternion.copy(bq);}if(bad){clear(f);fallen.splice(i,1);continue}f.person.x=f.pelvis.position.x/S;f.person.y=f.pelvis.position.z/S;if(f.age>16&&Math.hypot(f.person.x-player.x,f.person.y-player.y)>90){clear(f);fallen.splice(i,1);}}
   if(!fallen.length){for(const wall of walls)world.removeBody(wall);walls.length=0;}
   const hit=lastImpact;lastImpact=0;return hit;
  }

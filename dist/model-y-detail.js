@@ -3,33 +3,40 @@ import {GLTFLoader} from './vendor/GLTFLoader.js';
 
 // Detailed exterior: "Tesla Model Y 2021" by 763468712 (CC BY 4.0), optimized
 // locally. The GLB is pre-normalized (+Z forward, Y up, grounded, 4.75 m), so it
-// is used as-is; only materials are tuned and wheel pivots are animated.
+// is used as-is; automotive PBR clearcoat materials are tuned and wheel pivots animated.
 export const MODEL_Y_SRC='assets/models/tesla-model-y/model-y.glb';
 export const MODEL_Y_CREDIT='“Tesla Model Y 2021” by 763468712, CC BY 4.0, modified (optimized)';
 const WHEELS=['FL','FR','RL','RR'];
 let warned=false;
-function warnOnce(error){if(warned)return;warned=true;console.warn('Detailed Model Y unavailable; keeping the procedural car.',error)}
+function warnOnce(error){if(warned)return;warned=true;console.warn('Detailed EV exterior unavailable; keeping the procedural car.',error)}
 
 function tuneMaterials(model){
  const cache=new Map(),physical=(src,props)=>Object.assign(new T.MeshPhysicalMaterial({name:src.name}),props);
  const remap=src=>{
   const name=(src.name||'').toLowerCase().replace(/\.\d+$/,''),set=props=>{const m=src.clone();Object.assign(m,props);return m};
   switch(name){
-   // 2021 Pearl White Multi-Coat: warm white base under a glossy clearcoat.
-   case 'body':return physical(src,{color:new T.Color('#f1f0eb'),metalness:.04,roughness:.32,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:1.15});
-   case 'glass_body':return physical(src,{color:new T.Color('#0b1115'),metalness:0,roughness:.04,clearcoat:1,transparent:true,opacity:.78,depthWrite:false,envMapIntensity:1.6});
-   case 'glass_lights':case 'glass_front_lights':return physical(src,{color:new T.Color('#e9eef1'),metalness:0,roughness:.02,transparent:true,opacity:.28,depthWrite:false,envMapIntensity:1.4});
-   case 'chrome_rear_lights':return set({color:new T.Color('#7d0610'),roughness:.22,metalness:.1,emissive:new T.Color('#4c0207'),emissiveIntensity:.5});
-   case 'chrome':case 'chrome_rear_2':return set({metalness:1,roughness:.12});
-   case 'chrome_dark':return set({metalness:.85,roughness:.28});
-   case 'black':case 'black2':return set({metalness:0,roughness:.55});
-   case 'interior':return set({metalness:0,roughness:.78});
-   case 'tires':return set({metalness:0,roughness:.92});
-   case 'wheels':return set({metalness:.55,roughness:.36});
-   case 'alum':return set({metalness:.9,roughness:.3});
-   case 'metal':return set({metalness:.85,roughness:.4});
-   case 'brakedsk':return set({metalness:.8,roughness:.45});
-   case 'calipers':case 'calipers2':return set({metalness:.1,roughness:.4});
+   // Pearl White Multi-Coat: crisp automotive clearcoat over warm pearl metallic base.
+   case 'body':return physical(src,{color:new T.Color('#f6f5f1'),metalness:.08,roughness:.22,clearcoat:1,clearcoatRoughness:.035,reflectivity:.92,envMapIntensity:1.38});
+   // Tinted panoramic glass roof & side windows with crisp coastal sky reflections.
+   case 'glass_body':return physical(src,{color:new T.Color('#091017'),metalness:.06,roughness:.03,clearcoat:1,clearcoatRoughness:.02,transparent:true,opacity:.84,depthWrite:false,envMapIntensity:1.95});
+   // Crystal polycarbonate headlight & taillight lenses with subtle DRL sheen.
+   case 'glass_front_lights':return physical(src,{color:new T.Color('#f0f6fc'),metalness:0,roughness:.02,clearcoat:1,transparent:true,opacity:.36,depthWrite:false,emissive:new T.Color('#dceeff'),emissiveIntensity:.24,envMapIntensity:1.85});
+   case 'glass_lights':return physical(src,{color:new T.Color('#eef4f8'),metalness:0,roughness:.02,clearcoat:1,transparent:true,opacity:.32,depthWrite:false,envMapIntensity:1.75});
+   // Deep ruby-crimson LED taillight signature bar.
+   case 'chrome_rear_lights':return set({color:new T.Color('#a80814'),roughness:.16,metalness:.15,emissive:new T.Color('#e81422'),emissiveIntensity:1.05});
+   // Satin black wheel-arch cladding.
+   case 'fenders':return set({color:new T.Color('#1b1e23'),metalness:.03,roughness:.62,envMapIntensity:.55});
+   case 'chrome':case 'chrome_rear_2':return set({metalness:.98,roughness:.08,envMapIntensity:1.5});
+   case 'chrome_dark':return set({metalness:.65,roughness:.24,envMapIntensity:1.0});
+   case 'black':case 'black2':return set({metalness:.05,roughness:.44,envMapIntensity:.7});
+   case 'interior':return set({metalness:0,roughness:.8});
+   case 'tires':return set({metalness:0,roughness:.84,envMapIntensity:.35});
+   // Crisp satin alloy wheel rims & machined brake rotors.
+   case 'wheels':return set({metalness:.82,roughness:.24,envMapIntensity:1.35});
+   case 'alum':return set({metalness:.92,roughness:.22,envMapIntensity:1.25});
+   case 'metal':return set({metalness:.88,roughness:.3,envMapIntensity:1.15});
+   case 'brakedsk':return set({metalness:.92,roughness:.28,envMapIntensity:1.1});
+   case 'calipers':case 'calipers2':return physical(src,{color:src.color?src.color.clone():new T.Color('#b81c24'),metalness:.22,roughness:.26,clearcoat:.7,clearcoatRoughness:.15});
    default:return src;
   }
  };
@@ -66,9 +73,13 @@ export function loadDetailedModelY(root,fallback,onWheels,{src=MODEL_Y_SRC,onBod
    new GLTFLoader().load(src,async gltf=>{
     try{
      const model=gltf.scene||gltf.scenes?.[0];if(!model)throw new Error('GLB has no scene');
-     const wheels=rigWheels(model,await meta);tuneMaterials(model);model.name='Tesla Model Y 2021 (detailed)';
-     const sc=document.createElement('canvas');sc.width=sc.height=128;const sg=sc.getContext('2d'),sr=sg.createRadialGradient(64,64,14,64,64,62);sr.addColorStop(0,'rgba(6,8,12,0.78)');sr.addColorStop(.58,'rgba(6,8,12,0.44)');sr.addColorStop(1,'rgba(6,8,12,0)');sg.fillStyle=sr;sg.fillRect(0,0,128,128);
-     const blob=new T.Mesh(new T.PlaneGeometry(2.45,5.2),new T.MeshBasicMaterial({map:new T.CanvasTexture(sc),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));blob.rotation.x=-Math.PI/2;blob.position.y=.025;model.add(blob);
+     const wheels=rigWheels(model,await meta);tuneMaterials(model);model.name='Electric Crossover (detailed)';
+     // Crisp grounded ambient occlusion contact shadow under the vehicle chassis
+     const sc=document.createElement('canvas');sc.width=sc.height=128;const sg=sc.getContext('2d'),sr=sg.createRadialGradient(64,64,12,64,64,62);
+     sr.addColorStop(0,'rgba(4,6,10,0.88)');sr.addColorStop(.52,'rgba(4,6,10,0.54)');sr.addColorStop(.82,'rgba(4,6,10,0.16)');sr.addColorStop(1,'rgba(4,6,10,0)');
+     sg.fillStyle=sr;sg.fillRect(0,0,128,128);
+     const blob=new T.Mesh(new T.PlaneGeometry(2.38,5.08),new T.MeshBasicMaterial({map:new T.CanvasTexture(sc),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
+     blob.rotation.x=-Math.PI/2;blob.position.y=.032;blob.renderOrder=1;model.add(blob);
      root.add(model);for(const node of fallback)node.visible=false;
      const bodyNode=model.getObjectByName('Body');if(bodyNode&&onBody)onBody(bodyNode);
      if(wheels){const axis=new T.Vector3(1,0,0),up=new T.Vector3(0,1,0),q=new T.Quaternion();onWheels((speed,steer,dt)=>{for(const w of wheels){w.angle+=w.sign*speed*dt/w.radius;w.spin.quaternion.copy(w.spinBase).multiply(q.setFromAxisAngle(axis,w.angle));w.steer.quaternion.copy(w.steerBase).multiply(q.setFromAxisAngle(up,w.front?steer:0))}})}
