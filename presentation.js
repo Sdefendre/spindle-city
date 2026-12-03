@@ -97,8 +97,8 @@ vec3 acesFilmic(vec3 x){
 vec3 softBloomSample(vec2 sampleUv){
  vec3 s=texture2D(colorTex,clamp(sampleUv,vec2(0.001),vec2(0.999))).rgb;
  float br=max(s.r,max(s.g,s.b));
- float knee=0.28;
- float thresh=1.04;
+ float knee=0.22;
+ float thresh=1.38;
  float soft=clamp(br-thresh+knee,0.0,2.0*knee);
  soft=soft*soft/(4.0*knee+1e-5);
  float contrib=max(soft,br-thresh)/max(br,1e-5);
@@ -141,7 +141,7 @@ void main(){
   }
   if(quality>0.25&&dist<155.0){
    float taps=quality>0.75?12.0:6.0;
-   float radius=clamp(122.0/max(-center.z,1.2),3.0,16.0);
+   float radius=clamp(108.0/max(-center.z,1.6),3.0,11.0);
    float jitter=hash12(gl_FragCoord.xy)*6.2831853;
    float occ=0.0;
    for(int i=0;i<12;i++){
@@ -151,11 +151,12 @@ void main(){
     vec2 offset=vec2(cos(angle),sin(angle))*(radius*ring)/resolution;
     vec3 delta=viewPosition(clamp(uv+offset,vec2(0.001),vec2(0.999)))-center;
     float d=length(delta);
-    float hemisphere=max(0.0,dot(normal,delta/max(d,0.0001))-0.12);
-    occ+=hemisphere*(1.0-smoothstep(0.12,1.55,d));
+    float hemisphere=max(0.0,dot(normal,delta/max(d,0.0001))-0.19);
+    occ+=hemisphere*(1.0-smoothstep(0.14,1.5,d));
    }
-   float distFade=smoothstep(155.0,32.0,dist);
-   float ao=1.0-clamp(occ*(12.0/taps)*0.125*distFade,0.0,0.36);
+   float nearSmooth=mix(0.32,1.0,smoothstep(2.4,8.5,dist));
+   float distFade=smoothstep(155.0,32.0,dist)*nearSmooth;
+   float ao=1.0-clamp(occ*(12.0/taps)*0.12*distFade,0.0,0.34);
    vec3 shadowTint=mix(vec3(0.76,0.82,0.90),vec3(0.80,0.86,0.94),dayFactor);
    color*=mix(shadowTint,vec3(1.0),ao);
   }
@@ -241,7 +242,7 @@ void main(){
   vec2 d2=vec2(cos(a+0.3927),sin(a+0.3927))*5.6;
   glow+=softBloomSample(uv+d1*px)*0.65+softBloomSample(uv+d2*px)*0.35;
  }
- color+=glow*0.034;
+ color+=glow*0.022;
 
  // Calibrated ACES filmic tone mapping & natural coastal daylight color balance.
  color=acesFilmic(color*exposure);

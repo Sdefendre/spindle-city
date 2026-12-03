@@ -15,28 +15,29 @@ function tuneMaterials(model){
  const remap=src=>{
   const name=(src.name||'').toLowerCase().replace(/\.\d+$/,''),set=props=>{const m=src.clone();Object.assign(m,props);return m};
   switch(name){
-   // Pearl White Multi-Coat: crisp automotive clearcoat over warm pearl metallic base.
-   case 'body':return physical(src,{color:new T.Color('#f6f5f1'),metalness:.08,roughness:.22,clearcoat:1,clearcoatRoughness:.035,reflectivity:.92,envMapIntensity:1.38});
-   // Tinted panoramic glass roof & side windows with crisp coastal sky reflections.
-   case 'glass_body':return physical(src,{color:new T.Color('#091017'),metalness:.06,roughness:.03,clearcoat:1,clearcoatRoughness:.02,transparent:true,opacity:.84,depthWrite:false,envMapIntensity:1.95});
-   // Crystal polycarbonate headlight & taillight lenses with subtle DRL sheen.
-   case 'glass_front_lights':return physical(src,{color:new T.Color('#f0f6fc'),metalness:0,roughness:.02,clearcoat:1,transparent:true,opacity:.36,depthWrite:false,emissive:new T.Color('#dceeff'),emissiveIntensity:.24,envMapIntensity:1.85});
-   case 'glass_lights':return physical(src,{color:new T.Color('#eef4f8'),metalness:0,roughness:.02,clearcoat:1,transparent:true,opacity:.32,depthWrite:false,envMapIntensity:1.75});
+   // Pearl White Multi-Coat: sculpted pearl albedo prevents HDR white-out while clearcoat catches crisp reflections.
+   case 'body':return physical(src,{color:new T.Color('#dadce2'),metalness:.16,roughness:.14,clearcoat:1,clearcoatRoughness:.025,reflectivity:.96,envMapIntensity:1.25});
+   // Deep obsidian panoramic glass roof & side windows with razor-sharp coastal reflections.
+   case 'glass_body':return physical(src,{color:new T.Color('#050a10'),metalness:.08,roughness:.02,clearcoat:1,clearcoatRoughness:.015,transparent:true,opacity:.9,depthWrite:false,envMapIntensity:2.1});
+   // Crystal polycarbonate headlight lenses with restrained DRL sheen.
+   case 'glass_front_lights':return physical(src,{color:new T.Color('#eaf2f8'),metalness:0,roughness:.02,clearcoat:1,clearcoatRoughness:.015,transparent:true,opacity:.26,depthWrite:false,emissive:new T.Color('#d8ecff'),emissiveIntensity:.12,envMapIntensity:1.9});
+   // Glossy smoked ruby-red taillight lens so rear lamps read crisp red instead of hazy pink.
+   case 'glass_lights':return physical(src,{color:new T.Color('#5c060d'),metalness:.05,roughness:.03,clearcoat:1,clearcoatRoughness:.02,transparent:true,opacity:.62,depthWrite:false,envMapIntensity:1.85});
    // Deep ruby-crimson LED taillight signature bar.
-   case 'chrome_rear_lights':return set({color:new T.Color('#a80814'),roughness:.16,metalness:.15,emissive:new T.Color('#e81422'),emissiveIntensity:1.05});
-   // Satin black wheel-arch cladding.
-   case 'fenders':return set({color:new T.Color('#1b1e23'),metalness:.03,roughness:.62,envMapIntensity:.55});
-   case 'chrome':case 'chrome_rear_2':return set({metalness:.98,roughness:.08,envMapIntensity:1.5});
-   case 'chrome_dark':return set({metalness:.65,roughness:.24,envMapIntensity:1.0});
-   case 'black':case 'black2':return set({metalness:.05,roughness:.44,envMapIntensity:.7});
+   case 'chrome_rear_lights':return set({color:new T.Color('#c80816'),roughness:.14,metalness:.2,emissive:new T.Color('#f01624'),emissiveIntensity:1.15});
+   // Crisp satin-black wheel-arch cladding & lower diffuser.
+   case 'fenders':return set({color:new T.Color('#14171c'),metalness:.06,roughness:.48,envMapIntensity:.65});
+   case 'chrome':case 'chrome_rear_2':return set({metalness:.98,roughness:.06,envMapIntensity:1.6});
+   case 'chrome_dark':return set({color:new T.Color('#2c3138'),metalness:.85,roughness:.16,envMapIntensity:1.25});
+   case 'black':case 'black2':return set({color:new T.Color('#101216'),metalness:.08,roughness:.34,envMapIntensity:.8});
    case 'interior':return set({metalness:0,roughness:.8});
-   case 'tires':return set({metalness:0,roughness:.84,envMapIntensity:.35});
-   // Crisp satin alloy wheel rims & machined brake rotors.
-   case 'wheels':return set({metalness:.82,roughness:.24,envMapIntensity:1.35});
-   case 'alum':return set({metalness:.92,roughness:.22,envMapIntensity:1.25});
-   case 'metal':return set({metalness:.88,roughness:.3,envMapIntensity:1.15});
-   case 'brakedsk':return set({metalness:.92,roughness:.28,envMapIntensity:1.1});
-   case 'calipers':case 'calipers2':return physical(src,{color:src.color?src.color.clone():new T.Color('#b81c24'),metalness:.22,roughness:.26,clearcoat:.7,clearcoatRoughness:.15});
+   case 'tires':return set({color:new T.Color('#181a1e'),metalness:0,roughness:.82,envMapIntensity:.38});
+   // Sleek dark satin-alloy turbine rims & machined brake rotors.
+   case 'wheels':return set({color:new T.Color('#343a44'),metalness:.86,roughness:.2,envMapIntensity:1.45});
+   case 'alum':return set({metalness:.92,roughness:.18,envMapIntensity:1.35});
+   case 'metal':return set({metalness:.88,roughness:.26,envMapIntensity:1.2});
+   case 'brakedsk':return set({metalness:.92,roughness:.26,envMapIntensity:1.15});
+   case 'calipers':case 'calipers2':return physical(src,{color:src.color?src.color.clone():new T.Color('#c41620'),metalness:.24,roughness:.22,clearcoat:.85,clearcoatRoughness:.12});
    default:return src;
   }
  };
