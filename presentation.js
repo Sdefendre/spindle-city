@@ -2,32 +2,52 @@ import * as T from './vendor/three.module.js';
 // Street View / real-world camera post-processing pass.
 // `ao` drives horizon contact AO (1 = 12-tap, .5 = 6-tap, 0 = none), `optics` enables
 // subtle wide-angle lens curvature + outer-edge chromatic aberration + micro-contrast.
+// Preserves deferred screen-space night streetlights (`setLamps`, `setNight`) while
+// adding HalfFloat HDR, calibrated ACES filmic tone mapping, coastal Rayleigh/Mie
+// atmospheric haze (`setAtmosphere`), and dual-ring soft-knee HDR bloom.
 const PRESETS={
  high:{ao:1,optics:1,ratio:2,samples:4,adaptive:false,maxLamps:32},
  balanced:{ao:.5,optics:.6,ratio:1.5,samples:2,adaptive:false,maxLamps:16},
  mobile:{ao:0,optics:0,ratio:1.25,samples:2,adaptive:true,maxLamps:8},
 };
 const MIN_RATIO=.85,WINDOW=120,MAX_LAMPS=32,LAMP_RANGE_SQ=140*140;
+
 export function makePresentation(renderer,scene,camera){
  const lightsDisabled=typeof location!=='undefined'&&new URLSearchParams(location.search).get('lights')==='off';
  const size=new T.Vector2();
- const target=new T.WebGLRenderTarget(1,1,{samples:4,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:true});
+ const isHalfFloatOk=renderer.capabilities.isWebGL2;
+ const target=new T.WebGLRenderTarget(1,1,{
+  samples:4,
+  minFilter:T.LinearFilter,
+  magFilter:T.LinearFilter,
+  type:isHalfFloatOk?T.HalfFloatType:T.UnsignedByteType,
+  depthBuffer:true,
+ });
  target.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
  target.depthTexture.format=T.DepthFormat;
+
+ const sunDirWorld=new T.Vector3(-0.48,0.68,-0.55).normalize();
+ const sunDirView=new T.Vector3();
+
  const uniforms={
   colorTex:{value:target.texture},
   depthTex:{value:target.depthTexture},
   resolution:{value:new T.Vector2()},
   inverseProjection:{value:camera.projectionMatrixInverse},
-  fogColor:{value:new T.Color('#c9d8e7')},
+  fogColor:{value:new T.Color('#bfd2e2')},
+  horizonColor:{value:new T.Color('#dce8f2')},
+  sunColor:{value:new T.Color('#fff2d8')},
+  sunDirView:{value:new T.Vector3(0.0,0.6,-0.8)},
   time:{value:0},
-  exposure:{value:1.08},
+  exposure:{value:1.06},
   quality:{value:1},
   optics:{value:1},
+  dayFactor:{value:1},
   lampPos:{value:Array.from({length:MAX_LAMPS},()=>new T.Vector3())},
   lampCount:{value:0},
   night:{value:0},
  };
+
  const mat=new T.ShaderMaterial({
   uniforms,depthTest:false,depthWrite:false,toneMapped:false,
   vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',
@@ -36,45 +56,53 @@ varying vec2 vUv;
 uniform sampler2D colorTex,depthTex;
 uniform vec2 resolution;
 uniform mat4 inverseProjection;
-uniform vec3 fogColor;
-uniform float time,exposure,quality,optics,night;
+uniform vec3 fogColor,horizonColor,sunColor,sunDirView;
+uniform float time,exposure,quality,optics,dayFactor,night;
 uniform vec3 lampPos[32];
 uniform int lampCount;
 
 vec3 viewPosition(vec2 uv){
  float d=texture2D(depthTex,uv).r;
  vec4 p=inverseProjection*vec4(uv*2.0-1.0,d*2.0-1.0,1.0);
- return p.xyz/p.w;
+ return p.xyz/max(abs(p.w),1e-5)*sign(p.w);
 }
 float hash12(vec2 p){
  vec3 p3=fract(vec3(p.xyx)*0.1031);
  p3+=dot(p3,p3.yzx+33.33);
  return fract((p3.x+p3.y)*p3.z);
 }
-// AgX-inspired neutral photographic curve: preserves crisp midtones while rolling
-// bright daylight concrete, white paint and sky softly toward white like a CMOS sensor.
-vec3 agxCurve(vec3 x){
+// Calibrated ACES filmic tone curve with gentle gamut inset/outset:
+// sunlit granite, brick, coastal sky, and pearl-white paint stay rich and luminous
+// with open shadow detail and natural highlight roll-off.
+vec3 acesFilmic(vec3 x){
  x=max(x,vec3(0.0));
  mat3 inset=mat3(
-  0.84247906,0.04232824,0.04237565,
-  0.07843360,0.87846864,0.07843360,
-  0.07922375,0.07916613,0.87914297
+  0.92,0.04,0.04,
+  0.04,0.92,0.04,
+  0.04,0.04,0.92
  );
  mat3 outset=mat3(
-  1.19687900,-0.05289685,-0.05297163,
-  -0.09802088,1.15190313,-0.09804345,
-  -0.09902974,-0.09896118,1.15107367
+  1.0909,-0.0455,-0.0455,
+  -0.0455,1.0909,-0.0455,
+  -0.0455,-0.0455,1.0909
  );
  vec3 v=inset*x;
- v=v/(v+vec3(0.48+0.14*v));
- vec3 mapped=outset*v;
- // Photographic S-curve contrast for crisp sunlight & grounded dark shadows.
- mapped=clamp(mapped,0.0,1.0);
- mapped=pow(mapped,vec3(1.12));
- // Gentle highlight rolloff desaturation for natural outdoor CMOS footage.
- float hi=smoothstep(0.75,1.65,max(x.r,max(x.g,x.b)));
+ vec3 mapped=(v*(2.51*v+0.03))/(v*(2.43*v+0.59)+0.14);
+ mapped=clamp(outset*mapped,0.0,1.0);
+ float peak=max(x.r,max(x.g,x.b));
+ float hi=smoothstep(1.15,3.2,peak);
  float luma=dot(mapped,vec3(0.2126,0.7152,0.0722));
- return clamp(mix(mapped,vec3(luma),hi*0.24),0.0,1.0);
+ return clamp(mix(mapped,vec3(luma),hi*0.22),0.0,1.0);
+}
+vec3 softBloomSample(vec2 sampleUv){
+ vec3 s=texture2D(colorTex,clamp(sampleUv,vec2(0.001),vec2(0.999))).rgb;
+ float br=max(s.r,max(s.g,s.b));
+ float knee=0.28;
+ float thresh=1.04;
+ float soft=clamp(br-thresh+knee,0.0,2.0*knee);
+ soft=soft*soft/(4.0*knee+1e-5);
+ float contrib=max(soft,br-thresh)/max(br,1e-5);
+ return s*max(contrib,0.0);
 }
 vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(0.0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),c));}
 
@@ -82,11 +110,11 @@ void main(){
  // Subtle wide-angle street-camera lens barrel distortion.
  vec2 centered=vUv-0.5;
  float r2=dot(centered,centered);
- vec2 uv=0.5+centered*(1.0+optics*0.022*r2)/(1.0+optics*0.011);
+ vec2 uv=0.5+centered*(1.0+optics*0.012*r2)/(1.0+optics*0.006);
  uv=clamp(uv,vec2(0.0005),vec2(0.9995));
 
- // Subtle outer-corner chromatic aberration (real wide-angle lens glass).
- vec2 ca=centered*(0.0016*optics*r2);
+ // Subtle outer-corner chromatic aberration.
+ vec2 ca=centered*(0.0009*optics*r2);
  vec3 color;
  if(optics>0.2){
   color.r=texture2D(colorTex,clamp(uv+ca,vec2(0.001),vec2(0.999))).r;
@@ -103,38 +131,41 @@ void main(){
  if(depth<0.99998){
   center=viewPosition(uv);
   dist=length(center);
+  vec3 viewDir=center/max(dist,1e-4);
   vec3 normal=vec3(0.0,1.0,0.0);
   if(quality>0.25||doLamps){
    vec3 cr=cross(dFdx(center),dFdy(center));
    float crLen=length(cr);
-   if(crLen>1e-6)normal=cr/crLen;
+   if(crLen>1e-5)normal=cr/crLen;
    if(dot(normal,-center)<0.0)normal=-normal;
   }
-  if(quality>0.25){
+  if(quality>0.25&&dist<155.0){
    float taps=quality>0.75?12.0:6.0;
-   float radius=clamp(135.0/max(-center.z,1.2),3.5,18.0);
+   float radius=clamp(122.0/max(-center.z,1.2),3.0,16.0);
    float jitter=hash12(gl_FragCoord.xy)*6.2831853;
    float occ=0.0;
    for(int i=0;i<12;i++){
     if(float(i)>=taps)break;
     float angle=jitter+float(i)*6.2831853/taps;
-    float ring=0.45+0.55*fract(float(i)*0.618034);
+    float ring=0.44+0.56*fract(float(i)*0.618034);
     vec2 offset=vec2(cos(angle),sin(angle))*(radius*ring)/resolution;
     vec3 delta=viewPosition(clamp(uv+offset,vec2(0.001),vec2(0.999)))-center;
     float d=length(delta);
-    float hemisphere=max(0.0,dot(normal,delta/max(d,0.0001))-0.10);
-    occ+=hemisphere*(1.0-smoothstep(0.14,1.65,d));
+    float hemisphere=max(0.0,dot(normal,delta/max(d,0.0001))-0.12);
+    occ+=hemisphere*(1.0-smoothstep(0.12,1.55,d));
    }
-   float ao=1.0-clamp(occ*(12.0/taps)*0.15,0.0,0.42);
-   color*=mix(vec3(0.78,0.84,0.92),vec3(1.0),ao);
+   float distFade=smoothstep(155.0,32.0,dist);
+   float ao=1.0-clamp(occ*(12.0/taps)*0.125*distFade,0.0,0.36);
+   vec3 shadowTint=mix(vec3(0.76,0.82,0.90),vec3(0.80,0.86,0.94),dayFactor);
+   color*=mix(shadowTint,vec3(1.0),ao);
   }
   // Deferred screen-space streetlight accumulation (skipped via uniform branch in daytime).
   if(doLamps){
    const float LAMP_RADIUS=22.0;
    const float LAMP_R2=LAMP_RADIUS*LAMP_RADIUS;
    const float INV_R2=1.0/LAMP_R2;
-   const vec3 LAMP_COL=vec3(1.0,0.72,0.38);
-   vec3 albedo=clamp(color*3.4+vec3(0.08,0.076,0.082),vec3(0.07),vec3(0.85));
+   const vec3 LAMP_COL=vec3(1.0,0.74,0.42);
+   vec3 albedo=clamp(color*3.2+vec3(0.08,0.076,0.082),vec3(0.07),vec3(0.85));
    vec3 lampLight=vec3(0.0);
    for(int i=0;i<32;i++){
     if(i>=lampCount)break;
@@ -146,16 +177,19 @@ void main(){
      float ndotl=max(dot(normal,L),0.0);
      float q=d2*INV_R2;
      float w=max(0.0,1.0-q*q);
-     float atten=(w*w)/(d2+4.0);
-     lampLight+=LAMP_COL*(atten*ndotl*48.0);
+     float atten=(w*w)/(d2+4.5);
+     lampLight+=LAMP_COL*(atten*ndotl*42.0);
     }
    }
    float exterior=smoothstep(0.95,1.45,dist);
    color+=albedo*lampLight*(night*exterior);
   }
-  // Real outdoor aerial perspective: keep foreground razor-crisp, soften distant blocks into daylight mist.
-  float aerial=1.0-exp(-max(dist-62.0,0.0)*0.00105);
-  color=mix(color,fogColor*1.02,clamp(aerial*0.52,0.0,0.55));
+  // Coastal Rayleigh + Mie atmospheric perspective: crisp foreground, soft marine horizon.
+  float aerial=1.0-exp(-max(dist-66.0,0.0)*0.00092);
+  float sunAlign=max(0.0,dot(viewDir,normalize(sunDirView)));
+  float mie=pow(sunAlign,7.0)*0.24*dayFactor;
+  vec3 hazeCol=mix(fogColor,horizonColor,clamp(aerial*0.7,0.0,1.0))+sunColor*mie;
+  color=mix(color,hazeCol,clamp(aerial*0.48,0.0,0.56));
  }
  // Analytic in-scatter halo around streetlights in night haze (clipped at surface depth).
  if(doLamps){
@@ -166,10 +200,10 @@ void main(){
    maxT=dist;
   }else{
    vec4 farP=inverseProjection*vec4(uv*2.0-1.0,1.0,1.0);
-   rayDir=normalize(farP.xyz/farP.w);
+   rayDir=normalize(farP.xyz/max(abs(farP.w),1e-5)*sign(farP.w));
    maxT=160.0;
   }
-  const vec3 HALO_COL=vec3(1.0,0.68,0.34);
+  const vec3 HALO_COL=vec3(1.0,0.70,0.36);
   float haze=0.0;
   for(int i=0;i<32;i++){
    if(i>=lampCount)break;
@@ -180,17 +214,17 @@ void main(){
     float tClamped=clamp(tProj,0.0,maxT);
     float h=length(lp-rayDir*tClamped);
     float perp=length(lp-rayDir*tProj);
-    float a=max(perp,0.22);
+    float a=max(perp,0.24);
     float scatter=max(0.0,(atan((maxT-tProj)/a)-atan((-tProj)/a))/a);
     float distFade=smoothstep(140.0,32.0,lpDist);
     haze+=scatter*exp(-h*0.24)*distFade;
    }
   }
   float fogScale=0.65+0.35*clamp(1.0-exp(-maxT*0.012),0.0,1.0);
-  color+=HALO_COL*(haze*0.075*night*fogScale);
+  color+=HALO_COL*(haze*0.068*night*fogScale);
  }
 
- // Subtle daylight camera halation on very bright reflections / sky edges.
+ // Crisp street-camera unsharp micro-contrast + dual-ring soft-knee HDR bloom.
  vec2 px=1.0/resolution;
  if(optics>0.2){
   vec3 cN=texture2D(colorTex,uv+vec2(0.0,px.y)).rgb;
@@ -198,25 +232,30 @@ void main(){
   vec3 cE=texture2D(colorTex,uv+vec2(px.x,0.0)).rgb;
   vec3 cW=texture2D(colorTex,uv-vec2(px.x,0.0)).rgb;
   vec3 blur=(cN+cS+cE+cW)*0.25;
-  // Crisp street-camera unsharp micro-contrast (clamped so edges never ring).
-  color+=clamp(color-blur,vec3(-0.09),vec3(0.09))*(0.32*optics);
-  vec3 hiGlow=max(cN-1.85,0.0)+max(cS-1.85,0.0)+max(cE-1.85,0.0)+max(cW-1.85,0.0);
-  color+=hiGlow*0.02;
+  color+=clamp(color-blur,vec3(-0.075),vec3(0.075))*(0.24*optics);
  }
+ vec3 glow=vec3(0.0);
+ for(int i=0;i<8;i++){
+  float a=float(i)*0.785398;
+  vec2 d1=vec2(cos(a),sin(a))*2.4;
+  vec2 d2=vec2(cos(a+0.3927),sin(a+0.3927))*5.6;
+  glow+=softBloomSample(uv+d1*px)*0.65+softBloomSample(uv+d2*px)*0.35;
+ }
+ color+=glow*0.034;
 
- // Natural Street View photographic tone mapping & neutral-cool daylight balance.
- color=agxCurve(color*exposure);
+ // Calibrated ACES filmic tone mapping & natural coastal daylight color balance.
+ color=acesFilmic(color*exposure);
  float l=dot(color,vec3(0.2126,0.7152,0.0722));
- color=mix(vec3(l),color,0.93);
- // Subtle daylight shadow cool tint without lifting blacks.
- color*=mix(vec3(0.97,0.99,1.03),vec3(1.0),smoothstep(0.04,0.38,l));
- float vignette=1.0-0.10*smoothstep(0.30,0.80,length(centered));
+ color=mix(vec3(l),color,1.03);
+ color*=mix(vec3(0.98,0.995,1.025),vec3(1.0),smoothstep(0.03,0.34,l));
+ float vignette=1.0-0.08*smoothstep(0.34,0.84,length(centered));
  color*=vignette;
  float grain=(hash12(gl_FragCoord.xy+vec2(floor(time*24.0)*17.3,floor(time*24.0)*9.1))-0.5);
- color+=grain*(0.0075*(0.5+0.5*(1.0-l)));
+ color+=grain*(0.0048*(0.45+0.55*(1.0-l)));
  gl_FragColor=vec4(srgb(clamp(color,0.0,1.0)),1.0);
 }`
  });
+
  const passScene=new T.Scene(),passCamera=new T.Camera();
  passScene.add(new T.Mesh(new T.PlaneGeometry(2,2),mat));
  function resize(){
@@ -226,6 +265,7 @@ void main(){
   uniforms.inverseProjection.value=camera.projectionMatrixInverse;
  }
  resize();addEventListener('resize',resize);
+
  let preset=PRESETS.high,ratio=renderer.getPixelRatio(),lastTime=0,acc=0,frames=0,good=0,need=5;
  let allLamps=[];
  const nearIdx=new Int32Array(MAX_LAMPS),nearDist=new Float32Array(MAX_LAMPS),camPos=new T.Vector3();
@@ -258,6 +298,7 @@ void main(){
   }
   uniforms.lampCount.value=count;
  }
+
  const cap=()=>Math.min(devicePixelRatio||1,preset.ratio);
  function adapt(time){
   const dt=time-lastTime;lastTime=time;
@@ -269,13 +310,24 @@ void main(){
   else if(avg<1/55&&ratio<top){if(++good>=need){ratio=Math.min(top,ratio+.1);good=0;renderer.setPixelRatio(ratio)}}
   else good=0;
  }
+
  return{
+  setAtmosphere(opts={}){
+   if(opts.fogColor)uniforms.fogColor.value.copy(opts.fogColor);
+   if(opts.horizonColor)uniforms.horizonColor.value.copy(opts.horizonColor);
+   if(opts.sunColor)uniforms.sunColor.value.copy(opts.sunColor);
+   if(opts.sunDir)sunDirWorld.copy(opts.sunDir).normalize();
+   if(typeof opts.exposure==='number')uniforms.exposure.value=opts.exposure;
+   if(typeof opts.dayFactor==='number')uniforms.dayFactor.value=opts.dayFactor;
+  },
   render(time){
    adapt(time);
    renderer.getDrawingBufferSize(size);
    if(target.width!==size.x||target.height!==size.y)resize();
    uniforms.time.value=time;
    uniforms.inverseProjection.value=camera.projectionMatrixInverse;
+   sunDirView.copy(sunDirWorld).transformDirection(camera.matrixWorldInverse).normalize();
+   uniforms.sunDirView.value.copy(sunDirView);
    if(scene.fog?.color)uniforms.fogColor.value.copy(scene.fog.color);
    renderer.setRenderTarget(target);
    renderer.render(scene,camera);

@@ -62,7 +62,7 @@
     }
   ],
   "vehicle": {
-    "model": "White Tesla Model Y",
+    "model": "White Electric SUV",
     "source": "https://www.tesla.com/modely",
     "modeled": "Original stylized geometry with crossover proportions, glass roof, dark trim and current light-bar cues; no official Tesla mesh or texture is included."
   },
