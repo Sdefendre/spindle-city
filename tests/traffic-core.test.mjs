@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {startLane} from '../dist/lanes.js';
+import {updateTraffic} from '../dist/traffic.js';
 import assert from 'node:assert/strict';
 import {network,aspect,mayEnter,walkReaction,density,chooseExit} from '../dist/traffic-core.js';
 
@@ -6,6 +8,26 @@ const street=(name,p,oneway='no')=>({name,p,oneway,width:21,drive:true,type:'ter
 const east=street('Dock',[[-80,0],[0,0],[80,0]],'yes'),south=street('Hill',[[0,-80],[0,0],[0,80]]);
 const roads=network({roads:[east,south]});
 const [j]=roads.junctions;
+function driver(x,y,roll=0){
+ const c={root:{userData:{}},cruise:12};
+ startLane(c,roads.edges.find(e=>e.from.x===x&&e.from.y===y),8,()=>roll);return c;
+}
+const tick=(cars,t,seconds,people=[],horn)=>{
+ for(let n=0;n<seconds*60;n++)updateTraffic({},cars,{x:-40,y:20},null,1/60,people,t,horn);
+};
+test('red stops a queue before the crosswalk and green clears it in order',()=>{
+ const lead=driver(-80,0),rear=driver(-80,0);rear.pos=0;lead.pos=24;
+ const green=lead.path[0].axis?11:0;
+ tick([lead,rear],green+11,9);assert.equal(lead.v,0);assert.ok(lead.x< -18);assert.ok(lead.x-rear.x>=8);
+ tick([lead,rear],green,5);assert.ok(lead.x>0);assert.ok(rear.x<lead.x);
+});
+test('car waits for a pedestrian, honks once, then turns without looping to spawn',()=>{
+ const c=driver(-80,0,.95);let count=0;
+ const green=c.path[0].axis?11:0;
+ tick([c],green,10,[{x:-40,y:2.4,c:{root:{visible:true}}}],()=>count++);
+ assert.equal(count,1);assert.equal(c.v,0);assert.ok(c.x< -44);
+ tick([c],green,7);assert.ok(Math.abs(c.x)<4&&Math.abs(c.y)>5);
+});
 
 test('mid-road intersections link only legal directions, including turns',()=>{
  assert.equal(j.arms.length,4);assert.ok(j.signal);

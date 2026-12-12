@@ -10,7 +10,9 @@ import {addFallRiverLandmarks} from './fall-river-landmarks.js';
 import {createPadState,readPad,getPads,requireNeutral,mergeAxis} from './gamepad.js';
 import {createPlayerDriving} from './player-car.js';
 import {createDriveFeel,SHAKE_HIT,HARD_HIT} from './drive-feel.js';
-import {placeTrafficCar,updateTraffic} from './traffic.js';
+import {updateTraffic} from './traffic.js';
+import {createFleet} from './lanes.js';
+import {createSignals} from './signals.js';
 import {createDrivingAudio} from './audio.js';
 import {bindCinematic,bindHelp,dockTravel,setText,stopForSafety} from './hud.js';
 import {initPhoto} from './photo.js';
@@ -58,9 +60,8 @@ let autoRoute=null,currentRoadType='',roughSurface=false;
 // Controller: one stable active pad, polled every frame (also while paused or in menus).
 const padState=createPadState();let padFrame=readPad(padState,[]),padLookHold=0,padMenu=null,padStatusKey='',padWarned='',inputFocused=document.hasFocus();
 let seed=213;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};const cars=[];
-const trafficRoutes=Geo.driving.filter(r=>r.type!=='service'&&r.p.slice(1).reduce((s,p,i)=>s+Math.hypot(p[0]-r.p[i][0],p[1]-r.p[i][1]),0)>45);
-const routePool=trafficRoutes.length?trafficRoutes:Geo.driving;
-for(let i=0;i<(isMobile?22:45);i++){let route=routePool[Math.floor(rand()*routePool.length)];rand();const root=makeCar(city,['#d8dce0','#2d3238','#eef0f2','#3a4d61','#5c2628','#6c7378','#8e887a'][i%7]),c={root,route,pos:rand()*300,speed:8+rand()*9,parked:false};placeTrafficCar(Geo,c);cars.push(c)}
+const signals=createSignals(scene,Geo);
+const fleet=createFleet(Geo,cars,i=>({root:makeCar(city,['#d8dce0','#2d3238','#eef0f2','#3a4d61','#5c2628','#6c7378','#8e887a'][i%7])}),rand);
 let carStart=Geo.nearestRoad(spawn.x+12,spawn.y+5,true),parkedRoot=makeModelY(city),carHeading=Math.PI/2-carStart.angle,curb=Math.max(0,Math.min(3.6,(carStart.r?.width||0)*S/2-1.1))/S,carX=carStart.x-Math.cos(carHeading)*curb,carY=carStart.y+Math.sin(carHeading)*curb;if(Geo.blocked(carX,carY)){carX=carStart.x;carY=carStart.y}cars.push({root:parkedRoot,x:carX,y:carY,heading:carHeading,parked:true,speed:0,velocity:0,model:'White Electric SUV'});
 // Populate each city with varied local pedestrians; three nearby people use shared rigged models.
 const crowd=createPedestrians(scene,Geo,rand);crowd.update(0,0,player);
@@ -156,7 +157,8 @@ function update(dt){phase+=dt;elapsed+=dt;for(let u of city.waterSurfaces||[])u.
 
  else{let len=Math.max(1,Math.hypot(forward,side)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)/len,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)/len;if(Math.hypot(dx,dz)>.1){let speed=(running?5.8:2.0)*dt*1.5;moving=move(dx*speed,dz*speed);player.heading=Math.atan2(dx,dz)}setText($('speed'),running&&moving?'RUNNING':moving?'WALKING':'EXPLORING')}
  character.root.position.set(player.x*S,.08,player.y*S);character.root.rotation.y=player.heading;character.update(phase,moving,running);
- updateTraffic(Geo,cars,player,vehicle,dt);for(let c of cars){c.root.position.set(c.x*S,.08,c.y*S);c.root.rotation.y=c.heading}
+ const tier=extrasContext.quality;fleet(player,tier,dt);signals(player,phase,tier);
+ updateTraffic(Geo,cars,player,vehicle,dt,crowd.pedestrians,phase,()=>audioEngine.event('horn'));for(let c of cars){c.root.position.set(c.x*S,.08,c.y*S);c.root.rotation.y=c.heading}
  crowd.update(phase,dt,player);const humanImpact=pedestrianPhysics.update(dt,vehicle,crowd.pedestrians,player);if(humanImpact){driveFeel.impact(humanImpact*.4);audioEngine.event('impact',humanImpact*.5)}
  const trafficNear=cars.filter(c=>c!==vehicle&&!c.parked).reduce((best,c)=>Math.min(best,Math.hypot((c.x-player.x)*S,(c.y-player.y)*S)),100);audioEngine.update({speed:vehicle?.velocity||0,throttle:forward,lateral:vehicle?.drive?.lateral||0,driving:!!vehicle,walking:!vehicle&&moving,running,nearTraffic:Math.max(0,1-trafficNear/35),inside:firstPerson&&!!vehicle,quality:extrasContext.quality,hour:extrasContext.extras?.state.hour,roadType:currentRoadType,rough:roughSurface,electric:!!vehicle?.model,dt});
  nearest=null;for(const p of places){let d=Math.hypot(player.x-p.x,player.y-p.y);p.marker.rotation.y=phase;p.marker.position.y=2.7+Math.sin(phase*2)*.15;if(d<28){nearest=p;if(!found.has(p.name)){found.add(p.name);save();refresh();toast(found.size===places.length?'Every landmark discovered. Keep exploring!':p.name+' discovered · '+found.size+' / '+places.length)}}}
@@ -204,4 +206,5 @@ requestAnimationFrame(frame);
 // Claude: day-night, GPS line and courier jobs live in extras.js; missions in missions.js; heat/police in wanted.js.
 // This context object is their shared hook (plus interactHook, which lets E / A / DRIVE start a mission first).
 var interactHook=null;const extrasContext={Geo,scene,sun,T,toast,S,places,config,presentation,lampHeadMat:city.lampHeadMat,player,cars,crowd,city,playerDriving,audio:audioEngine,teleport,get quality(){return graphicsMode==='auto'?(isMobile?'mobile':'high'):graphicsMode},get vehicle(){return vehicle},get started(){return started},get paused(){return paused||photo.active||help.active},get mapOpen(){return mapOpen},set onInteract(f){interactHook=f}};
+fleet(player,extrasContext.quality,0);signals(player,0,extrasContext.quality);
 import('./extras.js').then(m=>{const extras=m.initExtras(extrasContext);extrasContext.extras=extras;return Promise.all([import('./missions.js').then(n=>n.initMissions(extrasContext,extras)).catch(e=>console.error('missions failed to load',e)),import('./wanted.js').then(w=>w.initWanted(extrasContext)).catch(e=>console.error('wanted failed to load',e))])}).catch(e=>console.error('extras failed to load',e));

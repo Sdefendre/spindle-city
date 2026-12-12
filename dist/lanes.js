@@ -1,0 +1,79 @@
+import {network,chooseExit,aspect,mayEnter,density} from './traffic-core.js';
+
+// pos is distance on the first directed edge in map units. Keep enough of
+// the route queued to see a stop line even across many short map segments.
+function extend(c){
+ let remaining=-c.pos;
+ for(const e of c.path)remaining+=e.cost;
+ while(remaining<100&&c.path.length<64){
+  const next=chooseExit(c.path.at(-1),c.random());if(!next)break;
+  c.path.push(next);remaining+=next.cost;
+ }
+}
+export function followLane(c){
+ if(c.path.length===1&&c.path[0].cost-c.pos<100)extend(c);
+ while(c.pos>=c.path[0].cost&&c.path.length>1){
+  c.prev=c.path.shift();c.pos-=c.prev.cost;extend(c);
+ }
+ const [e,next]=c.path,t=Math.min(c.pos,e.cost),before=c.prev||e,after=next||e;
+ // Blend the two lane normals across a turn instead of snapping sideways.
+ const a=.5*Math.max(0,1-t/Math.min(7,e.cost/2)),b=.5*Math.max(0,1-(e.cost-t)/Math.min(7,e.cost/2));
+ const dx=e.dx*(1-a-b)+before.dx*a+after.dx*b,dy=e.dy*(1-a-b)+before.dy*a+after.dy*b;
+ c.heading=Math.atan2(dx,dy);c.x=e.from.x+t*e.dx-2.4*dy;c.y=e.from.y+t*e.dy+2.4*dx;
+ c.route=e.road;
+}
+export function startLane(c,edge,pos,random){
+ Object.assign(c,{path:[edge],prev:null,pos,random,pass:null,stopped:0,waiting:0,v:0});
+ extend(c);followLane(c);
+}
+
+// Reserve the box only as the lead vehicle enters it. Once committed, finish
+// crossing even if the phase changes. The next driver must wait for clearance.
+export function junctionRoom(c,cars,time,dt){
+ let left=-c.pos;
+ for(const e of c.path){
+  left+=e.cost;if(left>85)break;
+  const j=e.junction;if(!j||j===c.pass)continue;
+  const room=(left-j.half-1.45)/1.5-5.2;
+  const light=aspect(j,e.axis,time);
+  if(room<.4&&c.v<.15)c.stopped+=dt;
+  const occupied=cars.some(o=>o!==c&&(!o.parked&&o.pass===j||Math.abs(o.x-j.x)<j.half+3&&Math.hypot(o.x-j.x,o.y-j.y)<j.half+3));
+  if(!mayEnter(light,occupied,c.stopped))return Math.max(0,room);
+  if(room<=.8&&c.clear>.25){c.pass=j;c.releaseIn=left+j.half+5;c.stopped=0}
+  return Infinity;
+ }
+ return c.path.length<64&&left<85?Math.max(0,left/1.5):Infinity;
+}
+
+export function createFleet(Geo,cars,make,random){
+ const streets=network(Geo).edges.filter(e=>e.cost>36&&e.road.name);
+ const fleet=[],pool=[];
+ let timer=0,near=[],px=Infinity,py=Infinity;
+ function spawn(c,player,initial){
+  if(Math.hypot(px-player.x,py-player.y)>100){
+   px=player.x;py=player.y;
+   near=streets.filter(e=>Math.abs(e.to.x-px)<460&&Math.abs(e.to.y-py)<460);
+  }
+  const options=near.length?near:streets;
+  for(let k=0;k<60&&options.length;k++){
+   const e=options[Math.floor(random()*options.length)],t=6+random()*(e.cost-34);
+   const x=e.from.x+t*e.dx-2.4*e.dy,y=e.from.y+t*e.dy+2.4*e.dx;
+   if(Math.hypot(x-player.x,y-player.y)<(initial?22:210)||Geo.blocked(x,y)||cars.some(o=>o!==c&&Math.hypot(o.x-x,o.y-y)<11))continue;
+   startLane(c,e,t,random);return true;
+  }
+  return false;
+ }
+ return (player,tier,dt)=>{
+  const count=density[tier].cars;
+  for(let i=fleet.length-1;i>=0;i--)if(fleet[i].parked){fleet[i].pass=null;fleet.splice(i,1)}
+  while(fleet.length>count){const c=fleet.pop();cars.splice(cars.indexOf(c),1);c.root.visible=false;pool.push(c)}
+  while(fleet.length<count){
+   const c=pool.pop()||{...make(fleet.length),cruise:8+random()*6};
+   if(!spawn(c,player,!dt)){c.root.visible=false;pool.push(c);break}
+   c.root.visible=true;fleet.push(c);cars.push(c);
+  }
+  if((timer-=dt)>0)return;timer=.6;
+  const far=fleet.find(c=>Math.hypot(c.x-player.x,c.y-player.y)>620||c.waiting>15&&Math.hypot(c.x-player.x,c.y-player.y)>220);
+  if(far)spawn(far,player,false);
+ };
+}
