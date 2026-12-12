@@ -17,7 +17,7 @@ export function bindCinematic(body,canvas,button,resume){
  button.onclick=()=>{toggle();resume()};
  let tap=null;
  canvas.addEventListener('pointerdown',e=>{
-  if(body.classList.contains('cinematic'))tap=e;
+  if(e.pointerType!=='mouse'&&body.classList.contains('cinematic'))tap=e;
  });
  canvas.addEventListener('pointerup',e=>{
   if(tap?.pointerId!==e.pointerId)return;
