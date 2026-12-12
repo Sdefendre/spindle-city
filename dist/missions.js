@@ -250,5 +250,5 @@ export function initMissions(g,extras){
 
  // Read-only snapshot for automated checks.
  window.spindleMissions={get state(){return{active:run?{id:def.id,index:run.index,stage:run.stage,status:run.status,elapsed:run.elapsed}:null,near:near?.id||null,waypoint,progress:JSON.parse(serializeProgress(progress)),cash:extras.state.cash,missions:defs.map(d=>({id:d.id,title:d.title,start:d.start,objectives:d.objectives.length}))}}};
- return {defs,get progress(){return progress},setWaypoint,abandon};
+ return {defs,get progress(){return progress},get activeId(){return def?.id},setWaypoint,abandon};
 }

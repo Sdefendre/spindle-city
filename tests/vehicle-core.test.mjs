@@ -24,8 +24,21 @@ test('scrapes cost nothing, severe impacts accumulate and wrecks cannot drive',(
  assert.equal(car.health,0);assert.equal(car.destroyed,true);assert.equal(car.velocity,0);
  const s={x:0,z:0,heading:0,speed:0};stepDriving(s,driveInput(car,{throttle:-1,boost:true}),.1,null);assert.equal(s.speed,0);
 });
-test('service debits once, repairs a wreck and cools exactly one star',()=>{
- const car={health:0,destroyed:true};assert.equal(service(car,repairCost-1,3),null);assert.equal(car.health,0);
- assert.deepEqual(service(car,repairCost,3),{cost:repairCost,stars:2});assert.equal(car.health,100);assert.equal(car.destroyed,false);
- assert.equal(service(car,repairCost,0).stars,0);
+test('only one paid repair per garage visit can reduce heat, even after a car swap',()=>{
+ const car={health:0,destroyed:true},wanted={stars:3,searching:true},visit={};
+ assert.equal(service(car,repairCost-1,wanted,visit),null);assert.equal(car.health,0);
+ assert.deepEqual(service(car,repairCost,wanted,visit),{cost:repairCost,stars:2});
+ assert.equal(car.health,100);assert.equal(car.destroyed,false);
+ wanted.stars=2;
+ assert.equal(service({health:15},repairCost,wanted,visit).stars,2);
+ assert.equal(service({health:15},repairCost,wanted,{}).stars,1);
+});
+test('respray alone, roadside repair, active pursuit and Getaway never clear heat',()=>{
+ const wanted={stars:2,searching:true};
+ for(const health of [undefined,100])assert.equal(service({health},75,wanted,{}).stars,2);
+ const wreck={health:0,destroyed:true};
+ assert.equal(service(wreck,75,wanted,null).stars,2);assert.equal(wreck.destroyed,false);
+ assert.equal(service({health:10},75,{...wanted,searching:false},{}).stars,2);
+ assert.equal(service({health:10},75,wanted,{},'escape').stars,2);
+ assert.equal(service({health:10},75,{...wanted,stars:0},{}).stars,0);
 });
