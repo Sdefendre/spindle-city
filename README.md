@@ -18,8 +18,8 @@ The live build still carries its original working title, *Tesla City Drive*. Ins
 
 This is a playable prototype, not a finished game. What is missing is listed in the [roadmap](ROADMAP.md) rather than implied away:
 
-- There is no damage model, no wanted level, no police and no mission chain yet (Wave 1).
-- Traffic does not obey signals or turn at junctions; auto drive follows a road graph and does not model turn restrictions.
+- Signal timing is procedural, not live municipal data. Ambient traffic uses directed lanes and yields at junctions. Auto drive follows a road graph but does not model signal phases or turn restrictions.
+- Vehicle damage lasts for the current session. Cash, mission progress and time-trial records are saved locally per city.
 - Buildings are exterior-only; there are no interiors.
 - No frame rate or device performance is claimed anywhere in this repo. Measure it yourself with `?lights=off` and the quality presets.
 - The controller mapping has unit tests but has not been checked against physical hardware in this repo.
@@ -32,7 +32,7 @@ This is a playable prototype, not a finished game. What is missing is listed in 
 | On foot | Third- and first-person walking, camera-relative movement, sprint, drag or arrow-key look, wheel zoom, building/water/prop collisions. |
 | Driving | Enter and exit the car, fixed-step bicycle model with swept-box collision, 27 m/s on highways and 18 m/s elsewhere, hard brake, reverse, boost with a recharge meter. |
 | Car feel | Speed-linked chase camera and FOV, body roll and pitch, brake and reverse lights, impact shake, all disabled under `prefers-reduced-motion`. |
-| Traffic | Ambient cars ease to a cruise speed, keep to the right-hand lane and stop for the player or a car ahead, then pull away. |
+| Traffic | Cars turn, queue at signals, stop for walkers and honk when blocked. Walkers wait at curbs and run from speeding vehicles and pursuits. |
 | Pedestrians | Sidewalk crowds with recycling around the player, plus cannon-es knock-down physics and up to three rigged MakeHuman-derived models. |
 | Navigation | Minimap, full driving display, seven landmarks per city, discovery progress saved locally, highway access buttons, auto drive over a directed road graph. |
 | Courier jobs | Pick up at an orange beacon, deliver to a green one before the timer ends, get paid, keep the cash in local storage. |
@@ -147,6 +147,17 @@ Everything runs client-side. There is no backend, no account and no telemetry.
 | `style.css` | HUD, overlays, responsive and touch layout. |
 
 Two conventions matter when contributing. Large, dense modules (`play3d.js` in particular) are shared by parallel work, so new features go in new modules and hook in through the context object at the bottom of `play3d.js`, the way `extras.js` does. And `dist/` is shipped as-is, so the service worker version must be bumped whenever a cached file changes.
+
+## Street jobs and repairs
+
+Open **Driving display** (M or the controller map button) while driving. In **Street jobs**, pick a job or stop the current one. Use the same map controls with touch, keyboard or D-pad and confirm. The GPS ribbon and map show the next target. Exiting the car, wrecking it, getting busted or using travel shortcuts ends a street job.
+
+- **Taxi fare**: stop beside the passenger and again at drop-off. The meter starts at pickup. Distance sets the base fare; faster trips and less damage earn a bigger tip.
+- **Time trial**: drive through the start gate, then clear the numbered sequence of checkpoints. The map lists your five fastest runs for the city. The approach to the gate does not count.
+- **Fragile freight**: deliver ceramics before the clock expires. Every five points of damage take another second off the clock.
+- **Getaway**: start with at least two stars, lose the heat and reach the garage.
+
+Step out and enter a civilian compact, pickup, cargo van or sports coupe for different steering, acceleration and speed. Impacts wear down the car. At zero health, switch cars or request roadside service on the map. The green **+** marks the garage. Use **Route to garage**, then open the map there to repair and respray for $75 and remove one wanted star.
 
 ## Missions and waypoints
 
