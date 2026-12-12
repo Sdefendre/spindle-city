@@ -98,6 +98,27 @@ test('crosswalk stripes and incoming stop bars persist in one static batch',()=>
  const update=createSignals(scene,map);update({x:0,y:0},0,'high');update({x:1000,y:0},1,'mobile');
  assert.equal(paint.count,55);assert.deepEqual(paint.instanceMatrix.array,before);
 });
+test('stop signs follow the player even past the first 140 approaches in map order',()=>{
+ const roads=[];
+ for(let i=0;i<50;i++){
+  const x=i*50;
+  for(const points of [[[x-20,0],[x,0],[x+20,0]],[[x,-20],[x,0],[x,20]]]){
+   roads.push({...street('',points),width:18});
+  }
+ }
+ const scene=new Scene(),map={roads,blocked:()=>false};
+ globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},strokeRect(){},fillText(){}})})};
+ try{
+  const {updateStops}=addStreetDetail(scene,map),update=createSignals(scene,map,[],updateStops);
+  const signs=scene.children.find(m=>m.material.map);
+  update({x:1200,y:0},0,'mobile');assert.equal(signs.count,density.mobile.signs);
+  update({x:1200,y:0},0,'high');assert.ok(signs.count>density.mobile.signs);
+  for(const x of [2450,0]){
+   update({x,y:0},1,'mobile');assert.ok(signs.count>0);
+   assert.ok(Math.abs(signs.instanceMatrix.array[12]-x/1.5)<12);
+  }
+ }finally{delete globalThis.document}
+});
 test('streamed signal poles match their meshes and leave no invisible collisions',()=>{
  const scene=new Scene(),map={roads:[east,south],buildings:[],blocked:()=>false};
  const tree={x:300,z:300,radius:.3},props=[tree];
@@ -157,5 +178,5 @@ test('dropping quality keeps the nearest walkers, not the earliest spawns',async
  }finally{delete globalThis.document}
 });
 test('preset budgets scale independently of input device',()=>{
- for(const key of ['cars','people','heads'])assert.ok(density.mobile[key]<density.balanced[key]&&density.balanced[key]<density.high[key]);
+ for(const key of ['cars','people','heads','signs'])assert.ok(density.mobile[key]<density.balanced[key]&&density.balanced[key]<density.high[key]);
 });

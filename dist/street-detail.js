@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js';
-import {network} from './traffic-core.js';
+import {network,density} from './traffic-core.js';
 const S=1/1.5;
 
 export function addStreetDetail(scene,Geo=window.Geo){
@@ -138,9 +138,9 @@ export function addStreetDetail(scene,Geo=window.Geo){
     addBox(.5,1,2.4,'#e4e2d8',cx+dz*b,.093,cz-dx*b,angle,paint);
    }
    if(incoming)addBox(roadHalf*.92,1,.42,'#e4e2d8',cx+dx*2.5+dz*roadHalf*.45,.093,cz+dz*2.5-dx*roadHalf*.45,angle,paint);
-   if(!j.signal&&incoming&&stopSigns.length<140){
+   if(!j.signal&&incoming){
     const sx=x*S+dx*(roadHalf+4.2)+dz*(roadHalf+.85),sz=y*S+dz*(roadHalf+4.2)-dx*(roadHalf+.85);
-    if(clearOfBuildings(sx,sz,.5))stopSigns.push({x:sx,z:sz,angle});
+    stopSigns.push({x:sx,z:sz,angle});
    }
   }
  }
@@ -182,21 +182,35 @@ export function addStreetDetail(scene,Geo=window.Geo){
   scene.add(wires);
  }
 
+ let updateStops;
  if(stopSigns.length){
   const postMat=new T.MeshStandardMaterial({color:'#7d858a',metalness:.65,roughness:.42});
-  const postMesh=new T.InstancedMesh(new T.CylinderGeometry(.032,.032,2.55,6),postMat,stopSigns.length);
-  for(let i=0;i<stopSigns.length;i++){o.position.set(stopSigns[i].x,1.28,stopSigns[i].z);o.rotation.set(0,0,0);o.scale.set(1,1,1);o.updateMatrix();postMesh.setMatrixAt(i,o.matrix)}
-  postMesh.castShadow=true;scene.add(postMesh);
+  const postMesh=new T.InstancedMesh(new T.CylinderGeometry(.032,.032,2.55,6),postMat,density.high.signs);
   const sc=document.createElement('canvas');sc.width=sc.height=128;const sx=sc.getContext('2d');
   sx.fillStyle='#a82024';sx.fillRect(0,0,128,128);sx.strokeStyle='#e8e6df';sx.lineWidth=7;sx.strokeRect(10,10,108,108);
   sx.fillStyle='#f0eee8';sx.font='700 32px sans-serif';sx.textAlign='center';sx.textBaseline='middle';sx.fillText('STOP',64,66);
   const sTex=new T.CanvasTexture(sc);sTex.colorSpace=T.SRGBColorSpace;
   const oct=new T.CircleGeometry(.34,8);oct.rotateZ(Math.PI/8);
   const signMat=new T.MeshStandardMaterial({map:sTex,roughness:.45,side:T.DoubleSide});
-  const signMesh=new T.InstancedMesh(oct,signMat,stopSigns.length);
-  for(let i=0;i<stopSigns.length;i++){o.position.set(stopSigns[i].x,2.35,stopSigns[i].z);o.rotation.set(0,stopSigns[i].angle,0);o.scale.set(1,1,1);o.updateMatrix();signMesh.setMatrixAt(i,o.matrix)}
-  signMesh.castShadow=true;scene.add(signMesh);
+  const signMesh=new T.InstancedMesh(oct,signMat,density.high.signs);
+  for(const mesh of [postMesh,signMesh]){
+   mesh.castShadow=true;mesh.frustumCulled=false;mesh.count=0;scene.add(mesh);
+  }
+  // Refresh alongside signal heads, not on every frame. Cache curb checks
+  // only for approaches that come into range during this drive.
+  updateStops=(player,budget)=>{
+   const distance=s=>(s.x-player.x*S)**2+(s.z-player.y*S)**2;
+   let i=0;
+   for(const s of stopSigns.filter(s=>distance(s)<(360*S)**2).sort((a,b)=>distance(a)-distance(b))){
+    s.clear??=clearOfBuildings(s.x,s.z,.5);if(!s.clear)continue;
+    o.position.set(s.x,1.28,s.z);o.rotation.set(0,0,0);o.scale.set(1,1,1);o.updateMatrix();postMesh.setMatrixAt(i,o.matrix);
+    o.position.y=2.35;o.rotation.y=s.angle;o.updateMatrix();signMesh.setMatrixAt(i,o.matrix);
+    if(++i>=budget)break;
+   }
+   postMesh.count=signMesh.count=i;
+   postMesh.instanceMatrix.needsUpdate=signMesh.instanceMatrix.needsUpdate=true;
+  };
  }
 
- return{colliders};
+ return{colliders,updateStops};
 }

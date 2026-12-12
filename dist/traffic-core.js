@@ -1,6 +1,6 @@
 import {roadGraph} from './route-planner.js';
 
-export const density={mobile:{cars:16,people:10,heads:12},balanced:{cars:28,people:16,heads:24},high:{cars:45,people:24,heads:40}};
+export const density={mobile:{cars:16,people:10,heads:12,signs:42},balanced:{cars:28,people:16,heads:24,signs:84},high:{cars:45,people:24,heads:40,signs:140}};
 export function nearestFirst(actors,player){
  const distance=a=>(a.x-player.x)**2+(a.y-player.y)**2;
  return actors.sort((a,b)=>distance(a)-distance(b));

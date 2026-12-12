@@ -3,7 +3,7 @@ import {aspect,density,network} from './traffic-core.js';
 
 // Only the nearest approaches need hardware. One batch for posts, arms and
 // backplates; one for lenses, whose colours change only at phase boundaries.
-export function createSignals(scene,Geo,props=[]){
+export function createSignals(scene,Geo,props=[],updateStops){
  // Walking and the swept driving world share this live collider array.
  const poleStart=props.length;
  const junctions=network(Geo).junctions,max=density.high.heads;
@@ -17,8 +17,9 @@ export function createSignals(scene,Geo,props=[]){
  }
  let px=Infinity,py=Infinity,budget=0,last=-1;
  function update(player,time,tier){
-  const count=(density[tier]||density.high).heads;
+  const {heads:count,signs}=density[tier]||density.high;
   if(Math.hypot(player.x-px,player.y-py)>45||budget!==count){
+   updateStops?.(player,signs);
    props.splice(poleStart,heads.length);
    px=player.x;py=player.y;budget=count;heads.length=0;last=-1;
    const distance=j=>(j.x-px)**2+(j.y-py)**2;
