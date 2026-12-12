@@ -64,7 +64,7 @@ export function createFleet(Geo,cars,make,random){
   return false;
  }
  return (player,tier,dt)=>{
-  const count=density[tier].cars;
+  const count=(density[tier]||density.high).cars;
   for(let i=fleet.length-1;i>=0;i--)if(fleet[i].parked){fleet[i].pass=null;fleet.splice(i,1)}
   while(fleet.length>count){const c=fleet.pop();cars.splice(cars.indexOf(c),1);c.root.visible=false;pool.push(c)}
   while(fleet.length<count){

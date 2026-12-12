@@ -131,17 +131,7 @@ export function addStreetDetail(scene,Geo=window.Geo){
  for(const j of network(Geo).junctions){
   const {x,y}=j;
   for(const {road:r,angle,incoming} of j.arms){
-   const dx=Math.sin(angle),dz=Math.cos(angle),roadHalf=r.width*S/2,forward=(j.half+1.45)*S;
-   // Crisp white thermoplastic zebra crosswalk bars
-   for(let b=-roadHalf+.55;b<roadHalf-.25;b+=1.05){
-    const xx=x*S+dx*forward+dz*b,zz=y*S+dz*forward-dx*b;
-    addBox(.50,.010,2.4,'#e4e2d8',xx,.088,zz,angle,{flat:true,mark:true});
-   }
-   // Solid white stop bar
-   if(!incoming)continue;
-   const stopFwd=forward+2.5;
-   addBox(roadHalf*0.92,.010,.42,'#e8e6dc',x*S+dx*stopFwd+dz*(roadHalf*0.45),0.088,y*S+dz*stopFwd-dx*(roadHalf*0.45),angle,{flat:true,mark:true});
-
+   const dx=Math.sin(angle),dz=Math.cos(angle),roadHalf=r.width*S/2;
    if(!j.signal&&incoming&&stopSigns.length<140){
     const sx=x*S+dx*(roadHalf+4.2)+dz*(roadHalf+.85),sz=y*S+dz*(roadHalf+4.2)-dx*(roadHalf+.85);
     if(clearOfBuildings(sx,sz,.5))stopSigns.push({x:sx,z:sz,angle});

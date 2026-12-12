@@ -1,5 +1,7 @@
 import test from 'node:test';
-import {startLane} from '../dist/lanes.js';
+import {startLane,createFleet} from '../dist/lanes.js';
+import {createSignals} from '../dist/signals.js';
+import {Scene} from '../dist/vendor/three.module.js';
 import {updateTraffic} from '../dist/traffic.js';
 import assert from 'node:assert/strict';
 import {network,aspect,mayEnter,walkReaction,density,chooseExit,curbWait} from '../dist/traffic-core.js';
@@ -56,6 +58,23 @@ test('curb waits on red or approaching traffic, never stops mid-crossing',()=>{
  assert.ok(curbWait(p,zones,[],11));assert.equal(curbWait(p,zones,[],2),false);
  assert.ok(curbWait(p,zones,[{velocity:12,x:0,y:-25,heading:0}],2));
  p.pos=74;assert.equal(curbWait(p,zones,[],11),false);
+});
+test('signal instances switch lenses and stay inside each tier budget',()=>{
+ const scene=new Scene(),map={roads:[east,south]},player={x:0,y:0};
+ const update=createSignals(scene,map);update(player,0,'mobile');
+ const [posts,lamps,paint]=scene.children;
+ assert.equal(posts.count,12);assert.equal(lamps.count,9);assert.ok(paint.count>0);
+ const initial=lamps.instanceColor.array.slice();update(player,11,'mobile');
+ assert.notDeepEqual(lamps.instanceColor.array,initial);
+ update({x:1000,y:1000},12,'high');assert.ok(scene.children.every(m=>!m.count));
+});
+test('switching presets trims only ambient cars, never the entered car',()=>{
+ const map={roads:Array.from({length:20},(_,i)=>street('Loop',[[-420,i*18],[420,i*18]])),blocked:()=>false};
+ let seed=50;const random=()=>((seed=seed*16807%2147483647)/2147483647);
+ const cars=[],p={x:0,y:0},fleet=createFleet(map,cars,()=>({root:{}}),random);
+ fleet(p,'high',0);assert.equal(cars.length,45);const v=cars.at(-1);v.parked=true;
+ fleet(p,'mobile',.05);assert.equal(cars.length,17);assert.ok(cars.includes(v));assert.ok(v.root.visible);
+ fleet(p,'balanced',.05);assert.equal(cars.length,29);
 });
 test('preset budgets scale independently of input device',()=>{
  for(const key of ['cars','people','heads'])assert.ok(density.mobile[key]<density.balanced[key]&&density.balanced[key]<density.high[key]);

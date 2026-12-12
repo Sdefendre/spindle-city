@@ -135,7 +135,7 @@ export function createPedestrians(scene,Geo,random=Math.random){
  }
 
  function update(phase,dt,player,cars=[],vehicle=null,stars=0,tier='high'){
-  const limit=density[tier].people;
+  const limit=(density[tier]||density.high).people;
   while(pedestrians.length>limit){const p=pedestrians.pop();p.c.root.visible=false;resting.push(p)}
   while(pedestrians.length<limit&&resting.length)pedestrians.push(resting.pop());
   const step=Number.isFinite(dt)&&dt>0?Math.min(dt,.1):0;
