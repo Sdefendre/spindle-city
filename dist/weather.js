@@ -33,7 +33,7 @@ export function visibility(out,far,day,fog){
  return out;
 }
 
-const counts={high:2600,balanced:1300,mobile:480};
+const counts={high:2600,balanced:1300,mobile:640};
 // One static buffer of camera-local rain streaks. World-locked horizontal
 // wrapping keeps rain moving past the car rather than stuck to the camera.
 export function makeRain(scene){
@@ -91,8 +91,8 @@ export function makeRain(scene){
  return (dt,rain,tier,cockpit)=>{
   streaks.visible=rain>.01;beads.visible=streaks.visible&&cockpit;
   if(!streaks.visible)return;
-  uniforms.clock.value+=dt;uniforms.strength.value=rain;
+  uniforms.clock.value+=dt;uniforms.strength.value=rain*(tier==='mobile'?1.4:1);
   geometry.setDrawRange(0,counts[tier]*2);
-  beads.geometry.setDrawRange(0,tier==='mobile'?28:90);
+  beads.geometry.setDrawRange(0,tier==='mobile'?44:90);
  };
 }

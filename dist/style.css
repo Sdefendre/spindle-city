@@ -245,6 +245,17 @@ body:not(.playing) #driveHud{display:none}
  .driving #boostTouch{grid-row:1;grid-column:1/3}
  .touch-actions #brakeTouch,.touch-actions #accelerateTouch{height:58px}
 }
+/* Portrait cockpit: reserve the pedal area for input, not the clock or prompts. */
+@media(max-width:600px) and (orientation:portrait){
+ #perfHud{top:145px;bottom:auto;left:14px}
+ #bottom,.first-person #bottom{bottom:max(178px,calc(156px + env(safe-area-inset-bottom)))}
+ .clock{max-width:115px;text-shadow:0 1px 4px #000,0 1px 8px #000}
+ .clock #clockCity{display:block;margin-top:4px;font-size:8px;line-height:1.3;letter-spacing:.5px}
+ body.first-person #extrasHud,body.first-person.driving #extrasHud{top:auto!important;bottom:130px!important;left:14px!important;max-width:48vw!important}
+ body.first-person #prompt{top:auto!important;bottom:174px!important;left:14px;transform:none;max-width:52vw}
+ body.driving:not(.first-person) #prompt{bottom:186px}
+ body.driving:not(.first-person) #extrasHud{bottom:138px!important}
+}
 @media(max-height:500px) and (orientation:landscape){
  #driveHud{gap:6px;top:max(6px,env(safe-area-inset-top));bottom:calc(12px + env(safe-area-inset-bottom))}
  .hud-body{grid-template-areas:none;grid-template-columns:minmax(0,30%) minmax(0,1fr) minmax(0,30%)}
