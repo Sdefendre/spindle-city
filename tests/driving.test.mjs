@@ -37,6 +37,15 @@ test('steering changes heading; positive steer input (D / stick right) turns rig
  const still=car();run(still,{steer:1},1);assert.equal(still.heading,0,'no yaw while stationary');
 });
 
+test('stationary steps steer without sweeping the same footprint, then check the first move',()=>{
+ const s=car();let checks=0;
+ const world={hits(){checks++;return null}};
+ stepDriving(s,{steer:1},.05,world);
+ assert.equal(checks,0);assert.ok(s.steer<0);
+ stepDriving(s,{throttle:1},.008,world);
+ assert.equal(checks,1);assert.ok(s.z>0);
+});
+
 test('driving into a building polygon stops the car short of it and reports impact',()=>{
  const world=createCollisionWorld({buildings:[wall]}),s=car({speed:15});
  const {impact,collision}=run(s,{throttle:1,maxSpeed:18},2,world);

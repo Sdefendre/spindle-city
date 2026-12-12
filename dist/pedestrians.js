@@ -69,9 +69,11 @@ export function createPedestrians(scene,Geo,random=Math.random){
   zones.set(road,stops);
  }
  const CLEAR_R=1.35,CLEAR_D=CLEAR_R*.71;
+ const samples=[[0,0],[CLEAR_R,0],[-CLEAR_R,0],[0,CLEAR_R],[0,-CLEAR_R],[CLEAR_D,CLEAR_D],[-CLEAR_D,CLEAR_D],[CLEAR_D,-CLEAR_D],[-CLEAR_D,-CLEAR_D]];
  function sidewalkClear(x,y){
   if(!Number.isFinite(x)||!Number.isFinite(y))return false;
-  return ![[0,0],[CLEAR_R,0],[-CLEAR_R,0],[0,CLEAR_R],[0,-CLEAR_R],[CLEAR_D,CLEAR_D],[-CLEAR_D,CLEAR_D],[CLEAR_D,-CLEAR_D],[-CLEAR_D,-CLEAR_D]].some(([dx,dy])=>Geo.blocked(x+dx,y+dy));
+  for(const offset of samples)if(Geo.blocked(x+offset[0],y+offset[1]))return false;
+  return true;
  }
  function findSidewalkPos(route,point,preferredSide,fixed=false){
   const hw=route.width/2;

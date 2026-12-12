@@ -44,10 +44,8 @@ export function junctionRoom(c,cars,time,dt,vehicle){
   const room=(left-j.half-stopOffset)/1.5;
   const light=aspect(j,e.axis,time);
   if(room<.4&&c.v<.15)c.stopped+=dt;
-  const occupied=cars.some(o=>o!==c&&(!o.parked||o===vehicle)&&
-   (o.pass===j.group||j.group.some(box=>Math.abs(o.x-box.x)<box.half+3&&Math.hypot(o.x-box.x,o.y-box.y)<box.half+3))&&
-   !(o.waiting>4&&behindParked(o,vehicle,cars.length)));
-  if(!mayEnter(light,occupied,c.stopped))return Math.max(0,room);
+  // Don't scan the fleet at a red light or while serving a stop sign.
+  if(!mayEnter(light,false,c.stopped)||occupied(j.group,c,cars,vehicle))return Math.max(0,room);
   // Passing the new stop line transfers the one reservation immediately,
   // even if the tail is finishing its clearance of the preceding box.
   if(room<=.8&&c.clear>.25){
@@ -56,6 +54,19 @@ export function junctionRoom(c,cars,time,dt,vehicle){
   return Infinity;
  }
  return c.path.length<64&&left<85?Math.max(0,left/1.5):Infinity;
+}
+
+function occupied(group,driver,cars,vehicle){
+ for(const car of cars){
+  if(car===driver||car.parked&&car!==vehicle)continue;
+  for(const box of group){
+   const dx=car.x-box.x,dy=car.y-box.y,r=box.half+3;
+   if(car.pass!==group&&dx*dx+dy*dy>=r*r)continue;
+   if(!(car.waiting>4&&behindParked(car,vehicle,cars.length)))return true;
+   break;
+  }
+ }
+ return false;
 }
 
 // Follow the actual queue, bounding the walk in case two drivers face off.
