@@ -3,6 +3,14 @@ import assert from 'node:assert/strict';
 import {solarCycle,makeSky} from '../dist/sky.js';
 import {Scene} from '../dist/vendor/three.module.js';
 
+test('solar cycle fills the same output object across lighting changes',()=>{
+ const output={};
+ for(const hour of [12,18,0,6]){
+  assert.equal(solarCycle(hour,output),output);
+  assert.deepEqual(output,solarCycle(hour));
+ }
+});
+
 test('solar arc runs east to west and joins at midnight without a lighting cut',()=>{
  assert.ok(solarCycle(6).x>.99);assert.ok(solarCycle(18).x<-.99);
  for(let i=0;i<24*60;i++){

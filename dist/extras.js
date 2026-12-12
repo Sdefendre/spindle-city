@@ -177,7 +177,7 @@ export function initExtras(g){
   dayHorizon:new T.Color('#dce8f2'),
   goldenHorizon:new T.Color('#f0c8a0'),
  };
- const tmpSunDir=new T.Vector3();
+ const solar={},tmpSunDir=new T.Vector3();
  const tmpHorizon=new T.Color();
  const tmpSkyRefl=new T.Color();
 
@@ -193,7 +193,7 @@ export function initExtras(g){
   rain(dt,weather.rain,g.quality,g.cockpit);
   const road=g.city.roadMaterial;
   if(road){road.roughness=.86-.61*wet;road.normalScale.setScalar(.72-.45*wet)}
-  const {x,y,z,day,low,intensity,exposure}=solarCycle(st.hour),night=1-day;
+  const {x,y,z,day,low,intensity,exposure}=solarCycle(st.hour,solar),night=1-day;
   const sky=g.city.sky;
   sky.cover.value=cloud;
   sky.sunPath.value.set(x,y,z);sky.day.value=day;sky.gold.value=low*(1-night*night);

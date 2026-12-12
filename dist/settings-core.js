@@ -88,27 +88,46 @@ export function renderOptions(prefs,coarse,drops,dpr){
   post:tier!=='mobile'&&prefs.post==='on'};
 }
 
-// Sample unclamped animation-frame deltas, not the physics timestep. Require
-// three consecutive seconds of slow windows so a single shader compile is safe.
+// The HUD sees the whole window. Auto discounts isolated stalls, not the
+// pressure already accumulated before them.
 export function frameMeter(){
- const budget=1000/42;
- let elapsed=0,count=0,jitter=0,late=0,slow=0,good=0,need=5000;
- return (delta,active)=>{
-  if(!active||!(delta>0&&delta<=1000)){elapsed=count=jitter=late=slow=good=0;return null}
-  elapsed+=delta;count++;jitter+=Math.abs(delta-1000/30);
-  // Keep stalls in the HUD, but don't mistake a suspended tab for GPU load.
-  if(delta>250)slow=0;
-  else if(delta>budget)late++;
+ const budget=1000/42,cap=1000/30;
+ let elapsed=0,count=0,slow=0,good=0,need=5000,stalls=0;
+ let measured=0,frames=0,lateMs=0,jitter=0;
+ let idleFrames=0,fast=0,atCap=0,fastIdle=false;
+ return (delta,active,idle=false)=>{
+  const valid=delta>0&&delta<=1000;
+  // Only learn from a focused pause/map, never a background tab. Until
+  // we have evidence of faster delivery, protect a steady 30 Hz display.
+  if(idle&&valid){
+   if(delta<=budget)fast++;
+   if(Math.abs(delta-cap)<2)atCap++;
+   if(++idleFrames===16){
+    if(fast>=12||atCap>=12)fastIdle=fast>=12;
+    idleFrames=fast=atCap=0;
+   }
+  }else idleFrames=fast=atCap=0;
+  if(!active||!valid){
+   elapsed=count=slow=good=stalls=measured=frames=lateMs=jitter=0;
+   return null;
+  }
+  elapsed+=delta;count++;
+  stalls=delta>250?stalls+1:0;
+  if(stalls!==1){
+   measured+=delta;frames++;jitter+=Math.abs(delta-cap);
+   if(delta>budget)lateMs+=delta;
+  }
   if(elapsed<500)return null;
-  // Regular 30 Hz delivery (e.g. low power mode) isn't a GPU bottleneck.
-  // Check individual intervals so alternating fast/slow frames don't mask load.
-  const ms=elapsed/count,capped=jitter/count<2;
-  // A sparse window can have just a handful of callbacks. If any still
-  // meet budget, don't let scheduling gaps trigger an expensive shader swap.
-  const pressure=ms>50?late===count:late>=.75*count;
-  slow=ms>budget&&pressure&&!capped?slow+Math.min(elapsed,count*50):0;
-  good=ms<18.2||capped?good+elapsed:0;
-  elapsed=count=jitter=late=0;
+  const ms=elapsed/count;
+  if(measured>=500){
+   const capped=!fastIdle&&jitter/frames<2;
+   const pressure=measured/frames>budget&&lateMs>=.75*measured&&!capped;
+   // Sparse delivery earns at least half real time, never more than elapsed.
+   slow=pressure?slow+Math.min(measured,Math.max(frames*50,measured*.5)):0;
+   measured=frames=lateMs=jitter=0;
+  }
+  good=ms<18.2?good+elapsed:0;
+  elapsed=count=0;
   const drop=slow>=3000,recover=good>=need;
   if(drop){slow=0;need=Math.min(40000,need*2)}
   if(recover)good=0;

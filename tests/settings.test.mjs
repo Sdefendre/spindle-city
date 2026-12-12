@@ -44,19 +44,67 @@ test('Auto tolerates 43 FPS and sparse stalls without hiding them from the HUD',
  }
 });
 
-test('sparse delivery needs enough frames to justify dropping; steady pressure still counts',()=>{
+test('isolated 300 ms hitches neither clear sustained pressure nor add to it',()=>{
+ const meter=frameMeter();let drops=0;
+ for(let i=1;i<=90;i++)if(meter(i%45===0?300:45,true)?.drop)drops++;
+ assert.equal(drops,1);
+ const fresh=frameMeter();
+ for(let i=0;i<50;i++)assert.ok(!fresh(50,true)?.drop);
+ assert.deepEqual(fresh(500,true),{ms:500,drop:false,recover:false});
+ for(let i=0;i<9;i++)assert.ok(!fresh(50,true)?.drop);
+ assert.equal(fresh(50,true).drop,true);
+});
+
+test('consecutive 300 ms frames downgrade within two pressure periods plus the skipped hitch',()=>{
+ const meter=frameMeter();let drops=0;
+ for(let i=0;i<22;i++)if(meter(300,true)?.drop)drops++;
+ assert.equal(drops,1);
+});
+
+test('very slow delivery earns at least half the elapsed time toward a drop',()=>{
  const meter=frameMeter();
- for(let i=0;i<59;i++)assert.ok(!meter(125,true)?.drop);
+ for(let i=0;i<47;i++)assert.ok(!meter(125,true)?.drop);
  assert.equal(meter(125,true).drop,true);
 });
 
-test('sparse callbacks mixed with on-budget frames do not trigger a shader switch',()=>{
- const meter=frameMeter();
- const burst=[16.7,83.3,100,116.7,133.3,83.3];
- for(let i=0;i<180;i++){
-  const sample=meter(burst[i%burst.length],true);
-  if(sample){assert.ok(sample.ms>80);assert.equal(sample.drop,false)}
+test('one fast callback cannot mask sustained 15 FPS or sparse late frames',()=>{
+ for(const pattern of [[16.7,...Array(7).fill(1000/15)],[16.7,83.3,100,116.7,133.3,83.3]]){
+  const meter=frameMeter();let drops=0;
+  for(let i=0;i<96;i++)if(meter(pattern[i%pattern.length],true)?.drop)drops++;
+  assert.ok(drops>0);
  }
+});
+
+test('time-weighted pressure tolerates a 200 ms compile in each 500 ms window',()=>{
+ const meter=frameMeter();
+ for(let i=0;i<12;i++){
+  for(let j=0;j<15;j++)assert.equal(meter(20,true),null);
+  assert.deepEqual(meter(200,true),{ms:31.25,drop:false,recover:false});
+ }
+});
+
+test('Auto weights time, not frame count, at the 75% boundary',()=>{
+ for(const [late,expected] of [[375,1],[374,0]]){
+  const meter=frameMeter();let drops=0;
+  // Four late frames, followed by eight on-budget frames, total 500 ms.
+  for(let i=0;i<72;i++)if(meter(i%12<4?late/4:(500-late)/8,true)?.drop)drops++;
+  assert.equal(drops,expected);
+ }
+});
+
+test('30 Hz gameplay after faster idle frames is pressure, not a display cap',()=>{
+ for(const [idle,expected] of [[1000/60,1],[1000/30,0]]){
+  const meter=frameMeter();let drops=0;
+  for(let i=0;i<60;i++)assert.equal(meter(idle,false,true),null);
+  for(let i=0;i<120;i++)if(meter(1000/30,true)?.drop)drops++;
+  assert.equal(drops,expected);
+ }
+});
+
+test('inactive background samples do not teach the meter a faster display cadence',()=>{
+ const meter=frameMeter();
+ for(let i=0;i<60;i++)meter(16,false,false);
+ for(let i=0;i<240;i++)assert.ok(!meter(1000/30,true)?.drop);
 });
 
 test('steady 30 Hz with timestamp jitter keeps quality; missed frames still reduce it',()=>{
@@ -78,7 +126,8 @@ test('auto recovers after sustained headroom and backs off after a failed upgrad
  assert.equal(sample(16,320),1);
  sample(50,60);assert.equal(sample(16,640),0);
  assert.equal(sample(16,640),1);
- sample(50,60);assert.equal(sample(1000/30,1250),1);
+ sample(50,60);assert.equal(sample(1000/30,1250),0);
+ assert.equal(sample(16,2560),1);
 });
 
 test('continuous pressure downgrades auto one step at a time and respects fixed presets',()=>{

@@ -102,9 +102,9 @@ export function initSettings(city,presentation,driveFeel,coarse,audio){
    if(open){panel.firstElementChild.scrollTop=0;(coarse?$('done'):controls.quality).focus({preventScroll:true})}
    else document.activeElement?.blur();
   },
-  frame(delta,active){
+  frame(delta,active,idle){
    if(!showPerf&&prefs.quality!=='auto')return;
-   const sample=meter(delta,active);
+   const sample=meter(delta,active,idle);
    if(!sample)return;
    if(showPerf)hud.textContent=`${Math.round(1000/sample.ms)} FPS · ${sample.ms.toFixed(1)} ms · ${tier}`;
    if(prefs.quality!=='auto')return;
