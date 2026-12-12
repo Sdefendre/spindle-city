@@ -252,6 +252,7 @@ export function initExtras(g){
    sunDir:tmpSunDir,
    exposure,
    dayFactor:day,
+   gold:sky.gold.value*(1-cloud),
   });
   if(g.lampHeadMat)g.lampHeadMat.emissiveIntensity=0.2+2.8*night;
 

@@ -42,6 +42,7 @@ export function makePresentation(renderer,scene,camera){
   quality:{value:1},
   optics:{value:1},
   dayFactor:{value:1},
+  gold:{value:0},
   lampPos:{value:Array.from({length:MAX_LAMPS},()=>new T.Vector3())},
   lampCount:{value:0},
   night:{value:0},
@@ -56,7 +57,7 @@ uniform sampler2D colorTex,depthTex;
 uniform vec2 resolution;
 uniform mat4 inverseProjection;
 uniform vec3 fogColor,horizonColor,sunColor,sunDirView;
-uniform float time,exposure,quality,optics,dayFactor,night;
+uniform float time,exposure,quality,optics,dayFactor,night,gold;
 uniform vec3 lampPos[32];
 uniform int lampCount;
 
@@ -97,7 +98,9 @@ vec3 softBloomSample(vec2 sampleUv){
  vec3 s=texture2D(colorTex,clamp(sampleUv,vec2(0.001),vec2(0.999))).rgb;
  float br=max(s.r,max(s.g,s.b));
  float knee=0.22;
- float thresh=1.38;
+ // Keep sunlit paint out of bloom; at night let saturated lamps through.
+ float chroma=br-min(s.r,min(s.g,s.b));
+ float thresh=1.52-night*(.40+.54*smoothstep(.12,.55,chroma));
  float soft=clamp(br-thresh+knee,0.0,2.0*knee);
  soft=soft*soft/(4.0*knee+1e-5);
  float contrib=max(soft,br-thresh)/max(br,1e-5);
@@ -154,7 +157,7 @@ void main(){
     occ+=hemisphere*(1.0-smoothstep(0.14,1.5,d));
    }
    float nearSmooth=mix(0.32,1.0,smoothstep(2.4,8.5,dist));
-   float distFade=smoothstep(155.0,32.0,dist)*nearSmooth;
+   float distFade=(1.0-smoothstep(32.0,155.0,dist))*nearSmooth;
    float ao=1.0-clamp(occ*(12.0/taps)*0.12*distFade,0.0,0.34);
    vec3 shadowTint=mix(vec3(0.76,0.82,0.90),vec3(0.80,0.86,0.94),dayFactor);
    color*=mix(shadowTint,vec3(1.0),ao);
@@ -216,7 +219,7 @@ void main(){
     float perp=length(lp-rayDir*tProj);
     float a=max(perp,0.24);
     float scatter=max(0.0,(atan((maxT-tProj)/a)-atan((-tProj)/a))/a);
-    float distFade=smoothstep(140.0,32.0,lpDist);
+    float distFade=1.0-smoothstep(32.0,140.0,lpDist);
     haze+=scatter*exp(-h*0.24)*distFade;
    }
   }
@@ -234,22 +237,25 @@ void main(){
   vec3 blur=(cN+cS+cE+cW)*0.25;
   color+=clamp(color-blur,vec3(-0.075),vec3(0.075))*(0.24*optics);
  }
+ // Balanced uses one short ring; high adds a diffuse outer lobe.
  vec3 glow=vec3(0.0);
+ bool full=quality>.75;
  for(int i=0;i<8;i++){
-  float a=float(i)*0.785398;
-  vec2 d1=vec2(cos(a),sin(a))*2.4;
-  vec2 d2=vec2(cos(a+0.3927),sin(a+0.3927))*5.6;
-  glow+=softBloomSample(uv+d1*px)*0.65+softBloomSample(uv+d2*px)*0.35;
+  if(!full&&i>=4)break;
+  float a=float(i)*(full?.785398:1.570796);
+  vec2 d=vec2(cos(a),sin(a));
+  glow+=softBloomSample(uv+d*px*2.6)*(full?.65:1.0);
+  if(full)glow+=softBloomSample(uv+vec2(d.x-d.y,d.x+d.y)*px*4.1)*.35;
  }
- color+=glow*0.022;
+ color+=glow*(full?.014:.028)*(1.0+.42*night);
 
- // Calibrated ACES filmic tone mapping & natural coastal daylight color balance.
+ // Blue shadows, amber evening midtones. Preserve neutral whites and blacks.
  color=acesFilmic(color*exposure);
- float l=dot(color,vec3(0.2126,0.7152,0.0722));
- color=mix(vec3(l),color,1.03);
- color*=mix(vec3(0.98,0.995,1.025),vec3(1.0),smoothstep(0.03,0.34,l));
- float vignette=1.0-0.08*smoothstep(0.34,0.84,length(centered));
- color*=vignette;
+ float l=dot(color,vec3(.2126,.7152,.0722));
+ color=mix(vec3(l),color,1.035);
+ color*=mix(vec3(.96,.995,1.052),vec3(1.0),smoothstep(.03,.34,l));
+ color+=vec3(.072,.007,-.052)*gold*(4.0*l*(1.0-l));
+ color*=1.0-(.085+.045*night)*smoothstep(.115,.49,r2);
  float grain=(hash12(gl_FragCoord.xy+vec2(floor(time*24.0)*17.3,floor(time*24.0)*9.1))-0.5);
  color+=grain*(0.0048*(0.45+0.55*(1.0-l)));
  gl_FragColor=vec4(srgb(clamp(color,0.0,1.0)),1.0);
@@ -306,6 +312,7 @@ void main(){
    if(opts.sunColor)uniforms.sunColor.value.copy(opts.sunColor);
    if(opts.sunDir)sunDirWorld.copy(opts.sunDir).normalize();
    if(typeof opts.exposure==='number')uniforms.exposure.value=opts.exposure;
+   if(typeof opts.gold==='number')uniforms.gold.value=opts.gold;
    if(typeof opts.dayFactor==='number')uniforms.dayFactor.value=opts.dayFactor;
   },
   render(time){
