@@ -4,11 +4,11 @@ import * as T from '../dist/vendor/three.module.js';
 import {prepareNPCModel} from '../dist/npc-model.js';
 
 test('NPC shadows keep cutout silhouettes without uploading opaque color maps',()=>{
- const skin=new T.Texture(),hair=new T.Texture(),warmed=[];
- const materials=[new T.MeshStandardMaterial({map:skin}),new T.MeshStandardMaterial({map:hair,alphaTest:.5})];
+ const skin=new T.Texture(),hair=new T.Texture(),normal=new T.Texture(),warmed=[];
+ const materials=[new T.MeshStandardMaterial({map:skin,normalMap:normal}),new T.MeshStandardMaterial({map:hair,alphaTest:.5})];
  const model=new T.Mesh(new T.BoxGeometry(),materials);
- prepareNPCModel(model,1.8,map=>warmed.push(map));
- assert.deepEqual(warmed,[hair]);
+ prepareNPCModel(model,1.8,(map,cutout)=>warmed.push([map,cutout]));
+ assert.deepEqual(warmed,[[skin,false],[normal,false],[hair,true]]);
  // Three assigns the color map to its depth material before each shadow draw.
  const depth=new T.MeshDepthMaterial({map:skin});
  const shadow=()=>model.onBeforeShadow(null,model,null,null,model.geometry,depth);

@@ -75,8 +75,10 @@ let carStart=Geo.nearestRoad(spawn.x+12,spawn.y+5,true),parkedRoot=makeModelY(ci
 // Populate each city with varied local pedestrians; three nearby people use shared rigged models.
 const crowd=createPedestrians(scene,Geo,rand);crowd.update(0,0,player);
 const civilianModels=['womanCasual','manWorkwear','manJacket'];
-function warmCutout(map){if(!started&&renderer.shadowMap.enabled)renderer.initTexture(map)}
-crowd.nearest(player,isMobile?1:3).forEach((person,i)=>crowd.replaceCharacter(person,(world,p)=>createNPC(world,{variant:civilianModels[i],fallbackVariant:p.variant,warmCutout})));
+// Prepare the single touch rig before Play. Don't eagerly upload three full
+// desktop rigs just because they might enter the shadow frustum.
+function warmTexture(map,cutout){if(!started&&(isMobile||(cutout&&renderer.shadowMap.enabled)))renderer.initTexture(map)}
+crowd.nearest(player,isMobile?1:3).forEach((person,i)=>crowd.replaceCharacter(person,(world,p)=>createNPC(world,{variant:civilianModels[i],fallbackVariant:p.variant,warmTexture})));
 crowd.update(0,0,player);
 const pedestrianPhysics=createPedestrianPhysics(scene,Geo,{mobile:isMobile});
 const wallDistance=createWallProbe(city.wallMeshes),target=new T.Vector3(),desired=new T.Vector3(),direction=new T.Vector3();

@@ -50,6 +50,15 @@ test('sparse delivery needs enough frames to justify dropping; steady pressure s
  assert.equal(meter(125,true).drop,true);
 });
 
+test('sparse callbacks mixed with on-budget frames do not trigger a shader switch',()=>{
+ const meter=frameMeter();
+ const burst=[16.7,83.3,100,116.7,133.3,83.3];
+ for(let i=0;i<180;i++){
+  const sample=meter(burst[i%burst.length],true);
+  if(sample){assert.ok(sample.ms>80);assert.equal(sample.drop,false)}
+ }
+});
+
 test('steady 30 Hz with timestamp jitter keeps quality; missed frames still reduce it',()=>{
  const meter=frameMeter();
  for(let i=0;i<900;i++)assert.ok(!meter([33,34,33][i%3],true)?.drop);

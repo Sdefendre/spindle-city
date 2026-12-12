@@ -103,9 +103,10 @@ export function frameMeter(){
   // Regular 30 Hz delivery (e.g. low power mode) isn't a GPU bottleneck.
   // Check individual intervals so alternating fast/slow frames don't mask load.
   const ms=elapsed/count,capped=jitter/count<2;
-  // Require three quarters of each window to miss budget, not just a slow
-  // mean. Count at most 50 ms per frame so sparse callbacks can't rush a drop.
-  slow=ms>budget&&late>=.75*count&&!capped?slow+Math.min(elapsed,count*50):0;
+  // A sparse window can have just a handful of callbacks. If any still
+  // meet budget, don't let scheduling gaps trigger an expensive shader swap.
+  const pressure=ms>50?late===count:late>=.75*count;
+  slow=ms>budget&&pressure&&!capped?slow+Math.min(elapsed,count*50):0;
   good=ms<18.2||capped?good+elapsed:0;
   elapsed=count=jitter=late=0;
   const drop=slow>=3000,recover=good>=need;
