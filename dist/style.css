@@ -112,12 +112,16 @@ body:not(.driving) .clock>small{font-size:14px;letter-spacing:.5px}
 .settings-head h2{font-size:30px;margin:4px 0 0}
 #done{min-height:44px;color:#fff;background:var(--blue);border:0}
 #renderStatus{color:#22568d;background:#edf5ff;font-size:12px;border-radius:8px;padding:10px 12px;margin:16px 0}
-#settingsGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#settingsGrid label{font-size:12px;font-weight:600}
-#settingsGrid select{display:block;margin-top:5px;min-height:44px;font-weight:400;font-size:16px;padding:8px}
+#settingsGrid,#keyGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#settingsGrid label,#keyGrid label{font-size:12px;font-weight:600}
+#settingsGrid select,#keyGrid select{display:block;margin-top:5px;min-height:44px;font-weight:400;font-size:16px;padding:8px}
 #perfHud{position:fixed;z-index:6;top:max(18px,env(safe-area-inset-top));left:38%;transform:translateX(-50%);color:#b5f7d5;background:#111b29ed;border-radius:8px;padding:8px 10px;font:12px ui-monospace,monospace;pointer-events:none;white-space:nowrap}
 @media(max-width:1120px){#perfHud{top:auto;bottom:36%;left:max(12px,env(safe-area-inset-left));transform:none;font-size:11px}}
-.cinematic #perfHud,.cinematic #toast,body:not(.playing) #perfHud,#perfHud:empty{display:none}
+#soundCaption{position:fixed;z-index:6;top:36%;left:50%;transform:translateX(-50%);background:#101823e8;color:white;border-radius:8px;padding:8px 14px;font-size:13px;pointer-events:none;white-space:nowrap}
+.high-contrast{--glass:#fff;--glass-strong:#fff;--ink:#000;--muted:#343944;--blue:#06429b}
+.high-contrast #location,.high-contrast .clock,.high-contrast .brand{background:#060b12;color:#fff;padding:6px;border-radius:8px}
+.high-contrast .keyhelp,.high-contrast #prompt{background:white!important;color:black}
+#soundCaption:empty,.cinematic #soundCaption,.cinematic #perfHud,.cinematic #toast,body:not(.playing) #perfHud,#perfHud:empty{display:none}
 .pad-help{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
 .pad-help h3{font-size:11px;letter-spacing:.8px}
 .pad-help p{font-size:11px;color:var(--muted);line-height:1.5}

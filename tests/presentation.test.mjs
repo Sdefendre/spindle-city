@@ -34,4 +34,7 @@ test('player FOV and camera shake settings survive chase updates',()=>{
  assert.equal(camera.fov,80);
  feel.impact(18);feel.end(.016);assert.equal(camera.position.length(),0);
  feel.chase(.016,{driving:true,thirdPerson:true,speed:25,snap:true});assert.ok(camera.fov>80);
+ feel.configure({...loadSettings(null),motion:'on',fov:68});
+ feel.impact(15);feel.end(.016);assert.equal(camera.position.length(),0);
+ feel.chase(.016,{driving:true,thirdPerson:true,speed:25,snap:true});assert.equal(camera.fov,68);
 });

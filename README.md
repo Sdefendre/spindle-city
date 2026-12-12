@@ -62,8 +62,11 @@ More screenshots and clips live in [`docs/evidence/`](docs/evidence/).
 | `G` | cycle the GPS target through the city's landmarks | same |
 | `N` | skip three hours | same |
 | `C` | hide or show the HUD (cinematic) | same |
-| `Esc` | close a panel, otherwise pause | same |
+| `Esc` | close a panel, otherwise pause and open Settings | same |
+| `F3` | measured FPS, frame time and active graphics tier (`?perf` at launch) | same |
 | Drag / wheel | look around / zoom the chase camera | same |
+
+Pause to change graphics, camera, speed units, volume, reduced motion, HUD contrast and directional sound captions. Keyboard controls below the display settings can be reassigned; selecting a key in use swaps the two. Preferences stay on this device. Auto starts at High on desktop and Mobile on coarse pointers, then lowers the tier or resolution after sustained slow frames. Pick a fixed preset to disable adaptation. Mobile renders directly without post-processing.
 
 ### Touch
 

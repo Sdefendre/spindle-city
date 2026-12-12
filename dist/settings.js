@@ -1,12 +1,14 @@
-import {fields,loadSettings,saveSettings,frameMeter,renderOptions,speedValue} from './settings-core.js';
+import {actions,keys,keyName,bindKey,mappedKey,soundCaption,fields,loadSettings,saveSettings,frameMeter,renderOptions,speedValue} from './settings-core.js';
 
 const $=id=>document.getElementById(id);
 const title=s=>s.charAt(0).toUpperCase()+s.slice(1);
-export function initSettings(city,presentation,driveFeel,coarse){
+export function initSettings(city,presentation,driveFeel,coarse,audio){
  let storage;
  try{storage=window.localStorage}catch{}
  const prefs=loadSettings(storage),meter=frameMeter(),panel=$('pauseOverlay'),hud=$('perfHud');
- const controls={};
+ const controls={},keyControls={};
+ const key=action=>keyName(prefs.bindings[action]);
+ const hints=[...document.querySelectorAll('.keyhelp kbd,#mapButton kbd')].map(el=>[el,el.textContent.toLowerCase().split(' ')]);
  let drops=0,tier,showPerf=new URLSearchParams(location.search).has('perf')||prefs.perf==='on';
  function apply(){
   const options=renderOptions(prefs,coarse,drops,devicePixelRatio||1);
@@ -16,6 +18,13 @@ export function initSettings(city,presentation,driveFeel,coarse){
   }
   presentation.setQuality(options,city.sun);
   driveFeel.configure(prefs);
+  audio.setVolume(prefs.volume/100);
+  document.body.classList.toggle('high-contrast',prefs.contrast==='high');
+  if(prefs.captions==='off')$('soundCaption').textContent='';
+  for(const action of Object.keys(actions))keyControls[action].value=prefs.bindings[action];
+  for(const [el,list] of hints)if(list[0]!=='drag')el.textContent=list.map(key).join(' ');
+  $('view').title='Change camera view ('+key('v')+')';
+  $('autoButton').title='Choose an auto-drive destination ('+key('f')+')';
   controls.post.disabled=tier==='mobile';
   controls.post.value=tier==='mobile'?'off':prefs.post;
   controls.perf.value=showPerf?'on':'off';
@@ -40,6 +49,13 @@ export function initSettings(city,presentation,driveFeel,coarse){
   select.value=prefs[key];controls[key]=select;
   select.onchange=()=>change(key,choices[select.selectedIndex]);
  }
+ for(const [action,label] of Object.entries(actions)){
+  const row=document.createElement('label'),select=document.createElement('select');
+  row.textContent=label;row.append(select);$('keyGrid').append(row);
+  for(const k of keys)select.add(new Option(keyName(k),k));
+  keyControls[action]=select;
+  select.onchange=()=>change('bindings',bindKey(prefs.bindings,action,select.value));
+ }
  $('done').onclick=()=>$('resume').click();
  apply();
  addEventListener('keydown',e=>{
@@ -59,9 +75,16 @@ export function initSettings(city,presentation,driveFeel,coarse){
   }
  },true);
  return {
-  prefs,get tier(){return tier},
+  prefs,key,input:k=>mappedKey(prefs.bindings,k),
+  get tier(){return tier},
   get lookY(){return prefs.invert==='on'?-1:1},
   speed:v=>speedValue(v,prefs.units)+' '+prefs.units.toUpperCase(),
+  captions(cars,vehicle,player,scale){
+   if(prefs.captions==='off')return;
+   const view=city.camera.matrixWorld.elements,el=$('soundCaption');
+   const text=soundCaption(cars,vehicle,player,view[0],view[2],scale);
+   if(text!==el.textContent)el.textContent=text;
+  },
   pause(open){
    if(open){panel.firstElementChild.scrollTop=0;controls.quality.focus({preventScroll:true})}
    else document.activeElement?.blur();

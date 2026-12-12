@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {loadSettings,saveSettings,renderOptions,frameMeter,speedValue} from '../dist/settings-core.js';
+import {bindKey,mappedKey,keyName,soundCaption,loadSettings,saveSettings,renderOptions,frameMeter,speedValue} from '../dist/settings-core.js';
 
 test('preferences round trip, migrate the previous preset and reject corrupt values',()=>{
  const store=new Map([['tesla-city-graphics','balanced']]);
@@ -45,6 +45,28 @@ test('continuous pressure downgrades auto one step at a time and respects fixed 
  assert.equal(opts.ratio,1.5);assert.equal(opts.far,500);assert.equal(opts.post,false);assert.equal(opts.shadows,false);
 });
 
+test('remapped controls round trip, swap conflicts and preserve reserved shortcuts',()=>{
+ const defaults=loadSettings(null),prefs={...defaults};
+ prefs.bindings=bindKey(defaults.bindings,'w','i');
+ prefs.bindings=bindKey(prefs.bindings,'e','v');
+ let raw;const storage={setItem:(k,v)=>raw=v,getItem:()=>raw};
+ saveSettings(storage,prefs);
+ const {bindings}=loadSettings(storage);
+ assert.equal(mappedKey(bindings,'I'),'w');assert.equal(mappedKey(bindings,'w'),'');
+ assert.equal(mappedKey(bindings,'E'),'v');assert.equal(mappedKey(bindings,'v'),'e');
+ assert.equal(mappedKey(bindings,'ArrowLeft'),'arrowleft');assert.equal(keyName(' '),'SPACE');
+ for(const k of ['c','n','g','Escape'])assert.deepEqual(bindKey(bindings,'m',k),bindings);
+ saveSettings(storage,{bindings:{...bindings,w:'s'}});
+ assert.deepEqual(loadSettings(storage).bindings,defaults.bindings);
+});
+test('directional captions prioritize audible sirens and follow the camera',()=>{
+ const player={x:2,y:3},near={x:2,y:9},police={x:-78,y:3,parked:true,police:true};
+ const caption=(cars,right=1)=>soundCaption(cars,null,player,right,0,.5);
+ assert.equal(caption([near]),'↓ Traffic · 3 m');
+ assert.equal(caption([near,police]),'← Siren · 40 m');
+ assert.equal(caption([police,near],-1),'→ Siren · 40 m');
+ assert.equal(caption([{...police,mode:'leave'},{...near,parked:true},{...police,x:700}]),'');
+});
 test('speed units use magnitude including reverse',()=>{
  assert.equal(speedValue(-10,'km/h'),36);assert.equal(speedValue(10,'mph'),22);
 });

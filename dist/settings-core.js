@@ -11,7 +11,44 @@ export const fields={
  invert:['Invert Y',['off','on']],
  units:['Speed units',['mph','km/h']],
  perf:['Frame stats · F3',['off','on']],
+ volume:['Volume',[100,80,60,40,20,0],'%'],
+ motion:['Reduced motion',['system','on','off']],
+ captions:['Sound captions',['off','on']],
+ contrast:['HUD contrast',['normal','high']],
 };
+export const actions={w:'Forward',a:'Left',s:'Brake / reverse',d:'Right',e:'Interact',v:'Camera',m:'Map',f:'Auto drive',shift:'Sprint / boost',' ':'Hard brake'};
+// Reserve C, G, N, arrows, Esc and F3. Conflicts swap rather than unbinding a control.
+export const keys=[...'abdefhijklmopqrstuvwxyz','shift',' '];
+export function bindKey(bindings,action,value){
+ if(!Object.hasOwn(actions,action)||!keys.includes(value))return bindings;
+ const other=Object.keys(actions).find(k=>bindings[k]===value);
+ const next={...bindings};
+ if(other)next[other]=bindings[action];
+ next[action]=value;
+ return next;
+}
+export function mappedKey(bindings,key){
+ const physical=key.toLowerCase();
+ if(!keys.includes(physical))return physical;
+ return Object.keys(actions).find(k=>bindings[k]===physical)||'';
+}
+export const keyName=key=>key===' '?'SPACE':key.toUpperCase();
+
+// Use the camera's right vector so cues also work while looking behind the car.
+export function soundCaption(cars,vehicle,player,rightX,rightZ,scale){
+ let source=null,nearest=Infinity;
+ for(const c of cars){
+  if(c===vehicle||c.parked&&!c.police||c.mode==='leave'||source?.police&&!c.police)continue;
+  const d=Math.hypot(c.x-player.x,c.y-player.y)*scale;
+  if(d>=(c.police?220:35))continue;
+  if(d<nearest||c.police&&!source?.police){nearest=d;source=c}
+ }
+ if(!source)return '';
+ const dx=source.x-player.x,dz=source.y-player.y;
+ const side=dx*rightX+dz*rightZ,front=dx*rightZ-dz*rightX;
+ const arrow=Math.abs(side)>Math.abs(front)?side>0?'→':'←':front>0?'↑':'↓';
+ return `${arrow} ${source.police?'Siren':'Traffic'} · ${Math.round(nearest)} m`;
+}
 export function loadSettings(storage){
  let data;
  try{
@@ -20,6 +57,9 @@ export function loadSettings(storage){
  }catch{}
  const prefs={};
  for(const [key,[,choices]] of Object.entries(fields))prefs[key]=choices.includes(data?.[key])?data[key]:choices[0];
+ const list=Object.keys(actions),saved=list.map(k=>data?.bindings?.[k]);
+ const valid=saved.every(k=>keys.includes(k))&&new Set(saved).size===list.length;
+ prefs.bindings=Object.fromEntries(list.map((k,i)=>[k,valid?saved[i]:k]));
  return prefs;
 }
 export function saveSettings(storage,prefs){

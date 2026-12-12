@@ -268,7 +268,7 @@ body.cinematic #wantedHud{display:none!important}
   maxStarsReached=Math.max(maxStarsReached,state.stars);
   const night=nightAmount();for(const c of active)flash(c,t,night);
   const audible=!g.audio?.muted&&active.length&&isFinite(nearestCruiser)&&!state.busted;
-  siren.update(audible?W.sirenGain(nearestCruiser):0,nearestCruiser<45?'yelp':'wail',dt);
+  siren.update(audible?W.sirenGain(nearestCruiser)*g.audio.volume:0,nearestCruiser<45?'yelp':'wail',dt);
  }
 
  // freeze everything (incl. siren) while paused, on the map or before start

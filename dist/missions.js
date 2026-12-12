@@ -158,12 +158,12 @@ export function initMissions(g,extras){
     setText(el.hint,info.hint||hint);setText(el.dialog,now<dialogUntil?'“'+def.intro+'”':'');el.btn.hidden=true;
   }else if(retry&&now<retry.until&&(!retry.def.activity||g.vehicle&&!g.vehicle.destroyed)){
    hud.className='failed';hud.hidden=false;setText(el.kicker,'MISSION FAILED');setText(el.title,retry.def.title);setText(el.intro,'');setText(el.obj,REASONS[retry.reason]||'');
-   for(const k of ['dist','time','count','hint','dialog'])setText(el[k],'');el.btn.hidden=false;el.btn.innerHTML=isTouch?'Retry':'Retry <kbd>E</kbd>';
+   for(const k of ['dist','time','count','hint','dialog'])setText(el[k],'');el.btn.hidden=false;el.btn.innerHTML=isTouch?'Retry':'Retry <kbd>'+g.settings.key('e')+'</kbd>';
   }else if(near){
    const best=progress.best[near.id];
    hud.className='';hud.hidden=false;setText(el.kicker,`${near.kind.toUpperCase()} · ${progress.rewarded[near.id]?'REPLAY':'$'+near.reward}`);setText(el.title,near.title);setText(el.intro,near.intro);
    setText(el.obj,'');for(const k of ['dist','time','count','dialog'])setText(el[k],'');setText(el.hint,best?'Best time '+formatTime(best):'');
-   el.btn.hidden=false;el.btn.innerHTML=isTouch?'Start mission':'Start mission <kbd>E</kbd>';
+   el.btn.hidden=false;el.btn.innerHTML=isTouch?'Start mission':'Start mission <kbd>'+g.settings.key('e')+'</kbd>';
   }else hud.hidden=true;
  }
 
