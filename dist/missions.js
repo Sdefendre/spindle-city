@@ -8,6 +8,7 @@ import {buildMissions} from './mission-data.js';
 import {planRoadRoute} from './route-planner.js';
 import {navOverlays} from './fsd-view.js';
 import {tone} from './radio.js';
+import {setText} from './hud.js';
 
 const REASONS={timer:'Out of time',abandoned:'You left the vehicle behind',vehicle:'The vehicle was wrecked'};
 const COLORS={start:'#ffc23d',objective:'#3fd0ff',waypoint:'#b58cff'};
@@ -62,7 +63,7 @@ export function initMissions(g,extras){
  const banner=document.createElement('div');banner.id='missionBanner';banner.setAttribute('aria-live','polite');
  $('objectives').append(hud);$('bulletins').append(banner);
  const q=s=>hud.querySelector(s),el={kicker:q('.mh-kicker'),title:q('.mh-title'),intro:q('.mh-intro'),obj:q('.mh-obj'),dist:q('.mh-dist'),time:q('.mh-time'),count:q('.mh-count'),hint:q('.mh-hint'),dialog:q('.mh-dialog'),btn:q('.mh-btn')};
- const setText=(e,t)=>{t=t??'';if(e.textContent!==t)e.textContent=t};
+
  el.btn.addEventListener('click',e=>{e.stopPropagation();e.currentTarget.blur();accept()});
  function showBanner(kind,title,line,body){
   banner.className=kind==='fail'?'fail':'';

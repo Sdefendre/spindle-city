@@ -44,7 +44,12 @@ export function createDrivingAudio(notify=()=>{}){
  function tune(dir){setMix({station:nextStation(mix.station,dir)});announce()}
  let nextCall=0,ctx=null,master=null,muted=false,active=false,unlocked=false,nodes=null,lastStep=0,lastImpact=-1,buffers={};
  const files={open:'door-open.wav',close:'door-close.wav',skid:'tire-skid.wav',traffic:'traffic-pass.wav'};
- const gain=(param,value,tau=.08)=>param.setTargetAtTime(value,ctx.currentTime,tau);
+ // Automation keeps ramping between frames. Only schedule a changed target.
+ const targets=new WeakMap();
+ function gain(param,value,tau=.08){
+  if(targets.get(param)===value)return;
+  param.setTargetAtTime(value,ctx.currentTime,tau);targets.set(param,value);
+ }
  function noiseBuffer(){const b=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),a=b.getChannelData(0);let v=0;for(let i=0;i<a.length;i++){v=(v+(Math.random()*2-1)*.035)/1.035;a[i]=v*5}return b;}
  function bed(buffer,type,hz){const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),g=ctx.createGain();source.buffer=buffer;source.loop=true;filter.type=type;filter.frequency.value=hz;g.gain.value=0;source.connect(filter).connect(g).connect(sfx);source.start();return {source,filter,g};}
  function oscillator(type,hz){const source=ctx.createOscillator(),g=ctx.createGain();source.type=type;source.frequency.value=hz;g.gain.value=0;source.connect(g).connect(sfx);source.start();return{source,g};}

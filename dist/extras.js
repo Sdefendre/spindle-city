@@ -4,6 +4,7 @@
 // the presentation render call, so it needs no other changes to the game loop.
 // Map coordinates are 1.5 units per metre; world = map * S.
 import {planRoadRoute} from './route-planner.js';
+import {setText} from './hud.js';
 
 export function initExtras(g){
  const {Geo,scene,sun,T,toast,S,places}=g,$=id=>document.getElementById(id);
@@ -250,8 +251,8 @@ export function initExtras(g){
    lamp.target.position.set(v.x*S+fx*36,gh-0.15,v.y*S+fz*36);
   }
   const h=Math.floor(st.hour),m=Math.floor((st.hour-h)*60);
-  $('time').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
-  $('clockCity').textContent=g.config.name.toUpperCase()+' · '+(day<.15?'NIGHT':low>.45?(st.hour<12?'SUNRISE':'GOLDEN HOUR'):'DAYLIGHT');
+  setText($('time'),String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'));
+  setText($('clockCity'),g.config.name.toUpperCase()+' · '+(day<.15?'NIGHT':low>.45?(st.hour<12?'SUNRISE':'GOLDEN HOUR'):'DAYLIGHT'));
  }
 
  // ---- GPS: a route line on the road to the current target
@@ -317,7 +318,7 @@ export function initExtras(g){
   if(job)bits.push('PARCEL '+Math.floor(job.left/60)+':'+String(Math.floor(job.left%60)).padStart(2,'0'));
   else if(offer&&jobsEnabled)bits.push('JOB '+Math.round(dist(g.player,offer)/1.5)+' m');
   if(target)bits.push('GPS '+target.label.toUpperCase()+' '+((route?route.distance:dist(g.player,target))/1.5/1609).toFixed(1)+' mi');
-  chip.textContent=bits.join('  ·  ');
+  setText(chip,bits.join('  ·  '));
   saveTimer+=dt;if(saveTimer>10){saveTimer=0;save()}
  }
  // Run just before each rendered frame, after the game has positioned the sun and camera.

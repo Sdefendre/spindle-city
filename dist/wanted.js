@@ -7,6 +7,7 @@ import {planRoadRoute} from './route-planner.js';
 import {makeCar} from './city3d.js';
 import {makeCharacter} from './character.js';
 import * as W from './wanted-core.js';
+import {setText} from './hud.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 
@@ -182,7 +183,7 @@ body.cinematic #wantedHud{display:none!important}
  function drawHud(t){
   const show=state.stars>0&&!state.busted;hud.style.display=show?'flex':'none';if(!show)return;
   const vis=W.starsVisible(state,t);starEls.forEach((el,i)=>el.classList.toggle('on',vis&&i<state.stars));
-  labelEl.textContent=state.searching?'SEARCHING':'PURSUIT';labelEl.classList.toggle('search',state.searching);
+  setText(labelEl,state.searching?'SEARCHING':'PURSUIT');labelEl.classList.toggle('search',state.searching);
   bustWrap.style.visibility=state.bust>.05?'visible':'hidden';bustEl.style.width=clamp(state.bust/W.BUST_TIME,0,1)*100+'%';
   hud.setAttribute('aria-label',`Wanted level ${state.stars} of 5${state.searching?', police searching':''}`);
  }

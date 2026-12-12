@@ -4,8 +4,8 @@ import {cityBed,drivingSound,createDrivingAudio} from '../dist/audio.js';
 
 test('unlock, mute, master and effects levels share one graph; interrupted audio waits for a gesture',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});
- const fetch=globalThis.fetch;let created=0,notes=0;
- const param=()=>({setTargetAtTime(v){this.value=v},setValueAtTime(){},exponentialRampToValueAtTime(){},linearRampToValueAtTime(){}});
+ const fetch=globalThis.fetch;let created=0,notes=0,targets=0;
+ const param=()=>({setTargetAtTime(v){targets++;this.value=v},setValueAtTime(){},exponentialRampToValueAtTime(){},linearRampToValueAtTime(){}});
  globalThis.AudioContext=class {
   constructor(){created++;this.state='suspended';this.currentTime=0;this.sampleRate=8000}
   async resume(){if(this.denied)throw new Error('gesture required');this.state='running'}
@@ -23,6 +23,10 @@ test('unlock, mute, master and effects levels share one graph; interrupted audio
  await audio.unlock();const bus=audio.effects,ctx=bus.context;
  audio.setMix({master:.5,music:.4,sfx:.2});assert.equal(bus.gain.value,.2);assert.equal(bus.to.gain.value,.325);
  audio.update({driving:true,speed:12,lateral:9});const first=notes;
+ const steady=targets;ctx.currentTime+=.016;
+ audio.update({driving:true,speed:12,lateral:9});
+ assert.equal(targets,steady,'unchanged targets keep ramping without new automation');
+ audio.update({driving:true,speed:13,lateral:9});assert.ok(targets>steady);
  audio.setMuted(true);assert.equal(bus.to.gain.value,0);ctx.currentTime+=10;
  audio.update({driving:true});assert.equal(notes,first);
  audio.setMuted(false);ctx.state='interrupted';assert.equal(audio.ready,false);

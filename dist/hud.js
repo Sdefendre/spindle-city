@@ -1,5 +1,11 @@
 import {stations} from './radio.js';
 
+// Replacing even identical text nodes can force layout on the next frame.
+export function setText(el,text){
+ text=text??'';
+ if(el.textContent!==text)el.textContent=text;
+}
+
 // Keep Pause underneath the photo dialog so closing it cannot restart motion.
 export function stopForSafety(photo,vehicle,cancelAuto,pause){
  if(photo.active)photo.clear();

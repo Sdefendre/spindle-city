@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {bindCinematic,bindHelp,dockTravel} from '../dist/hud.js';
+import {bindCinematic,bindHelp,dockTravel,setText} from '../dist/hud.js';
+
+test('steady HUD labels leave the existing text node alone',()=>{
+ let text='0 MPH',writes=0;
+ const label={get textContent(){return text},set textContent(value){text=value;writes++}};
+ setText(label,'0 MPH');assert.equal(writes,0);
+ setText(label,'1 MPH');setText(label,'1 MPH');assert.equal(writes,1);
+ assert.equal(text,'1 MPH');setText(label,null);assert.equal(text,'');
+});
 
 test('a narrow viewport docks travel actions in Pause and rotation puts the same buttons back',t=>{
  let onChange,beforeClick,buttons,resumed=false;
