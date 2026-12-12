@@ -1,0 +1,29 @@
+/* Controls and mix are a native modal so Tab and touch stay out of the game. */
+#helpPanel{
+ width:min(480px,calc(100% - max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right))));
+ max-width:none;max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)));
+ margin:auto;inset:max(12px,env(safe-area-inset-top)) 0 max(12px,env(safe-area-inset-bottom));
+ padding:20px 24px;color:#16263b;background:#fafbfe;border:0;border-radius:20px;box-shadow:0 16px 48px #08132644;
+ font:500 13px/1.4 system-ui,sans-serif;overscroll-behavior:contain;
+}
+#helpPanel::backdrop{background:#07162899}
+.help-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.help-title h2{margin:0;font-size:22px;font-weight:680;letter-spacing:-.6px}
+#closeHelp{background:#15263b;color:white;min-height:42px}
+#helpPanel table{width:100%;border-collapse:collapse;text-align:center;font-size:12px}
+#helpPanel th,#helpPanel td{padding:5px 2px;border-bottom:1px solid #e2e8ef}
+#helpPanel th:first-child{text-align:left;font-weight:650}
+#helpPanel thead{color:#315987;font-size:11px}
+#helpPanel p{color:#4f6077;font-size:12px;margin:10px 0}
+#helpPanel summary{font-size:12px;font-weight:650;color:#1a5993;cursor:pointer;padding:6px 0}
+#mixPanel{background:#e8eff7;border-radius:12px;margin-top:10px;padding:10px 14px}
+#mixPanel label{display:flex;align-items:center;gap:10px;font-weight:650;font-size:12px;min-height:37px}
+#mixPanel input{flex:1;min-width:0;height:32px;accent-color:#165f9f;cursor:pointer}
+#mixPanel output{width:42px;text-align:right;font-variant-numeric:tabular-nums}
+#mixPanel select{width:70%;margin-left:auto;background:white;padding:8px}
+#helpPanel :focus-visible,.pad-nav #helpPanel :focus{outline:2px solid #1977ed;outline-offset:2px}
+@media(max-width:500px){
+ #helpPanel{padding:14px}
+ #helpPanel table,#helpPanel p{font-size:11px}
+ #helpPanel th,#helpPanel td{padding:5px 1px}
+}

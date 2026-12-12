@@ -58,6 +58,13 @@ Audio clips on the deployed site are CC0 or CC BY 3.0. Per-file sources, authors
 are recorded in the deployed `assets/audio/sources.json`. Engine, road, wind and impact sounds are
 synthesized at runtime with WebAudio.
 
+In-car radio scores are original to Spindle City, synthesized in [dist/radio.js](dist/radio.js)
+under the project's [MIT license](LICENSE). No sampled music or third-party tracks:
+
+- Loom FM: “Night Shuttle” (synthwave)
+- Porch 88: “Side Street” (lo-fi)
+- Estuary: “Slack Tide” (ambient)
+
 ## Landmarks
 
 Landmark buildings and the Braga Bridge are original, reference-inspired geometry built on the mapped

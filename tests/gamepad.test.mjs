@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {createPadState,readPad,requireNeutral,getPads,mergeAxis} from '../dist/gamepad.js';
 
 // W3C standard mapping, supplied independently of the implementation under test.
-const BUTTON={confirm:0,back:1,view:2,map:3,lt:6,rt:7,pause:9,sprint:10,up:12,down:13,left:14,right:15};
+const BUTTON={confirm:0,back:1,view:2,map:3,lt:6,rt:7,pause:9,sprint:10,photo:11,up:12,down:13,left:14,right:15};
 
 function pad({index=0,id='Test Pad',mapping='standard',axes=[0,0,0,0],held={},triggers={}}={}){
  const buttons=Array.from({length:17},(_,i)=>({pressed:false,value:0}));
@@ -36,6 +36,16 @@ test('buttons fire once per press while held',()=>{
  assert.equal(held.pressed.confirm,false);assert.equal(held.pressed.pause,false);
  readPad(s,[pad()]);
  assert.equal(readPad(s,[pad({held:{confirm:true}})]).pressed.confirm,true);
+});
+
+test('right stick click and station buttons fire on separate edges',()=>{
+ const s=primed();
+ for(const key of ['photo','right','left']){
+  const p=pad({held:{[key]:true}});
+  assert.equal(readPad(s,[p]).pressed[key],true);
+  assert.equal(readPad(s,[p]).pressed[key],false);
+  readPad(s,[pad()]);
+ }
 });
 
 test('active pad is stable, other pads ignored, non-standard mapping rejected',()=>{

@@ -7,6 +7,7 @@ import {planRoadRoute} from './route-planner.js';
 import {makeCar} from './city3d.js';
 import {makeCharacter} from './character.js';
 import * as W from './wanted-core.js';
+import {setText} from './hud.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 
@@ -147,23 +148,25 @@ export function initWanted(g){
  }
 
  // ---------- siren (WebAudio wail/yelp), distance attenuated, respects mute
- const siren=(()=>{let ctx=null,master,lfo,lfoGain,o1,o2,mode='',idle=0;
-  function ensure(){if(ctx)return ctx.resume?.().catch(()=>{});const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)return;ctx=new AC();
+ const siren=(()=>{let ctx=null,master,lfo,lfoGain,o1,o2,mode='';
+  function ensure(bus){ctx=bus.context;
    master=ctx.createGain();master.gain.value=0;const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=2600;const comp=ctx.createDynamicsCompressor();comp.threshold.value=-18;
    o1=ctx.createOscillator();o1.type='sawtooth';o2=ctx.createOscillator();o2.type='square';const g2=ctx.createGain();g2.gain.value=.25;
    lfo=ctx.createOscillator();lfoGain=ctx.createGain();lfo.connect(lfoGain);lfoGain.connect(o1.frequency);lfoGain.connect(o2.frequency);
-   o1.connect(f);o2.connect(g2).connect(f);f.connect(master).connect(comp).connect(ctx.destination);
-   o1.start();o2.start();lfo.start();setMode('wail');ctx.resume?.().catch(()=>{})}
+   o1.connect(f);o2.connect(g2).connect(f);f.connect(master).connect(comp).connect(bus);
+   o1.start();o2.start();lfo.start();setMode('wail')}
   function setMode(m){if(!ctx||m===mode)return;mode=m;const now=ctx.currentTime;
    if(m==='wail'){lfo.type='sine';lfo.frequency.setValueAtTime(.3,now);lfoGain.gain.setValueAtTime(330,now);o1.frequency.setValueAtTime(930,now);o2.frequency.setValueAtTime(934,now)}
    else{lfo.type='triangle';lfo.frequency.setValueAtTime(3.4,now);lfoGain.gain.setValueAtTime(300,now);o1.frequency.setValueAtTime(1050,now);o2.frequency.setValueAtTime(1054,now)}}
-  for(const ev of ['pointerdown','keydown','touchend'])addEventListener(ev,ensure,{passive:true});
-  return {update(level,m,dt){if(!ctx)return;if(level>0){idle=0;if(ctx.state==='suspended')ctx.resume().catch(()=>{})}else if((idle+=dt)>3&&ctx.state==='running'){ctx.suspend().catch(()=>{});}
-   setMode(m);master.gain.setTargetAtTime(level*.11,ctx.currentTime,.12)},get ctx(){return ctx}};
+  return {update(level,m){
+   if(!ctx&&level>0&&g.audio.effects)ensure(g.audio.effects);
+   if(!ctx||ctx.state!=='running')return;
+   setMode(m);master.gain.setTargetAtTime(level*.11,ctx.currentTime,.12);
+  }};
  })();
 
  // ---------- HUD: star row under the explore panel (top-right)
- const css=document.createElement('style');css.textContent=`#wantedHud{position:fixed;right:24px;top:250px;z-index:7;pointer-events:none;display:none;flex-direction:column;align-items:flex-end;gap:4px;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif}
+ const css=document.createElement('style');css.textContent=`#wantedHud{display:none;flex-direction:column;align-items:flex-end;gap:4px}
 #wantedHud .stars{display:flex;gap:2px;padding:5px 9px;border-radius:5px;background:#ffffffed;border:1px solid #dce0e5;box-shadow:0 2px 10px #0000001f}
 #wantedHud .star{font-size:20px;line-height:1;color:#cfd4da;transition:color .2s}#wantedHud .star.on{color:#e0a100;text-shadow:0 0 6px #ffcf4a99}
 #wantedHud .label{font-size:10px;font-weight:700;letter-spacing:1.2px;color:#fff;background:#14213d;padding:3px 7px;border-radius:4px}
@@ -171,19 +174,16 @@ export function initWanted(g){
 body.cinematic #wantedHud{display:none!important}
 #bustedFade{position:fixed;inset:0;z-index:30;background:#05070b;opacity:0;pointer-events:none;transition:opacity .6s;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif}
 #bustedFade b{font-size:44px;letter-spacing:10px}#bustedFade span{margin-top:10px;font-size:13px;letter-spacing:1px;color:#c9ced6}
-@media(max-width:600px){#wantedHud{right:14px}#wantedHud .star{font-size:17px}}`;document.head.append(css);
+@media(max-width:800px){#wantedHud .star{font-size:16px}}`;document.head.append(css);
  const hud=document.createElement('div');hud.id='wantedHud';hud.setAttribute('role','status');hud.setAttribute('aria-live','polite');
- hud.innerHTML='<div class="stars">'+'<span class="star">★</span>'.repeat(5)+'</div><div class="label">PURSUIT</div><div class="bust"><i></i></div>';document.body.append(hud);
+ hud.innerHTML='<div class="stars">'+'<span class="star">★</span>'.repeat(5)+'</div><div class="label">PURSUIT</div><div class="bust"><i></i></div>';$('cityStatus').append(hud);
  const starEls=[...hud.querySelectorAll('.star')],labelEl=hud.querySelector('.label'),bustEl=hud.querySelector('.bust i'),bustWrap=hud.querySelector('.bust');
  const fade=document.createElement('div');fade.id='bustedFade';fade.innerHTML='<b>BUSTED</b><span></span>';document.body.append(fade);
- let hudTop=0,hudTimer=0;
- function placeHud(){const m=$('mission'),r=m?.getBoundingClientRect(),vis=r&&r.height>0&&getComputedStyle(m).display!=='none'&&getComputedStyle(m).visibility!=='hidden';
-  const top=vis?r.bottom+8:Math.max(70,($('sound')?.getBoundingClientRect().bottom||60)+10);if(Math.abs(top-hudTop)>1){hudTop=top;hud.style.top=top+'px'}
-  if(vis){const right=innerWidth-r.right;hud.style.right=right+'px'}}
+
  function drawHud(t){
   const show=state.stars>0&&!state.busted;hud.style.display=show?'flex':'none';if(!show)return;
   const vis=W.starsVisible(state,t);starEls.forEach((el,i)=>el.classList.toggle('on',vis&&i<state.stars));
-  labelEl.textContent=state.searching?'SEARCHING':'PURSUIT';labelEl.classList.toggle('search',state.searching);
+  setText(labelEl,state.searching?'SEARCHING':'PURSUIT');labelEl.classList.toggle('search',state.searching);
   bustWrap.style.visibility=state.bust>.05?'visible':'hidden';bustEl.style.width=clamp(state.bust/W.BUST_TIME,0,1)*100+'%';
   hud.setAttribute('aria-label',`Wanted level ${state.stars} of 5${state.searching?', police searching':''}`);
  }
@@ -277,10 +277,9 @@ body.cinematic #wantedHud{display:none!important}
   try{
    const cityOpen=!$('cityOverlay')?.classList.contains('hidden'),live=g.started&&!g.paused&&!g.mapOpen&&!cityOpen&&!document.hidden;
    if(live){lastLive=now;const t0=performance.now();tick(dt);api.tickMs+=(performance.now()-t0-api.tickMs)*.05}else siren.update(0,'wail',dt);
-   if((hudTimer-=dt)<=0){hudTimer=.5;placeHud()}drawHud(now/1000);
+   drawHud(now/1000);
   }catch(e){console.error('wanted',e)}
   render(time)};
- addEventListener('resize',()=>{hudTimer=0});
  // play3d skips presentation.render while paused, so this hook alone cannot silence the siren:
  // a light watchdog mutes it whenever live pursuit frames stop arriving.
  setInterval(()=>{if(performance.now()-lastLive>150)siren.update(0,'wail',.25)},200);
