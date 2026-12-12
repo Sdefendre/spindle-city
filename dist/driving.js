@@ -43,7 +43,8 @@ export function stepDriving(state,input,dt,world,cars=[],ignore=null){
  const duration=clamp(Number.isFinite(dt)?dt:0,0,.1),steps=Math.max(1,Math.ceil(duration/.008)),h=duration/steps;
  const throttle=clamp(input.throttle||0,-1,1),brake=clamp(input.brake||0,0,1),maxSpeed=input.maxSpeed||27;
  const grip=1-.2*clamp(input.wet||0,0,1);
- const startSpeed=state.speed||0;let impact=0,collision=null,travel=0;
+ const steer=clamp(input.steer||0,-1,1),startSpeed=state.speed||0;
+ let impact=0,collision=null,travel=0,yawRate=0;
  for(let i=0;i<steps;i++){
   const speed=state.speed||0,abs=Math.abs(speed),sign=Math.sign(speed);
   let acceleration=throttle>0?(input.power??5)*throttle*(1-.55*clamp(abs/maxSpeed,0,1)):throttle<0?3.1*throttle:0;
@@ -62,11 +63,11 @@ export function stepDriving(state,input,dt,world,cars=[],ignore=null){
   if(hit){
    let lo=0,hi=1;for(let n=0;n<7;n++){const t=(lo+hi)/2;if(world.hits(state.x+(x-state.x)*t,state.z+(z-state.z)*t,state.heading+angleDelta(state.heading,heading)*t,cars,ignore))hi=t;else lo=t;}
    state.x+=(x-state.x)*lo;state.z+=(z-state.z)*lo;state.heading+=angleDelta(state.heading,heading)*lo;
-   impact=Math.max(impact,abs);collision=hit;state.speed=0;break;
+   impact=Math.max(impact,abs);collision=hit;state.speed=state.slip=0;break;
   }
   state.x=x;state.z=z;state.heading=heading;state.speed=next;travel+=Math.abs(distance);
  }
  state.acceleration=duration?(state.speed-startSpeed)/duration:0;
- state.lateral=(state.speed||0)**2/2.89*Math.tan(state.steer||0);
+ state.lateral=(state.speed||0)*yawRate;
  return {impact,collision,travel,acceleration:state.acceleration,lateral:state.lateral};
 }

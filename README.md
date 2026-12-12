@@ -54,7 +54,7 @@ More screenshots and clips live in [`docs/evidence/`](docs/evidence/).
 | `↑` `↓` | walk forward and back | throttle and brake |
 | `←` `→` | turn the view | turn the view |
 | `Shift` | sprint | boost while the meter lasts |
-| `Space` | — | hard brake |
+| `Space` | — | hard brake; steer at speed to slide |
 | `E` | get into the nearby car, inspect a landmark | step out |
 | `V` | third person ↔ first person | chase camera ↔ cockpit |
 | `M` | open or close the map | open or close the map |
@@ -75,7 +75,7 @@ Pause to change graphics, camera, speed units, volume, reduced motion, HUD contr
 | Left stick | walk or steer |
 | Drag the scene | look around |
 | `GO` (hold) | accelerate |
-| `BRAKE` (hold) | brake; stop first, then `D`/`R` to change direction |
+| `BRAKE` (hold) | brake; steer at speed to slide; stop first, then `D`/`R` to change direction |
 | `BOOST` (hold) | boost |
 | `RUN` (hold) | sprint on foot |
 | `DRIVE` | get in or step out |
@@ -89,7 +89,7 @@ The game accepts only the W3C `standard` mapping (Xbox and PlayStation layouts i
 | Left stick | walk or steer |
 | Right stick | look (the car camera stops auto-following for 1.5 s) |
 | RT / R2 | accelerate |
-| LT / L2 | brake; hold once stopped to reverse |
+| LT / L2 | brake; squeeze fully and steer at speed to slide; hold once stopped to reverse |
 | A / ✕ | interact, enter or exit the car, confirm in menus |
 | B / ○ | close or back |
 | X / □ · Y / △ | camera view · map |

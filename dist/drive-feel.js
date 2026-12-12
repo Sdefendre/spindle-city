@@ -13,10 +13,10 @@ export function createDriveFeel(camera){
   get reducedMotion(){return reduced()},
   // Body attitude and lights for the car the player is in. v.drive comes from play3d.
   updateCar(v,dt){const h=Number.isFinite(dt)&&dt>0?Math.min(dt,.1):0,d=v.drive||{},u=v.root.userData;
-   v.pitch=damp(v.pitch||0,clamp(-(d.acceleration||0)*.005,-.028,.028),6,h);
-   v.roll=damp(v.roll||0,clamp((d.lateral||0)*.003,-.045,.045),6,h);
-   u.setTilt?.(v.pitch,v.roll);u.setBrake?.(d.braking||d.reversing?1:0)},
-  resetCar(v){if(!v)return;v.drive=null;v.pitch=v.roll=0;v.root.userData.setTilt?.(0,0);v.root.userData.setBrake?.(0)},
+   v.pitch=damp(v.pitch||0,clamp(-(d.acceleration||0)*.006,-.04,.046),9,h);
+   v.roll=damp(v.roll||0,clamp((d.lateral||0)*.0036,-.058,.058),8,h);
+   if(reduced())u.setTilt?.(0,0);else u.setTilt?.(v.pitch,v.roll);u.setBrake?.(d.braking||d.reversing?1:0)},
+  resetCar(v){if(!v)return;v.drive=null;v.slip=v.pitch=v.roll=0;v.root.userData.setTilt?.(0,0);v.root.userData.setBrake?.(0)},
   impact(speed){if(!shakeOn||reduced()||!Number.isFinite(speed)||speed<SHAKE_HIT)return;shake=Math.max(shake,Math.min(.4,(speed-SHAKE_HIT)*.028+.05))},
   // Call before positioning the camera: removes last frame's shake so smoothing stays clean.
   begin(){camera.position.sub(offset);offset.set(0,0,0)},

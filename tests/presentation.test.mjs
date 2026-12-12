@@ -27,6 +27,14 @@ test('tier changes update the same camera and bypass all post draws on mobile an
  presentation.render(0);assert.deepEqual(calls,['scene']);assert.equal(renderer.toneMappingExposure,1.2);
 });
 
+test('body pitch follows weight transfer while reset clears lean and slide',()=>{
+ const feel=createDriveFeel(new PerspectiveCamera());let pose;
+ const car={drive:{acceleration:5,lateral:8},slip:.34,root:{userData:{setTilt:(p,r)=>pose=[p,r]}}};
+ feel.updateCar(car,.1);assert.ok(pose[0]<0&&pose[1]>0);
+ car.drive.acceleration=-10;feel.updateCar(car,.1);assert.ok(pose[0]>0);
+ feel.resetCar(car);assert.equal(car.slip,0);assert.deepEqual(pose,[0,0]);
+});
+
 test('player FOV and camera shake settings survive chase updates',()=>{
  const camera=new PerspectiveCamera(),feel=createDriveFeel(camera);
  feel.configure({...loadSettings(null),fov:80,shake:'off'});
