@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bindKey,mappedKey,keyName,soundCaption,loadSettings,saveSettings,renderOptions,frameMeter,speedValue} from '../dist/settings-core.js';
+import {bindKey,restoreBindings,mappedKey,keyName,soundCaption,loadSettings,saveSettings,renderOptions,frameMeter,speedValue} from '../dist/settings-core.js';
 
 test('preferences round trip, migrate the previous preset and reject corrupt values',()=>{
  const store=new Map([['tesla-city-graphics','balanced']]);
@@ -79,7 +79,29 @@ test('remapped controls round trip, swap conflicts and preserve reserved shortcu
  assert.equal(mappedKey(bindings,'ArrowLeft'),'arrowleft');assert.equal(keyName(' '),'SPACE');
  for(const k of ['c','n','g','Escape'])assert.deepEqual(bindKey(bindings,'m',k),bindings);
  saveSettings(storage,{bindings:{...bindings,w:'s'}});
- assert.deepEqual(loadSettings(storage).bindings,defaults.bindings);
+ assert.deepEqual(loadSettings(storage).bindings,{...bindings,w:'w'});
+});
+test('partial or damaged keyboard saves keep independent valid bindings',()=>{
+ const read=bindings=>loadSettings({getItem:()=>JSON.stringify({bindings})}).bindings;
+ const base=loadSettings(null).bindings;
+ assert.deepEqual(read({w:'i',a:'n',m:7,q:'r'}),{...base,w:'i',q:'r'});
+ assert.deepEqual(read({w:'s',s:'s',v:'h'}),{...base,v:'h'});
+ assert.deepEqual(read({a:'i',w:'i',d:'l'}),{...base,w:'i',d:'l'});
+ assert.deepEqual(read({w:'s',s:null}),{...base,w:'s',s:'w'});
+ assert.deepEqual(read({}),base);
+});
+
+test('keyboard arrows and D-pad changes swap only the final selection; reset restores defaults',async()=>{
+ const {wireBinding}=await import('../dist/settings.js');
+ const base=loadSettings(null).bindings,select={};let bindings=base;
+ wireBinding(select,'w',()=>bindings,next=>{bindings=next});
+ select.onfocus();
+ for(const value of ['a','d','e','q']){select.value=value;select.onchange()}
+ assert.deepEqual(bindings,{...base,w:'q',q:'w'});
+ select.value='w';select.onchange();assert.deepEqual(bindings,base);
+ select.value='v';select.onchange();select.onfocus();
+ select.value='q';select.onchange();assert.deepEqual(bindings,{...base,v:'w',w:'q',q:'v'});
+ assert.deepEqual(restoreBindings(),base);
 });
 test('directional captions prioritize audible sirens and follow the camera',()=>{
  const player={x:2,y:3},near={x:2,y:9},police={x:-78,y:3,parked:true,police:true};

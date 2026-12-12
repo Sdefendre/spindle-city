@@ -27,6 +27,17 @@ export function bindKey(bindings,action,value){
  next[action]=value;
  return next;
 }
+export function restoreBindings(saved){
+ const list=Object.keys(actions),claimed=new Set();
+ let bindings=Object.fromEntries(list.map(k=>[k,k]));
+ for(const action of list){
+  const value=saved?.[action];
+  // Keep a key's default owner on duplicate claims; otherwise first valid wins.
+  if(!keys.includes(value)||claimed.has(value)||saved[value]===value)continue;
+  bindings=bindKey(bindings,action,value);claimed.add(value);
+ }
+ return bindings;
+}
 export function mappedKey(bindings,key){
  const physical=key.toLowerCase();
  if(!keys.includes(physical))return physical;
@@ -57,9 +68,7 @@ export function loadSettings(storage){
  }catch{}
  const prefs={};
  for(const [key,[,choices]] of Object.entries(fields))prefs[key]=choices.includes(data?.[key])?data[key]:choices[0];
- const list=Object.keys(actions),saved=list.map(k=>data?.bindings?.[k]);
- const valid=saved.every(k=>keys.includes(k))&&new Set(saved).size===list.length;
- prefs.bindings=Object.fromEntries(list.map((k,i)=>[k,valid?saved[i]:k]));
+ prefs.bindings=restoreBindings(data?.bindings);
  return prefs;
 }
 export function saveSettings(storage,prefs){

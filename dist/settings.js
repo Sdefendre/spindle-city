@@ -1,7 +1,15 @@
-import {actions,keys,keyName,bindKey,mappedKey,soundCaption,fields,loadSettings,saveSettings,frameMeter,renderOptions,speedValue} from './settings-core.js';
+import {actions,keys,keyName,bindKey,restoreBindings,mappedKey,soundCaption,fields,loadSettings,saveSettings,frameMeter,renderOptions,speedValue} from './settings-core.js';
 
 const $=id=>document.getElementById(id);
 const title=s=>s.charAt(0).toUpperCase()+s.slice(1);
+// Every intermediate arrow/D-pad selection is relative to the same immutable
+// snapshot. Moving past a key must not leave its owner swapped.
+export function wireBinding(select,action,current,save){
+ let initial;
+ select.onfocus=()=>{initial=current()};
+ select.onblur=()=>{initial=null};
+ select.onchange=()=>save(bindKey(initial||current(),action,select.value));
+}
 export function initSettings(city,presentation,driveFeel,coarse,audio){
  let storage;
  try{storage=window.localStorage}catch{}
@@ -55,8 +63,9 @@ export function initSettings(city,presentation,driveFeel,coarse,audio){
   row.textContent=label;row.append(select);$('keyGrid').append(row);
   for(const k of keys)select.add(new Option(keyName(k),k));
   keyControls[action]=select;
-  select.onchange=()=>change('bindings',bindKey(prefs.bindings,action,select.value));
+  wireBinding(select,action,()=>prefs.bindings,next=>change('bindings',next));
  }
+ $('resetKeys').onclick=()=>change('bindings',restoreBindings());
  $('done').onclick=()=>$('resume').click();
  apply();
  addEventListener('keydown',e=>{
