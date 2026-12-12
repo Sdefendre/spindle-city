@@ -33,7 +33,8 @@ test('photo gestures and controller are isolated and restore cinematic and the c
  stage.onpointerdown(pointer(2,100));stage.onpointermove(pointer(2,140));stage.onpointerup(pointer(1,50));stage.onpointerup(pointer(2,140));
  assert.ok(camera.fov<saved.fov);
  pad({right:true,map:true});assert.match(canvas.style.filter,/grayscale/);assert.ok(dialog.classList.contains('clean'));
- stage.onpointerdown(pointer(3,20));stage.onpointerup(pointer(3,20));assert.ok(!dialog.classList.contains('clean'));
+ stage.onpointerdown(pointer(3,20));stage.onpointerup(pointer(3,20));assert.ok(dialog.classList.contains('clean'));
+ stage.onclick();assert.ok(!dialog.classList.contains('clean'));
  dialog.dispatchEvent(Object.assign(new Event('keydown'),{key:'w'}));photo.frame(.05);
  assert.equal(get('photoMove').textContent,'Fly');assert.equal(frames.length,4);assert.equal(new Set(frames).size,1);
  pad({back:true});assert.ok(!photo.active&&!document.body.classList.contains('cinematic'));

@@ -40,9 +40,10 @@ test('cinematic toggles both ways; a tap restores it but a look drag does not',(
  toggle();assert.ok(classes.has('cinematic'));
  toggle();assert.ok(!classes.has('cinematic'));
  button.onclick();assert.ok(resumed);
- send('pointerdown',12,'mouse');send('pointerup',12,'mouse');assert.ok(classes.has('cinematic'));
- send('pointerdown',12);send('pointerup',100);assert.ok(classes.has('cinematic'));
- send('pointerdown',12);send('pointerup',14);assert.ok(!classes.has('cinematic'));
+ send('pointerdown',12,'mouse');send('pointerup',12,'mouse');send('click',12,'mouse');assert.ok(classes.has('cinematic'));
+ send('pointerdown',12);send('pointerup',100);send('click',100);assert.ok(classes.has('cinematic'));
+ send('pointerdown',12);send('pointerup',14);assert.ok(classes.has('cinematic'),'buttons must stay hidden until the tap click');
+ send('click',14);assert.ok(!classes.has('cinematic'));
 });
 
 test('cinematic overrides the mobile touch layout and transient HUD even when visible inline',()=>{

@@ -163,7 +163,9 @@ export function initPhoto({camera,canvas,cockpit,getSubject,render,resetInput}){
   }
   p.tap=false;p.x=x;p.y=y;
  };
- stage.onpointerup=e=>{if(points.get(e.pointerId)?.tap&&dialog.classList.contains('clean'))hide();points.delete(e.pointerId)};
+ let tapped=false;
+ stage.onpointerup=e=>{tapped=points.get(e.pointerId)?.tap;points.delete(e.pointerId)};
+ stage.onclick=()=>{if(tapped&&dialog.classList.contains('clean'))hide();tapped=false};
  stage.onpointercancel=stage.onlostpointercapture=e=>points.delete(e.pointerId);
  for(const b of dialog.querySelectorAll('[data-fly]')){
   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.fly)};

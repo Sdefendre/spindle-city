@@ -17,10 +17,11 @@ export function bindCinematic(body,canvas,button,resume){
  button.onclick=()=>{toggle();resume()};
  let tap=null;
  canvas.addEventListener('pointerdown',e=>{
-  if(e.pointerType!=='mouse'&&body.classList.contains('cinematic'))tap=e;
+  tap=e.pointerType!=='mouse'&&body.classList.contains('cinematic')?e:null;
  });
- canvas.addEventListener('pointerup',e=>{
-  if(tap?.pointerId!==e.pointerId)return;
+ // Revealing controls on pointerup can retarget the same tap's click to Pause.
+ canvas.addEventListener('click',e=>{
+  if(!tap)return;
   if(Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<8&&body.classList.contains('cinematic'))toggle();
   tap=null;
  });
