@@ -12,7 +12,7 @@ import {createPlayerDriving} from './player-car.js';
 import {createDriveFeel,SHAKE_HIT,HARD_HIT} from './drive-feel.js';
 import {placeTrafficCar,updateTraffic} from './traffic.js';
 import {createDrivingAudio} from './audio.js';
-import {bindCinematic} from './hud.js';
+import {bindCinematic,bindHelp} from './hud.js';
 import {initPhoto} from './photo.js';
 import {drawDrivingDisplay,drawNavigation} from './fsd-view.js';
 import {createPedestrianPhysics} from './pedestrian-physics.js';
@@ -94,18 +94,19 @@ function resetInput(){
  keys={};joy={x:0,y:0};touchRun=false;touchThrottle=touchBrake=touchBoost=0;drag=null;
  stickPointer=null;stick.firstChild.style.transform='';requireNeutral(padState);padFrame=readPad(createPadState(),[]);
 }
+const help=bindHelp(audioEngine,resetInput);
 const photo=initPhoto({camera,canvas,cockpit:cockpit.root,getSubject:()=>vehicle?.root||character.root,
  render:time=>presentation.render(time),resetInput});
 $('photoButton').onclick=()=>{if(!activeOverlay())photo.open()};
 // Hidden tab or lost controller: stop all motion, including auto drive, and pause. Never auto-resumes.
 function haltForSafety(){audioEngine.setActive(false);resetInput();if(photo.active){photo.clear();return}padLookHold=0;if(autoRoute)cancelAuto();if(vehicle){vehicle.velocity=0;vehicle.steer=0}if(started&&!paused){if(mapOpen)toggleMap();setPaused(true)}}
-function activeOverlay(){for(const id of ['cityOverlay','mapOverlay','pauseOverlay','start']){const el=$(id);if(!el.classList.contains('hidden'))return el}return null}
+function activeOverlay(){if(help.active)return help.dialog;for(const id of ['cityOverlay','mapOverlay','pauseOverlay','start']){const el=$(id);if(!el.classList.contains('hidden'))return el}return null}
 function cancelAuto(message){autoRoute=null;$('autoButton').textContent='Auto drive';if(message)toast(message)}
 for(const [i,p] of places.entries()){const option=document.createElement('option');option.value=String(i);option.textContent=p.name;$('autoDestination').append(option)}
 $('autoButton').onclick=()=>{if(!started)return;if(autoRoute)cancelAuto('Auto drive cancelled');else if(!mapOpen)toggleMap()};
 $('startAuto').onclick=()=>{$('autoStatus').textContent='';if(!vehicle){$('autoStatus').textContent='Enter a car before starting auto drive.';return}const p=places[Number($('autoDestination').value)];if(!p){$('autoStatus').textContent='Choose a destination.';return}const route=planRoadRoute(Geo,{x:player.x,y:player.y},p);if(!route||route.points.length<2){$('autoStatus').textContent='No mapped driving route found from here.';return}mapPreview=null;autoRoute={...route,index:0,name:p.name,blockedTime:0};vehicle.velocity=0;$('autoButton').textContent='Cancel auto';mapOpen=false;$('mapOverlay').classList.add('hidden');keys={};joy={x:0,y:0};toast('Auto drive to '+p.name+' · steer or brake to cancel')};
 
-addEventListener('keydown',e=>{if(photo.active||e.metaKey||e.ctrlKey||e.altKey)return;const el=e.target instanceof Element?e.target:null;if(el?.closest('input,select,textarea,[contenteditable]:not([contenteditable="false"])'))return;if(el?.closest('button,a[href]')&&e.key!=='Escape')return;const menu=activeOverlay(),free=!menu;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys[e.key.toLowerCase()]=true;if(e.repeat)return;if(free&&e.key.toLowerCase()==='e')interact();if((free||menu===$('mapOverlay'))&&e.key.toLowerCase()==='m')toggleMap();if(free&&e.key.toLowerCase()==='v')setView();if(free&&e.key.toLowerCase()==='c')toggleCinema();if(free&&e.key.toLowerCase()==='r')tune(1);if(free&&e.key.toLowerCase()==='p')photo.open();if(free&&e.key.toLowerCase()==='f'){if(autoRoute)cancelAuto('Auto drive cancelled');else if(!mapOpen)toggleMap()}if(e.key==='Escape'){if(!$('cityOverlay').classList.contains('hidden'))closeCities();else if(mapOpen)toggleMap();else pause()}});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);addEventListener('blur',()=>{inputFocused=false;haltForSafety()});
+addEventListener('keydown',e=>{if(photo.active||e.metaKey||e.ctrlKey||e.altKey)return;const el=e.target instanceof Element?e.target:null;if(el?.closest('input,select,textarea,[contenteditable]:not([contenteditable="false"])'))return;if(el?.closest('button,a[href]')&&e.key!=='Escape')return;const menu=activeOverlay(),free=!menu;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys[e.key.toLowerCase()]=true;if(e.repeat)return;if(free&&e.key.toLowerCase()==='e')interact();if((free||menu===$('mapOverlay'))&&e.key.toLowerCase()==='m')toggleMap();if(free&&e.key.toLowerCase()==='v')setView();if(free&&e.key.toLowerCase()==='c')toggleCinema();if(free&&e.key.toLowerCase()==='r')tune(1);if(free&&e.key.toLowerCase()==='p')photo.open();if((free||menu===$('pauseOverlay'))&&e.key.toLowerCase()==='h')help.open();if(free&&e.key.toLowerCase()==='f'){if(autoRoute)cancelAuto('Auto drive cancelled');else if(!mapOpen)toggleMap()}if(e.key==='Escape'){if(!$('cityOverlay').classList.contains('hidden'))closeCities();else if(mapOpen)toggleMap();else pause()}});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);addEventListener('blur',()=>{inputFocused=false;haltForSafety()});
 addEventListener('focus',()=>{inputFocused=true;requireNeutral(padState)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)haltForSafety()});document.addEventListener('app-pausing',haltForSafety);
 addEventListener('gamepaddisconnected',e=>{if(e.gamepad?.index===padState.index){haltForSafety();toast('Controller disconnected · game paused')}});
@@ -154,35 +155,40 @@ function update(dt){phase+=dt;elapsed+=dt;for(let u of city.waterSurfaces||[])u.
  uiTimer+=dt;if(uiTimer>.22){uiTimer=0;document.body.classList.toggle('driving',!!vehicle);document.body.classList.toggle('first-person',!!vehicle&&firstPerson);$('boostStatus').textContent=boosting?'BOOST ACTIVE':(vehicle?.boostCharge??1)>.95?'BOOST READY':'BOOST RECHARGING';$('boostCharge').value=vehicle?.boostCharge??1;$('interactTouch').textContent=vehicle?'EXIT':'DRIVE';let nearbyRoad=Geo.nearestRoad(player.x,player.y,true),near=Geo.nearestRoad(player.x,player.y,true,true);currentRoadType=nearbyRoad.r?.type||'';roughSurface=nearbyRoad.distance>(nearbyRoad.r?.width||0)/2;$('district').textContent=near.r?.name||config.name.toUpperCase();const c=nearestCar();$('prompt').style.display=vehicle||c||nearest?'block':'none';$('prompt').textContent=vehicle?'E · Step out':c?'E · '+(c.model?'Drive the white electric SUV':'Get in the car'):nearest?'E · '+nearest.name:'';drawMap(mini,176,148);$('time').textContent=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
 }
 function positionCamera(dt){driveFeel.begin();const chaseExtra=driveFeel.chase(dt,{driving:!!vehicle,thirdPerson:!firstPerson,speed:vehicle?.velocity||0,snap:cameraSnap});cockpit.update({...displayState(),visible:!!vehicle&&firstPerson&&vehicle.model==='White Electric SUV',speed:vehicle?.velocity||0,steer:vehicle?.steer||0,assist:!!autoRoute});if(vehicle)vehicle.root.visible=!firstPerson;const px=player.x*S,pz=player.y*S;target.set(px,vehicle?1.45:1.45,pz);if(firstPerson){character.root.visible=false;const offset=vehicle?-.32:0;camera.position.set(px+Math.cos(vehicle?.heading||0)*offset,vehicle?1.25:1.75,pz-Math.sin(vehicle?.heading||0)*offset);camera.lookAt(camera.position.x-Math.sin(yaw)*10,camera.position.y-Math.sin(pitch)*8,camera.position.z-Math.cos(yaw)*10)}else{let dist=vehicle?Math.max(6.2,distance)+chaseExtra*.45:distance,shoulder=vehicle?0:.4;desired.set(px+Math.sin(yaw)*dist+Math.cos(yaw)*shoulder,Math.max(.85,2.15+pitch*2+(vehicle?.3:0)),pz+Math.cos(yaw)*dist-Math.sin(yaw)*shoulder);direction.copy(desired).sub(target);let len=direction.length();if(len>.01){direction.divideScalar(len);ray.set(target,direction);ray.far=len;let hits=ray.intersectObjects(city.wallMeshes,false);if(hits.length&&hits[0].distance<len)desired.copy(target).addScaledVector(direction,Math.max(.7,hits[0].distance-.35))}desired.y=Math.max(.7,desired.y);if(cameraSnap){camera.position.copy(desired);cameraSnap=false}else{camera.position.lerp(desired,1-Math.exp(-12*dt));camera.position.y=Math.max(.7,camera.position.y)}camera.lookAt(target.x,target.y-pitch*10,target.z)}sun.position.set(px-65,90,pz-45);sun.target.position.set(px,0,pz);driveFeel.end(dt)}
-function menuFocusables(menu){return [...menu.querySelectorAll('button,select,input,a[href]')].filter(el=>!el.disabled&&el.getClientRects().length)}
+function menuFocusables(menu){return [...menu.querySelectorAll('button,select,input,summary,a[href]')].filter(el=>!el.disabled&&el.getClientRects().length)}
 function focusMenu(el){if(!el)return;document.body.classList.add('pad-nav');el.focus({preventScroll:false,focusVisible:true});el.scrollIntoView?.({block:'nearest'})}
 function navigateMenu(menu,p){const items=menuFocusables(menu),cur=items.indexOf(document.activeElement);
+ if(menu===help.dialog&&(p.back||p.pause)){help.close();return}
  if(p.back){if(menu.id==='cityOverlay')closeCities();else if(menu.id==='mapOverlay')toggleMap();else if(menu.id==='pauseOverlay')pause();return}
  if(p.map&&menu.id==='mapOverlay'){toggleMap();return}
  if(p.pause&&menu.id==='pauseOverlay'){pause();return}
- const el=items[cur];if(el?.tagName==='SELECT'&&(p.left||p.right)){const n=el.options.length;if(n){el.selectedIndex=(el.selectedIndex+(p.right?1:n-1))%n;el.dispatchEvent(new Event('change',{bubbles:true}))}return}
+ const el=items[cur];
+ if(el?.type==='range'&&(p.left||p.right)){
+  el.value=Number(el.value)+(p.right?5:-5);el.dispatchEvent(new Event('input',{bubbles:true}));return;
+ }
+ if(el?.tagName==='SELECT'&&(p.left||p.right)){const n=el.options.length;if(n){el.selectedIndex=(el.selectedIndex+(p.right?1:n-1))%n;el.dispatchEvent(new Event('change',{bubbles:true}))}return}
  if(p.up||p.down||p.left||p.right){focusMenu(cur<0?items[0]:items[(cur+(p.down||p.right?1:items.length-1))%items.length]);return}
  if(p.confirm){if(cur<0){if(menu.id==='start'&&!$('play').disabled)$('play').click();else focusMenu(items[0])}else if(el.tagName==='SELECT')focusMenu(items[(cur+1)%items.length]);else el.click()}}
 function updatePadStatus(){const key=padFrame.status+'|'+padFrame.id;if(key===padStatusKey)return;padStatusKey=key;const name=padFrame.id.split('(')[0].trim().slice(0,40)||'Controller';
  const text=padFrame.status==='active'?name+' connected · standard mapping':padFrame.status==='unsupported'?name+' uses a non-standard mapping and is not supported. Try another browser or controller mode.':'No controller detected · connect one and press a button';
- $('padStatus').textContent=text;$('padHint').textContent=padFrame.status==='none'?'Controller: connect and press a button · A start · D-pad menus':text;$('padHint').classList.toggle('pad-warn',padFrame.status==='unsupported');$('padStatus').classList.toggle('pad-warn',padFrame.status==='unsupported');
+ $('padStatus').textContent=text;$('padHint').textContent=padFrame.status==='none'?'Controller: connect and press a button · A / ✕ start · D-pad menus':text;$('padHint').classList.toggle('pad-warn',padFrame.status==='unsupported');$('padStatus').classList.toggle('pad-warn',padFrame.status==='unsupported');
  if(padFrame.status==='unsupported'&&padWarned!==padFrame.id){padWarned=padFrame.id;toast('Controller not supported: non-standard mapping')}}
 function pollPad(dt){const menu=activeOverlay();if(menu!==padMenu){padMenu=menu;requireNeutral(padState)}
  padFrame=readPad(padState,getPads(),{speed:vehicle?.velocity||0});
- if(padFrame.disconnected){haltForSafety();toast('Controller disconnected · game paused')}else if(padFrame.connected)toast('Controller connected · Start pauses · A interacts');
+ if(padFrame.disconnected){haltForSafety();toast('Controller disconnected · game paused')}else if(padFrame.connected)toast('Controller connected · Menu / Options pauses · A / ✕ interacts');
  updatePadStatus();if(document.hidden||!inputFocused||padFrame.status!=='active')return;
  const p=padFrame.pressed;
  if(photo.active){photo.pad(padFrame,dt);return}
  if(menu){navigateMenu(menu,p);padFrame=readPad(createPadState(),[]);return}
- if(p.photo){photo.open();return}
+ if(p.photo){photo.open();return}if(p.up){help.open();return}if(p.down)toggleCinema();
  if(p.pause){pause();return}if(p.map){toggleMap();return}if(p.view)setView();if(p.confirm)interact();
  if(p.left||p.right)tune(p.right?1:-1);
  const l=padFrame.look;if(l.x||l.y){yaw-=l.x*2.6*dt;pitch=Math.max(-.65,Math.min(.7,pitch+l.y*1.5*dt));padLookHold=1.5}}
 let ready=false;function frame(t){let dt=last?Math.max(0,Math.min((t-last)/1000,.05)):.016;last=t;pollPad(dt);
- if(photo.active){audioEngine.setActive(false);photo.frame(dt);requestAnimationFrame(frame);return}
+ if(photo.active||help.active){audioEngine.setActive(false);if(photo.active)photo.frame(dt);requestAnimationFrame(frame);return}
  audioEngine.setActive(started&&!paused&&!mapOpen&&inputFocused&&!document.hidden&&$('cityOverlay').classList.contains('hidden'));if(mapOpen&&t-mapDrawTime>150){mapDrawTime=t;drawMap($('bigmap').getContext('2d'),800,650,true)};if(started&&!paused&&!mapOpen&&$('cityOverlay').classList.contains('hidden'))update(dt);else if(!started){character.root.position.set(player.x*S,.08,player.y*S);character.root.rotation.y=player.heading;character.update(t/1000,false,false)}if(!paused){positionCamera(dt);presentation.render(t/1000)}if(!ready){ready=true;$('play').disabled=false;$('play').innerHTML=`Start driving <span>↗</span>`;$('loadStatus').textContent='WASD walk · Drag to look · Shift run · V change view';if(activeOverlay()===$('start')&&document.body.classList.contains('pad-nav'))focusMenu($('play'));$('game').dataset.ready='true'}requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 // Claude: day-night, GPS line and courier jobs live in extras.js; missions in missions.js; heat/police in wanted.js.
 // This context object is their shared hook (plus interactHook, which lets E / A / DRIVE start a mission first).
-var interactHook=null;const extrasContext={Geo,scene,sun,T,toast,S,places,config,presentation,lampHeadMat:city.lampHeadMat,player,cars,crowd,city,playerDriving,audio:audioEngine,teleport,get quality(){return graphicsMode==='auto'?(isMobile?'mobile':'high'):graphicsMode},get vehicle(){return vehicle},get started(){return started},get paused(){return paused||photo.active},get mapOpen(){return mapOpen},set onInteract(f){interactHook=f}};
+var interactHook=null;const extrasContext={Geo,scene,sun,T,toast,S,places,config,presentation,lampHeadMat:city.lampHeadMat,player,cars,crowd,city,playerDriving,audio:audioEngine,teleport,get quality(){return graphicsMode==='auto'?(isMobile?'mobile':'high'):graphicsMode},get vehicle(){return vehicle},get started(){return started},get paused(){return paused||photo.active||help.active},get mapOpen(){return mapOpen},set onInteract(f){interactHook=f}};
 import('./extras.js').then(m=>{const extras=m.initExtras(extrasContext);extrasContext.extras=extras;return Promise.all([import('./missions.js').then(n=>n.initMissions(extrasContext,extras)).catch(e=>console.error('missions failed to load',e)),import('./wanted.js').then(w=>w.initWanted(extrasContext)).catch(e=>console.error('wanted failed to load',e))])}).catch(e=>console.error('extras failed to load',e));

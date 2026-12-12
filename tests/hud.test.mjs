@@ -1,7 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {bindCinematic} from '../dist/hud.js';
+import {bindCinematic,bindHelp} from '../dist/hud.js';
+
+test('help restores levels, saves changes and consumes H without driving input',t=>{
+ const levels=['master','music','sfx'].map(level=>({dataset:{level},nextElementSibling:{}}));
+ const dialog={querySelectorAll:()=>levels,showModal(){this.open=true},close(){this.open=false}};
+ const elements={helpPanel:dialog,stationSelect:{add(){}},helpButton:{blur(){}},pauseHelp:{},closeHelp:{}};
+ globalThis.document={getElementById:id=>elements[id]};globalThis.Option=class{};
+ t.after(()=>{delete globalThis.document;delete globalThis.Option});
+ const mix={master:0,music:.7,sfx:1,station:2};let resets=0,stopped=false;
+ const help=bindHelp({mix,setMix:values=>Object.assign(mix,values)},()=>resets++);
+ elements.pauseHelp.onclick();assert.ok(help.active);
+ assert.deepEqual(levels.map(l=>l.nextElementSibling.value),['0%','70%','100%']);
+ levels[2].value=27;levels[2].oninput();assert.equal(mix.sfx,.27);
+ elements.stationSelect.value='0';elements.stationSelect.onchange();assert.equal(mix.station,0);
+ dialog.onkeydown({key:'h',stopPropagation:()=>stopped=true,preventDefault(){}});
+ assert.ok(stopped&&!help.active);assert.equal(resets,2);
+});
 
 test('cinematic toggles both ways; a tap restores it but a look drag does not',()=>{
  const classes=new Set(),canvas=new EventTarget(),button={};let resumed=false;

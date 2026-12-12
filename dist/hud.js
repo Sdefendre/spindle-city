@@ -1,3 +1,5 @@
+import {stations} from './radio.js';
+
 // Cinematic is a HUD preference, not a pause. Keep normal look and driving input.
 export function bindCinematic(body,canvas,button,resume){
  function toggle(){
@@ -16,4 +18,31 @@ export function bindCinematic(body,canvas,button,resume){
  });
  canvas.addEventListener('pointercancel',()=>tap=null);
  return toggle;
+}
+
+export function bindHelp(audio,resetInput){
+ const $=id=>document.getElementById(id),dialog=$('helpPanel'),select=$('stationSelect');
+ const levels=dialog.querySelectorAll('[data-level]');
+ for(const [id,station] of stations.entries())select.add(new Option(station.name,id));
+ select.onchange=()=>audio.setMix({station:+select.value});
+ for(const level of levels)level.oninput=()=>{
+  level.nextElementSibling.value=level.value+'%';
+  audio.setMix({[level.dataset.level]:level.value/100});
+ };
+ function open(){
+  const mix=audio.mix;
+  for(const level of levels){
+   level.value=Math.round(mix[level.dataset.level]*100);
+   level.nextElementSibling.value=level.value+'%';
+  }
+  select.value=mix.station;resetInput();dialog.showModal();dialog.scrollTop=0;
+ }
+ function close(){dialog.close();resetInput();$('helpButton').blur()}
+ dialog.onkeydown=e=>{
+  e.stopPropagation();
+  if(e.key.toLowerCase()==='h'&&!e.repeat&&!e.metaKey&&!e.ctrlKey){e.preventDefault();close()}
+ };
+ dialog.oncancel=e=>{e.preventDefault();close()};
+ $('helpButton').onclick=$('pauseHelp').onclick=open;$('closeHelp').onclick=close;
+ return {dialog,open,close,get active(){return dialog.open}};
 }
