@@ -286,6 +286,10 @@ body.cinematic #wantedHud{display:none!important}
  document.addEventListener('visibilitychange',()=>{if(document.hidden)siren.update(0,'wail',.25)});
 
  const api={tickMs:0,state,active,officers,pool,player,peds:()=>crowd.pedestrians,traffic:()=>cars.filter(c=>!c.police&&!c.parked&&c!==g.vehicle),vehicle:()=>g.vehicle,
+  relieve(n){
+   W.relieve(state,n);
+   if(!state.stars){clearPursuit();maxStarsReached=0}
+  },
   setStars(n){n=clamp(Math.round(n),0,5);if(!n){W.clearWanted(state);clearPursuit();return}state.heat=W.heatForStars(n);state.stars=n;state.searching=false;state.unseen=0;state.alert=W.DISPATCH_TIME;maxStarsReached=Math.max(maxStarsReached,n)},
   spawnNow(){let n=0;while(active.filter(c=>c.mode!=='leave').length<W.maxCruisers(state.stars,tier())&&active.length<hardCap()&&n++<10)spawnChase();return active.length}};
  // Debug/test handle (used by the ?wanted= screenshots and the perf measurement).

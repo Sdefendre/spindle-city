@@ -157,7 +157,7 @@ Open **Driving display** (M or the controller map button) while driving. In **St
 - **Fragile freight**: deliver ceramics before the clock expires. Every five points of damage take another second off the clock.
 - **Getaway**: start with at least two stars, lose the heat and reach the garage.
 
-Step out and enter a civilian compact, pickup, cargo van or sports coupe for different steering, acceleration and speed. Impacts wear down the car. At zero health, switch cars or request roadside service on the map. The green **+** marks the garage. Use **Route to garage**, then open the map there to repair and respray for $75 and remove one wanted star.
+Step out and enter a civilian compact, pickup, cargo van or sports coupe for different steering, acceleration and speed. Impacts wear down the car. At zero health, switch cars or request roadside service on the map. The green **+** marks the garage. Use **Route to garage**, then open the map there to repair and respray for $75. Repairing damage while police are searching removes one star, once per visit with a 12-second cooldown. Roadside service and Getaway never lower heat.
 
 ## Missions and waypoints
 

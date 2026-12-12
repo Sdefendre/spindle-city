@@ -78,13 +78,14 @@ export function createGarage(g){
    g.missions.setWaypoint(shop);g.closeMap();return;
   }
   if(!w||w.state.busted||!g.extras)return;
-  const result=service(v,g.extras.state.cash,w.state,nearby()?visit:null,g.missions?.activeId);
+  const result=service(v,g.extras.state.cash,w.state,nearby()?visit:null,g.missions?.activeId,clock);
   if(!result){button.textContent=`Need $${repairCost} · earn cash on a job`;return}
   g.extras.addCash(-result.cost);finish(v);
-  if(result.stars!==w.state.stars)w.setStars(result.stars);
+  if(result.stars<w.state.stars)w.relieve(w.state.stars-result.stars);
   g.closeMap();toast(`Repaired & resprayed · −$${result.cost}`);
  };
- let lastCar=null,wasNear=false,visit=null;
+ const visit={};
+ let lastCar=null,wasNear=false,clock=0;
  return {shop,update(t){
   const v=g.vehicle;
   if(v&&hit(v,v.drive?.impact)){
@@ -98,8 +99,8 @@ export function createGarage(g){
     hud.firstChild.textContent=health?`${v.spec?.name||'SUV'} · ${health}%`:'WRECKED';
    }
   }
-  if(nearby())visit??={};else visit=null;
-  const near=!!v&&!!visit;if(near&&!wasNear)toast(`Garage · open map to repair & respray for $${repairCost}`);wasNear=near;
+  clock=t;const inside=nearby();if(!inside)visit.cooled=false;
+  const near=!!v&&inside;if(near&&!wasNear)toast(`Garage · open map to repair & respray for $${repairCost}`);wasNear=near;
   emit(v,t,g.quality);
  }};
 }

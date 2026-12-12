@@ -25,10 +25,10 @@ export function hit(car,impulse){
 export const repairCost=75;
 // A visit lasts until the player leaves the shop, even across car swaps.
 // Roadside assistance has no visit and can never affect a pursuit.
-export function service(car,cash,{stars,searching},visit,activity){
+export function service(car,cash,{stars,searching},visit,activity,time=0){
  if(!car||!Number.isFinite(cash)||cash<repairCost)return null;
- if(visit&&!visit.cooled&&car.health<100&&stars>0&&searching&&activity!=='escape'){
-  stars--;visit.cooled=true;
+ if(visit&&!visit.cooled&&time>=(visit.availableAt??0)&&car.health<100&&stars>0&&searching&&activity!=='escape'){
+  stars--;visit.cooled=true;visit.availableAt=time+12;
  }
  car.health=100;car.destroyed=false;car.paint=((car.paint||0)+1)%4;
  return {cost:repairCost,stars};

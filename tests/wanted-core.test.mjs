@@ -2,9 +2,22 @@
 // without line of sight, the BUSTED timer and the per-tier cruiser cap.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWanted,addOffense,stepWanted,starsFor,heatForStars,maxCruisers,clearWanted,starsVisible,bustPenalty,sirenGain,SEARCH_GRACE,DISPATCH_TIME,BUST_TIME,TIER_CAP,MAX_STARS} from '../dist/wanted-core.js';
+import {createWanted,addOffense,relieve,stepWanted,starsFor,heatForStars,maxCruisers,clearWanted,starsVisible,bustPenalty,sirenGain,SEARCH_GRACE,DISPATCH_TIME,BUST_TIME,TIER_CAP,MAX_STARS} from '../dist/wanted-core.js';
 
 const run=(w,obs,seconds,dt=1/30)=>{const events=[];for(let t=0;t<seconds;t+=dt)events.push(...stepWanted(w,{dt,...obs}));return events};
+
+test('garage relief preserves dispatch and search progress and cannot delay evasion',()=>{
+ const remaining=w=>{
+  let frames=0;while(w.stars&&frames<3000){stepWanted(w,{dt:.05});frames++}
+  assert.equal(w.stars,0);return frames;
+ };
+ for(let stars=1;stars<=MAX_STARS;stars++)for(const elapsed of [0,DISPATCH_TIME+1,DISPATCH_TIME+SEARCH_GRACE+.5]){
+  const w=createWanted(stars);run(w,{},elapsed);const original={...w};
+  relieve(w,1);
+  assert.deepEqual(w,{...original,stars:original.stars-1,heat:heatForStars(original.stars-1)});
+  assert.ok(remaining(w)<=remaining(original));
+ }
+});
 
 test('a clean player has no stars and nothing happens', ()=>{
  const w=createWanted();assert.equal(w.stars,0);

@@ -31,7 +31,10 @@ test('only one paid repair per garage visit can reduce heat, even after a car sw
  assert.equal(car.health,100);assert.equal(car.destroyed,false);
  wanted.stars=2;
  assert.equal(service({health:15},repairCost,wanted,visit).stars,2);
- assert.equal(service({health:15},repairCost,wanted,{}).stars,1);
+ visit.cooled=false; // Leave the shop, then come right back.
+ assert.equal(service({health:15},repairCost,wanted,visit,null,11).stars,2);
+ assert.equal(service({health:15},repairCost,wanted,visit,null,12).stars,1);
+ assert.equal(service({health:15},repairCost,wanted,visit,null,30).stars,2);
 });
 test('respray alone, roadside repair, active pursuit and Getaway never clear heat',()=>{
  const wanted={stars:2,searching:true};
