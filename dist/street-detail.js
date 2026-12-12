@@ -5,7 +5,7 @@ const S=1/1.5;
 export function addStreetDetail(scene,Geo=window.Geo){
  const batches=new Map(),colliders=[];
  function addBox(w,h,d,color,x,y,z,angle=0,extra={}){
-  const key=color+(extra.emissive||'')+(extra.flat?'|f':'')+(extra.mark?'|m':'');
+  const key=color+(extra.emissive||'')+(extra.flat?'|f':'')+(extra.mark?'|m':'')+(extra.plane?'|plane:'+extra.tile:'');
   if(!batches.has(key)){
    batches.set(key,{
     geometry:extra.plane?new T.PlaneGeometry().rotateX(-Math.PI/2):new T.BoxGeometry(1,1,1),
@@ -127,10 +127,12 @@ export function addStreetDetail(scene,Geo=window.Geo){
  }
 
  // The same physical arms drive pedestrian crossings and traffic stops.
- // One instanced batch of two-triangle markings, independent of head streaming.
- const paint={flat:true,mark:true,plane:true},stopSigns=[];
+ // Keep each junction together in a static 320 m tile. Three.js can cull
+ // distant paint without rebuilding the stripes when the camera moves.
+ const stopSigns=[];
  for(const j of network(Geo).junctions){
   const {x,y}=j;
+  const paint={flat:true,mark:true,plane:true,tile:`${Math.floor(x*S/320)},${Math.floor(y*S/320)}`};
   for(const {road:r,angle,incoming} of j.arms){
    const dx=Math.sin(angle),dz=Math.cos(angle),roadHalf=r.width*S/2;
    const cx=x*S+dx*(j.half*S+1),cz=y*S+dz*(j.half*S+1);

@@ -88,10 +88,15 @@ test('signal instances switch lenses and stay inside each tier budget',()=>{
  assert.notDeepEqual(lamps.instanceColor.array,initial);
  update({x:1000,y:1000},12,'high');assert.ok(scene.children.every(m=>!m.count));
 });
-test('crosswalk stripes and incoming stop bars persist in one static batch',()=>{
- const scene=new Scene(),map={roads:[east,south].map(r=>({...r,name:''}))};
- addStreetDetail(scene,map);const [paint]=scene.children;
- assert.equal(scene.children.length,1);assert.equal(paint.geometry.type,'PlaneGeometry');
+test('crosswalk stripes persist in independently cullable tiles with stop bars',()=>{
+ const roads=[0,1500].flatMap(dx=>[east,south].map(r=>({...r,name:'',p:r.p.map(([x,y])=>[x+dx,y])})));
+ const scene=new Scene(),map={roads};
+ addStreetDetail(scene,map);const [paint,distant]=scene.children;
+ assert.equal(scene.children.length,2);
+ for(const tile of [paint,distant]){
+  assert.equal(tile.geometry.type,'PlaneGeometry');assert.ok(tile.frustumCulled);tile.computeBoundingSphere();
+ }
+ assert.ok(!paint.boundingSphere.intersectsSphere(distant.boundingSphere));
  const before=paint.instanceMatrix.array.slice();
  // Four approaches, 13 stripes each, but only three incoming lanes.
  assert.equal(paint.count,4*13+3);
