@@ -12,7 +12,7 @@ Spindle City is a static Three.js game set on real OpenStreetMap streets in Fall
 
 The Fall River play space is branded **Spindle City** and New Bedford is **Harbor City**. Both are original game worlds assembled from public map data, not ports or recreations of an existing game.
 
-![Driving the white electric SUV through downtown Fall River in third person](docs/evidence/web-streetview/after/02_driving_3p.jpg)
+![The original electric SUV stopped on South Main Street in Fall River](docs/player-suv.jpg)
 
 ## Honest status
 
