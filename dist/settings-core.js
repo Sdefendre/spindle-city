@@ -91,17 +91,23 @@ export function renderOptions(prefs,coarse,drops,dpr){
 // Sample unclamped animation-frame deltas, not the physics timestep. Require
 // three consecutive seconds of slow windows so a single shader compile is safe.
 export function frameMeter(){
- let elapsed=0,count=0,jitter=0,slow=0,good=0,need=5000;
+ const budget=1000/42;
+ let elapsed=0,count=0,jitter=0,late=0,slow=0,good=0,need=5000;
  return (delta,active)=>{
-  if(!active||!(delta>0&&delta<=1000)){elapsed=count=jitter=slow=good=0;return null}
+  if(!active||!(delta>0&&delta<=1000)){elapsed=count=jitter=late=slow=good=0;return null}
   elapsed+=delta;count++;jitter+=Math.abs(delta-1000/30);
+  // Keep stalls in the HUD, but don't mistake a suspended tab for GPU load.
+  if(delta>250)slow=0;
+  else if(delta>budget)late++;
   if(elapsed<500)return null;
   // Regular 30 Hz delivery (e.g. low power mode) isn't a GPU bottleneck.
   // Check individual intervals so alternating fast/slow frames don't mask load.
   const ms=elapsed/count,capped=jitter/count<2;
-  slow=ms>22&&!capped?slow+elapsed:0;
+  // Require three quarters of each window to miss budget, not just a slow
+  // mean. Count at most 50 ms per frame so sparse callbacks can't rush a drop.
+  slow=ms>budget&&late>=.75*count&&!capped?slow+Math.min(elapsed,count*50):0;
   good=ms<18.2||capped?good+elapsed:0;
-  elapsed=count=jitter=0;
+  elapsed=count=jitter=late=0;
   const drop=slow>=3000,recover=good>=need;
   if(drop){slow=0;need=Math.min(40000,need*2)}
   if(recover)good=0;

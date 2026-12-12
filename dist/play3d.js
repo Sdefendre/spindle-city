@@ -78,7 +78,7 @@ const civilianModels=['womanCasual','manWorkwear','manJacket'];
 crowd.nearest(player,isMobile?1:3).forEach((person,i)=>crowd.replaceCharacter(person,(world,p)=>createNPC(world,{variant:civilianModels[i],fallbackVariant:p.variant})));
 crowd.update(0,0,player);
 const pedestrianPhysics=createPedestrianPhysics(scene,Geo,{mobile:isMobile});
-const ray=new T.Raycaster(),target=new T.Vector3(),desired=new T.Vector3(),direction=new T.Vector3();
+const wallDistance=createWallProbe(city.wallMeshes),target=new T.Vector3(),desired=new T.Vector3(),direction=new T.Vector3();
 function save(){try{localStorage.setItem(KEY,JSON.stringify({found:[...found]}))}catch{}}
 function refresh(){const n=found.size,total=places.length;$('count').textContent=n+' / '+total;$('progressBar').style.width=n/Math.max(1,total)*100+'%';$('placeList').replaceChildren(...places.map(p=>{let s=document.createElement('span');s.className='place'+(found.has(p.name)?' found':'');s.textContent=(found.has(p.name)?'✓ ':'◇ ')+p.name;return s}))}refresh();
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),4500)}

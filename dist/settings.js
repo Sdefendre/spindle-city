@@ -103,6 +103,7 @@ export function initSettings(city,presentation,driveFeel,coarse,audio){
    else document.activeElement?.blur();
   },
   frame(delta,active){
+   if(!showPerf&&prefs.quality!=='auto')return;
    const sample=meter(delta,active);
    if(!sample)return;
    if(showPerf)hud.textContent=`${Math.round(1000/sample.ms)} FPS · ${sample.ms.toFixed(1)} ms · ${tier}`;

@@ -33,6 +33,23 @@ test('meter measures raw frame intervals; a pause or a brief stall cannot drop a
  assert.equal(meter(500,true).drop,false);
 });
 
+test('Auto tolerates 43 FPS and sparse stalls without hiding them from the HUD',()=>{
+ for(const pattern of [[23],[24,24,24,16],[16,17,17,16,17,17,133],[16,17,17,350]]){
+  const meter=frameMeter();let peak=0;
+  for(let i=0;i<360;i++){
+   const sample=meter(pattern[i%pattern.length],true);
+   if(sample){assert.equal(sample.drop,false);peak=Math.max(peak,sample.ms)}
+  }
+  assert.ok(peak>=(pattern.includes(133)||pattern.includes(350)?30:22));
+ }
+});
+
+test('sparse delivery needs enough frames to justify dropping; steady pressure still counts',()=>{
+ const meter=frameMeter();
+ for(let i=0;i<59;i++)assert.ok(!meter(125,true)?.drop);
+ assert.equal(meter(125,true).drop,true);
+});
+
 test('steady 30 Hz with timestamp jitter keeps quality; missed frames still reduce it',()=>{
  const meter=frameMeter();
  for(let i=0;i<900;i++)assert.ok(!meter([33,34,33][i%3],true)?.drop);

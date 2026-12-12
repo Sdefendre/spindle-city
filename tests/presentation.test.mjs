@@ -1,9 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DirectionalLight,PerspectiveCamera,Scene} from '../dist/vendor/three.module.js';
+import {DirectionalLight,PerspectiveCamera,Scene,Vector3,Object3D} from '../dist/vendor/three.module.js';
 import {makePresentation} from '../dist/presentation.js';
-import {createDriveFeel,bindView} from '../dist/drive-feel.js';
+import {createDriveFeel,bindView,createWallProbe} from '../dist/drive-feel.js';
 import {loadSettings,renderOptions} from '../dist/settings-core.js';
+
+test('static camera wall probe reuses only an identical segment, including misses',()=>{
+ const origin=new Vector3(),dir=new Vector3(0,0,1),wall=new Object3D();let queries=0;
+ wall.raycast=(ray,hits)=>{queries++;if(ray.far>=4)hits.push({distance:4})};
+ const distance=createWallProbe([wall]);
+ assert.equal(distance(origin,dir,3),Infinity);
+ assert.equal(distance(origin,dir,3),Infinity);assert.equal(queries,1);
+ assert.equal(distance(origin,dir,6),4);
+ assert.equal(distance(origin,dir,6),4);assert.equal(queries,2);
+ origin.x=1;distance(origin,dir,6);assert.equal(queries,3);
+ dir.set(1,0,0);distance(origin,dir,6);assert.equal(queries,4);
+});
 
 test('tier changes update the same camera and bypass all post draws on mobile and off',t=>{
  const scene=new Scene(),camera=new PerspectiveCamera(),sun=new DirectionalLight(),calls=[];

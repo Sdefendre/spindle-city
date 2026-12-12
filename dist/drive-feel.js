@@ -4,6 +4,21 @@ import * as T from './vendor/three.module.js';
 // prefers-reduced-motion disables the FOV change and the shake.
 const clamp=T.MathUtils.clamp,damp=T.MathUtils.damp;
 export const TOP_SPEED=27,HARD_HIT=8,SHAKE_HIT=1.5;
+
+// Architecture is static. Reuse the last obstruction only while both ends
+// of the chase ray are unchanged; moving or orbiting still probes every frame.
+export function createWallProbe(walls){
+ const ray=new T.Raycaster(),hits=[];
+ let distance=Infinity;
+ return (origin,direction,length)=>{
+  if(ray.far===length&&ray.ray.origin.equals(origin)&&ray.ray.direction.equals(direction))return distance;
+  ray.set(origin,direction);ray.far=length;
+  hits.length=0;ray.intersectObjects(walls,false,hits);
+  distance=hits[0]?.distance??Infinity;
+  return distance;
+ };
+}
+
 // Tap to switch cameras as before; hold the same control for a rear view.
 export function bindView(button,changeView,driving,now=()=>performance.now()){
  let start=null,consume=false;
