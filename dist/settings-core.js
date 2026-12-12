@@ -82,17 +82,21 @@ export function renderOptions(prefs,coarse,drops,dpr){
 // Sample unclamped animation-frame deltas, not the physics timestep. Require
 // three consecutive seconds of slow windows so a single shader compile is safe.
 export function frameMeter(){
- let elapsed=0,count=0,slow=0;
+ let elapsed=0,count=0,jitter=0,slow=0,good=0,need=5000;
  return (delta,active)=>{
-  if(!active||!(delta>0&&delta<=1000)){elapsed=count=slow=0;return null}
-  elapsed+=delta;count++;
+  if(!active||!(delta>0&&delta<=1000)){elapsed=count=jitter=slow=good=0;return null}
+  elapsed+=delta;count++;jitter+=Math.abs(delta-1000/30);
   if(elapsed<500)return null;
-  const ms=elapsed/count;
-  slow=ms>22?slow+elapsed:0;
-  elapsed=count=0;
-  const drop=slow>=3000;
-  if(drop)slow=0;
-  return {ms,drop};
+  // Regular 30 Hz delivery (e.g. low power mode) isn't a GPU bottleneck.
+  // Check individual intervals so alternating fast/slow frames don't mask load.
+  const ms=elapsed/count,capped=jitter/count<2;
+  slow=ms>22&&!capped?slow+elapsed:0;
+  good=ms<18.2||capped?good+elapsed:0;
+  elapsed=count=jitter=0;
+  const drop=slow>=3000,recover=good>=need;
+  if(drop){slow=0;need=Math.min(40000,need*2)}
+  if(recover)good=0;
+  return {ms,drop,recover};
  };
 }
 export const speedValue=(speed,units)=>Math.round(Math.abs(speed)*(units==='km/h'?3.6:2.237));

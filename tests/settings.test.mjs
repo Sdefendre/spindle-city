@@ -20,12 +20,34 @@ test('meter measures raw frame intervals; a pause or a brief stall cannot drop a
  const meter=frameMeter();
  assert.equal(meter(100,false),null);
  for(let i=0;i<24;i++)assert.equal(meter(20,true),null);
- assert.deepEqual(meter(20,true),{ms:20,drop:false});
+ assert.deepEqual(meter(20,true),{ms:20,drop:false,recover:false});
  assert.equal(meter(500,true).drop,false);
  for(let i=0;i<6;i++)assert.equal(meter(100,false),null);
  assert.equal(meter(500,true).drop,false);
  assert.equal(meter(1200,true),null);
  assert.equal(meter(500,true).drop,false);
+});
+
+test('steady 30 Hz with timestamp jitter keeps quality; missed frames still reduce it',()=>{
+ const meter=frameMeter();
+ for(let i=0;i<900;i++)assert.ok(!meter([33,34,33][i%3],true)?.drop);
+ let drops=0;
+ for(let i=0;i<120;i++)if(meter(i%4?33:67,true)?.drop)drops++;
+ assert.equal(drops,1);
+});
+
+test('auto recovers after sustained headroom and backs off after a failed upgrade',()=>{
+ const meter=frameMeter();
+ function sample(ms,count){
+  let recovery=0;
+  for(let i=0;i<count;i++)if(meter(ms,true)?.recover)recovery++;
+  return recovery;
+ }
+ sample(50,60);assert.equal(sample(16,320),0);
+ assert.equal(sample(16,320),1);
+ sample(50,60);assert.equal(sample(16,640),0);
+ assert.equal(sample(16,640),1);
+ sample(50,60);assert.equal(sample(1000/30,1250),1);
 });
 
 test('continuous pressure downgrades auto one step at a time and respects fixed presets',()=>{

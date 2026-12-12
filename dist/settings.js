@@ -5,7 +5,8 @@ const title=s=>s.charAt(0).toUpperCase()+s.slice(1);
 export function initSettings(city,presentation,driveFeel,coarse,audio){
  let storage;
  try{storage=window.localStorage}catch{}
- const prefs=loadSettings(storage),meter=frameMeter(),panel=$('pauseOverlay'),hud=$('perfHud');
+ const prefs=loadSettings(storage),panel=$('pauseOverlay'),hud=$('perfHud');
+ let meter=frameMeter();
  const controls={},keyControls={};
  const key=action=>keyName(prefs.bindings[action]);
  const hints=[...document.querySelectorAll('.keyhelp kbd,#mapButton kbd')].map(el=>[el,el.textContent.toLowerCase().split(' ')]);
@@ -33,7 +34,7 @@ export function initSettings(city,presentation,driveFeel,coarse,audio){
  }
  function change(key,value){
   prefs[key]=value;
-  if(key==='quality')drops=0;
+  if(key==='quality'){drops=0;meter=frameMeter()}
   if(key==='perf')showPerf=value==='on';
   $('saveStatus').textContent=saveSettings(storage,prefs)?'Saved on this device':'Session only · storage unavailable';
   apply();
@@ -94,7 +95,9 @@ export function initSettings(city,presentation,driveFeel,coarse,audio){
    const sample=meter(delta,active);
    if(!sample)return;
    if(showPerf)hud.textContent=`${Math.round(1000/sample.ms)} FPS · ${sample.ms.toFixed(1)} ms · ${tier}`;
-   if(sample.drop&&prefs.quality==='auto'&&drops<(coarse?2:4)){drops++;apply()}
+   if(prefs.quality!=='auto')return;
+   if(sample.drop&&drops<(coarse?2:4)){drops++;apply()}
+   else if(sample.recover&&drops>0){drops--;apply()}
   }
  };
 }
