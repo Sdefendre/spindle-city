@@ -28,20 +28,26 @@ export function finish(car){
 
 function smoke({T,scene,S}){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
- const ctx=canvas.getContext('2d'),fade=ctx.createRadialGradient(32,32,1,32,32,32);
- fade.addColorStop(0,'#fff');fade.addColorStop(.5,'#ffffff96');fade.addColorStop(1,'#ffffff00');
- ctx.fillStyle=fade;ctx.fillRect(0,0,64,64);
+ // A single shared soft-edged plume. Stagger the lobes so a four-sprite
+ // mobile plume still has a distinct silhouette against the street.
+ const ctx=canvas.getContext('2d');
+ for(const [x,y,r] of [[31,34,27],[19,31,18],[41,23,21],[42,42,17],[22,19,14]]){
+  const fade=ctx.createRadialGradient(x,y,0,x,y,r);
+  fade.addColorStop(0,'#fff');fade.addColorStop(.45,'#ffffffbd');fade.addColorStop(1,'#ffffff00');
+  ctx.fillStyle=fade;ctx.fillRect(0,0,64,64);
+ }
  const map=new T.CanvasTexture(canvas),puffs=[],limits={mobile:4,balanced:7,high:10};
  return (v,t,tier)=>{
   const count=v&&v.health<=35?limits[tier]:0;
   while(puffs.length<count){
-   const puff=new T.Sprite(new T.SpriteMaterial({map,color:0x343238,transparent:true,depthWrite:false}));scene.add(puff);puffs.push(puff);
+   const puff=new T.Sprite(new T.SpriteMaterial({map,color:puffs.length%2?0x66656a:0x141317,transparent:true,depthWrite:false}));scene.add(puff);puffs.push(puff);
   }
   for(let i=0;i<puffs.length;i++){
    const p=puffs[i];p.visible=i<count;if(!p.visible)continue;
-   const a=(t*.52+i/count)%1,drift=1.75-a*(.7+Math.abs(v.velocity||0)*.28);
-   p.position.set(v.x*S+Math.sin(v.heading)*drift+a*Math.sin(i+t),1+a*4,v.y*S+Math.cos(v.heading)*drift+a*.65);
-   p.scale.setScalar(.65+2.5*a);p.material.opacity=(v.destroyed?.95:.75)*(1-a);
+   const a=(t*.46+i/count)%1,drift=1.75-a*(.7+Math.abs(v.velocity||0)*.28);
+   const s=Math.sin(v.heading),c=Math.cos(v.heading),side=.5+a*(1.15+.28*Math.sin(i+t));
+   p.position.set(v.x*S+s*drift+c*side,1.38+a*3.45,v.y*S+c*drift-s*side);
+   p.scale.setScalar(1.38+1.75*a);p.material.opacity=(v.destroyed?1:.9)*(1-a*a);
   }
  };
 }
