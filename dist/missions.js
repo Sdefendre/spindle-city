@@ -20,7 +20,7 @@ export function initMissions(g,extras){
  const KEY=saveKey(config.id);
  let progress;try{progress=parseProgress(localStorage.getItem(KEY),defs)}catch{progress=createProgress(defs)}
  const save=()=>{try{localStorage.setItem(KEY,serializeProgress(progress))}catch{}};
- let def=null,run=null,near=null,retry=null,waypoint=null,dialogUntil=0,bannerTimer=0;
+ let def=null,run=null,near=null,retry=null,waypoint=null,dialogUntil=0,bannerTimer=0,missionTime=0;
 
  // ---- styles (scoped to this module's elements)
  const style=document.createElement('style');style.textContent=`
@@ -101,14 +101,14 @@ export function initMissions(g,extras){
 
  // ---- mission flow
  function begin(d){
-  def=d;run=startRun(d);retry=null;near=null;dialogUntil=performance.now()+9000;
+  def=d;run=startRun(d);retry=null;near=null;dialogUntil=missionTime+9000;
   extras.setJobsEnabled(false);for(const m of startMarkers.values())m.hide();
   refreshGps();showBanner('start',d.title,d.kind);chime([523,659,784]);
  }
  function finish(){def=null;run=null;objMarker.hide();nextMarker.hide();extras.setJobsEnabled(true);refreshGps();refreshMarkers()}
  function abandon(){if(!run)return;const t=def.title;finish();toast(t+' · mission abandoned')}
  function accept(){
-  if(retry&&performance.now()<retry.until){begin(retry.def);return true}
+  if(retry&&missionTime<retry.until){begin(retry.def);return true}
   if(near&&!run){begin(near);return true}
   return false;
  }
@@ -128,7 +128,7 @@ export function initMissions(g,extras){
     showBanner('pass',d.title,lines.join(' · '),d.passText+(next.length?` New mission unlocked: ${next.join(', ')}.`:''));chime([523,659,784,1047],'triangle',.09);finish();
    }else if(e.type==='failed'){
     const d=def;showBanner('fail',d.title,REASONS[e.reason]||'Mission failed',isTouch?'Tap Retry to try again.':'Press E (or A on a controller) to retry.');chime([392,330,262],'sawtooth',.04);
-    finish();retry={def:d,reason:e.reason,until:performance.now()+20000};
+    finish();retry={def:d,reason:e.reason,until:missionTime+20000};
    }
   }
  }
@@ -232,7 +232,7 @@ export function initMissions(g,extras){
  const render=g.presentation.render.bind(g.presentation),cityOverlay=$('cityOverlay');let last=performance.now();
  g.presentation.render=time=>{const now=performance.now(),dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
   // Same gate and the same 50 ms step cap as the game's own update, so the mission clock never outruns the player.
-  try{if(g.started&&!g.paused&&!g.mapOpen&&cityOverlay?.classList.contains('hidden')!==false)tick(dt,now)}catch(e){console.error('missions',e)}render(time)};
+  try{if(g.started&&!g.paused&&!g.mapOpen&&cityOverlay?.classList.contains('hidden')!==false){missionTime+=dt*1000;tick(dt,missionTime)}}catch(e){console.error('missions',e)}render(time)};
 
  // Read-only snapshot for automated checks.
  window.spindleMissions={get state(){return{active:run?{id:def.id,index:run.index,stage:run.stage,status:run.status,elapsed:run.elapsed}:null,near:near?.id||null,waypoint,progress:JSON.parse(serializeProgress(progress)),cash:extras.state.cash,missions:defs.map(d=>({id:d.id,title:d.title,start:d.start,objectives:d.objectives.length}))}}};

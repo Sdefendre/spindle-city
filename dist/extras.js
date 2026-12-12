@@ -303,7 +303,7 @@ export function initExtras(g){
  }
 
  addEventListener('keydown',e=>{
-  if(e.repeat||!g.started||e.target instanceof Element&&e.target.closest('input,select,textarea'))return;
+  if(e.repeat||!g.started||g.paused||e.target instanceof Element&&e.target.closest('input,select,textarea'))return;
   const k=e.key.toLowerCase();
   if(k==='g'&&!job&&!target?.sticky){gpsIndex=gpsIndex+1>=places.length?-1:gpsIndex+1;const p=places[gpsIndex];setTarget(p||null,p?.name);toast(p?'GPS · '+p.name:'GPS off')}
   if(k==='n'){st.hour=(st.hour+3)%24;toast('Time skipped three hours')}

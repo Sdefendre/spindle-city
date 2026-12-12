@@ -1,0 +1,38 @@
+.taking-photo .attribution{display:none}
+#photoMode{
+ position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+ padding:0;border:0;margin:0;background:none;color:white;overflow:hidden;
+ --edge-l:max(14px,env(safe-area-inset-left));--edge-r:max(14px,env(safe-area-inset-right));
+}
+#photoMode::backdrop{background:none}
+#photoStage{position:absolute;inset:0;touch-action:none;outline:0;cursor:grab}
+#photoStage:active{cursor:grabbing}
+#photoMode.clean :is(.photo-heading,.photo-tools,.photo-flight){display:none}
+#photoMode button{min-height:42px;background:#fff1;color:white;border:1px solid #fff3;padding:8px 12px}
+#photoMode button:hover,#photoMode button[aria-pressed=true]{background:white;color:#111d2d}
+#photoMode #savePhoto{background:#9ff0d8;color:#0b3429;border-color:transparent;white-space:nowrap}
+.photo-heading,.photo-tools,.photo-flight{position:absolute;display:flex;align-items:center;gap:6px;background:#101c2ef2;border:1px solid #ffffff36;border-radius:16px;padding:6px;box-shadow:0 6px 24px #08132633}
+.photo-heading,.photo-tools{left:var(--edge-l);right:var(--edge-r);margin:auto}
+.photo-heading{top:max(14px,env(safe-area-inset-top));width:fit-content;font-size:12px}
+.photo-heading strong{padding:0 12px;letter-spacing:1.6px;text-transform:uppercase;font-size:11px}
+#photoStatus:empty{display:none}
+.photo-tools{bottom:max(16px,env(safe-area-inset-bottom));width:min(490px,calc(100% - var(--edge-l) - var(--edge-r)));flex-wrap:wrap;justify-content:space-between;padding:10px}
+#photoFilters{display:flex;width:100%;gap:4px}
+#photoFilters button{flex:1;min-width:0;padding:4px;font-size:11px}
+.photo-tools label{display:flex;align-items:center;gap:5px;flex:1;min-width:0;font-size:11px;font-variant-numeric:tabular-nums}
+#photoDegrees{min-width:26px}#photoFov{min-width:0;width:100%;accent-color:#9ff0d8}
+#photoMove{width:62px}
+.photo-hint{font-size:11px;text-align:center;width:100%;color:#c6d5e9;margin:2px auto;line-height:1.4}
+.photo-flight{display:none;right:var(--edge-r);bottom:calc(168px + env(safe-area-inset-bottom));flex-direction:column}
+.photo-flight button{width:46px;touch-action:none}
+@media(pointer:coarse),(max-width:600px){
+ .photo-flight{display:flex}
+ #photoMode button{padding:6px 8px;font-size:11px}
+ .photo-heading strong{padding:0 6px;font-size:10px}
+ #photoFilters button{padding:3px;font-size:10px}
+}
+@media(max-height:500px){
+ .photo-hint{display:none}
+ .photo-flight{bottom:max(16px,env(safe-area-inset-bottom))}
+ .photo-tools{max-width:calc(100% - var(--edge-l) - var(--edge-r) - 136px)}
+}
