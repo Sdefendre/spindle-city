@@ -11,20 +11,20 @@ test('weather schedule covers all fronts, including time skips and validated ove
  assert.equal(weatherAt(18,'constructor'),'rain');
 });
 test('fronts ease in independently of frame rate; wet grip lingers after rain',()=>{
- const dry=stepWeather(null,'clear'),first=stepWeather(dry,'rain',1/60);
- assert.ok(first.rain>0&&first.rain<.01);assert.deepEqual(stepWeather(dry,'clear',1),dry);
- const wet=stepWeather(dry,'rain',10);let many=dry;
+ const dry=stepWeather(null,'clear'),first=stepWeather({...dry},'rain',1/60);
+ assert.ok(first.rain>0&&first.rain<.01);assert.equal(stepWeather(dry,'clear',1),dry);
+ const wet=stepWeather({...dry},'rain',10);let many={...dry};
  for(let i=0;i<600;i++)many=stepWeather(many,'rain',1/60);
  for(const k of ['rain','cloud','fog','wet'])assert.ok(Math.abs(wet[k]-many[k])<1e-8);
- const after=stepWeather(wet,'clear',10);
+ const after=stepWeather({...wet},'clear',10);
  assert.ok(after.rain<.01&&after.wet>.5&&after.wet<wet.wet);
  assert.ok(stepWeather(after,'clear',150).wet<.01);
 });
 test('fog fades before the draw limit even on the shortest night setting',()=>{
  for(const day of [0,1])for(const far of [350,900,1200]){
-  let last=Infinity;
+  let last=Infinity;const v={};
   for(const fog of [0,.1,.32,1]){
-   const v=visibility(far,day,fog);
+   assert.equal(visibility(v,far,day,fog),v);
    assert.ok(v.near>0&&v.near<v.far&&v.far<=far&&v.far<last);last=v.far;
   }
  }

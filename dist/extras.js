@@ -185,9 +185,9 @@ export function initExtras(g){
  const lamp=new T.SpotLight('#fff2d8',0,56,.46,.68,1.75);lamp.castShadow=false;scene.add(lamp,lamp.target);
 
  const override=new URLSearchParams(location.search).get('weather'),rain=makeRain(scene);
- let weather=stepWeather(null,weatherAt(st.hour,override));
+ const weather=stepWeather(null,weatherAt(st.hour,override));
  function applySky(dt=0){
-  if(dt)weather=stepWeather(weather,weatherAt(st.hour,override),dt);
+  if(dt)stepWeather(weather,weatherAt(st.hour,override),dt);
   const {cloud,fog,wet}=weather;
   g.city.wet=wet;
   rain(dt,weather.rain,g.quality,g.cockpit);
@@ -225,7 +225,7 @@ export function initExtras(g){
    scene.fog.color.copy(base.dayFog).lerp(base.goldenFog,low*.88).lerp(base.nightFog,night);
    scene.fog.color.lerp(base.mist,cloud*day);
    sky.horizon.value.copy(scene.fog.color);
-   Object.assign(scene.fog,visibility(g.city.camera.far,day,fog));
+   visibility(scene.fog,g.city.camera.far,day,fog);
   }
 
   tmpHorizon.copy(base.dayHorizon).lerp(base.goldenHorizon,low*0.58*day).lerp(base.nightFog,night);
@@ -258,8 +258,9 @@ export function initExtras(g){
 
   const v=g.vehicle;
   const beam=Math.max(night,weather.rain*.46,fog*.55);
-  lamp.visible=!!v&&g.quality==='high'&&beam>.01;
-  lamp.intensity=lamp.visible?1850*beam:0;
+  // Keep the shader's light count stable through time skips and entering cars.
+  lamp.visible=g.quality==='high';
+  lamp.intensity=lamp.visible&&v&&beam>.01?1850*beam:0;
   if(v&&lamp.intensity){
    const fx=Math.sin(v.heading),fz=Math.cos(v.heading),gh=gy(v.x*S,v.y*S);
    lamp.position.set(v.x*S+fx*2.4,.92+gh,v.y*S+fz*2.4);

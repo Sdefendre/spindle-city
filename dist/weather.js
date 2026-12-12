@@ -14,17 +14,23 @@ export function weatherAt(hour,override){
 }
 // Weather follows the game clock, but skipping time still brings fronts in
 // gradually. The road dries more slowly than the last showers disappear.
+function ease(a,b,rate,dt){return b+(a-b)*Math.exp(-rate*dt)}
 export function stepWeather(state,name,dt){
  const target=forecast[name];
  if(!state)return {name,...target,wet:target.rain};
- const ease=(a,b,rate)=>b+(a-b)*Math.exp(-rate*Math.max(0,dt));
- return {name,cloud:ease(state.cloud,target.cloud,.36),rain:ease(state.rain,target.rain,.5),
-  fog:ease(state.fog,target.fog,.32),wet:ease(state.wet,target.rain,target.rain?.3:.045)};
+ dt=Math.max(0,dt);
+ state.name=name;
+ state.cloud=ease(state.cloud,target.cloud,.36,dt);
+ state.rain=ease(state.rain,target.rain,.5,dt);
+ state.fog=ease(state.fog,target.fog,.32,dt);
+ state.wet=ease(state.wet,target.rain,target.rain?.3:.045,dt);
+ return state;
 }
-export function visibility(far,day,fog){
+export function visibility(out,far,day,fog){
  const range=far*(.65+.35*day);
  const end=range+(90-range)*(1-(1-fog)**3);
- return {near:end*(.22-.19*fog),far:end};
+ out.near=end*(.22-.19*fog);out.far=end;
+ return out;
 }
 
 const counts={high:2600,balanced:1300,mobile:480};
