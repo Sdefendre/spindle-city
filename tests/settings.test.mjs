@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fields,bindKey,restoreBindings,mappedKey,keyName,soundCaption,loadSettings,saveSettings,renderOptions,frameMeter,speedValue} from '../dist/settings-core.js';
+import {fields,bindKey,restoreBindings,mappedKey,keyName,soundCaption,loadSettings,saveSettings,renderOptions,frameMeter,autoMeter,speedValue} from '../dist/settings-core.js';
 
 test('FOV steps in order without changing the default',()=>{
  assert.deepEqual(fields.fov[1],[...fields.fov[1]].sort((a,b)=>a-b));
@@ -145,6 +145,67 @@ test('continuous pressure downgrades auto one step at a time and respects fixed 
  assert.deepEqual(renderOptions(manual,true,5,2),renderOptions(manual,true,0,2));
  const opts=renderOptions(manual,true,0,2);
  assert.equal(opts.ratio,1.5);assert.equal(opts.far,500);assert.equal(opts.post,false);assert.equal(opts.shadows,false);
+});
+
+test('Auto keeps desktop shader paths stable while trimming world, lamps and resolution',()=>{
+ const prefs=loadSettings(null);
+ for(const mode of ['on','off']){
+  const levels=[0,1,2,3,4].map(n=>renderOptions({...prefs,post:mode},false,n,1));
+  assert.deepEqual(levels.map(o=>o.tier),['high','balanced','mobile','mobile','mobile']);
+  assert.deepEqual(levels.map(o=>o.far),[900,700,500,500,500]);
+  for(const o of levels){
+   assert.equal(o.post,mode==='on');assert.ok(o.shadows&&o.spotlight);
+  }
+  assert.ok(levels[3].ratio<levels[2].ratio&&levels[4].ratio<levels[3].ratio);
+ }
+ for(const n of [0,1,2]){
+  const o=renderOptions(prefs,true,n,2);
+  assert.ok(!o.post&&!o.shadows&&!o.spotlight);
+  assert.ok(o.ratio>=.85);
+ }
+ for(const quality of ['mobile','balanced'])assert.equal(renderOptions({...prefs,quality},false,0,2).spotlight,false);
+ assert.equal(renderOptions({...prefs,shadows:'off'},false,2,2).shadows,false);
+});
+
+test('live Auto leaves the HUD raw, settles on load and waits again after each step',()=>{
+ const meter=autoMeter(),steps=[];
+ for(let ms=50;ms<=21000;ms+=50){
+  const sample=meter(50,true);
+  if(ms%500===0)assert.equal(sample.ms,50);
+  if(sample?.drop)steps.push(ms);
+ }
+ assert.deepEqual(steps,[9000,18000]);
+});
+
+test('a noisy idle baseline cannot drive Auto down the ladder; slower play still can',()=>{
+ const meter=autoMeter();
+ const noisy=[16.7,116.7,16.6,33.4,83.3,133.3,133.3,133.4];
+ for(let i=0;i<48;i++)meter(noisy[i%8],false,true);
+ for(let i=0;i<480;i++)assert.ok(!meter(noisy[i%8],true)?.drop);
+ let drops=0;
+ for(let i=0;i<160;i++)if(meter(150,true)?.drop)drops++;
+ assert.ok(drops>0);
+});
+
+test('without idle history, an ineffective step does not repeatedly shrink bursty playback',()=>{
+ const meter=autoMeter(),burst=[17,117,17,33,83,133,133,133];
+ let drops=0;
+ for(let i=0;i<720;i++)if(meter(burst[i%8],true)?.drop)drops++;
+ assert.equal(drops,1);
+ // New sustained load still steps down, even without another pause.
+ for(let i=0;i<160;i++)if(meter(125,true)?.drop)drops++;
+ assert.ok(drops>1);
+});
+
+test('live Auto responds to real slow devices, including a fast frame every eight and recurring hitches',()=>{
+ for(const pattern of [[300],[125],[45],[16.7,...Array(7).fill(1000/15)],[...Array(44).fill(45),300]]){
+  const meter=autoMeter();let drop=false,ms=0;
+  for(let i=0;ms<16500&&!drop;i++){
+   const delta=pattern[i%pattern.length];ms+=delta;
+   drop=!!meter(delta,true)?.drop;
+  }
+  assert.ok(drop,`no drop for ${pattern}`);
+ }
 });
 
 test('remapped controls round trip, swap conflicts and preserve reserved shortcuts',()=>{

@@ -8,7 +8,8 @@ import * as T from './vendor/three.module.js';
 const PRESETS={
  high:{ao:1,optics:1,samples:4,maxLamps:32,shadowSize:4096},
  balanced:{ao:.5,optics:.6,samples:2,maxLamps:16,shadowSize:2048},
- mobile:{shadowSize:1024},
+ // Only desktop Auto keeps the HDR pass at its lowest world budget.
+ mobile:{ao:0,optics:0,samples:2,maxLamps:0,shadowSize:1024},
 };
 const MAX_LAMPS=32,LAMP_RANGE_SQ=140*140;
 
@@ -241,7 +242,7 @@ void main(){
  vec3 glow=vec3(0.0);
  bool full=quality>.75;
  for(int i=0;i<8;i++){
-  if(!full&&i>=4)break;
+  if(quality==0.0||(!full&&i>=4))break;
   float a=float(i)*(full?.785398:1.570796);
   vec2 d=vec2(cos(a),sin(a));
   glow+=softBloomSample(uv+d*px*2.6)*(full?.65:1.0);

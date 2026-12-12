@@ -258,9 +258,9 @@ export function initExtras(g){
 
   const v=g.vehicle;
   const beam=Math.max(night,weather.rain*.46,fog*.55);
-  // Keep the shader's light count stable through time skips and entering cars.
-  lamp.visible=g.quality==='high';
-  lamp.intensity=lamp.visible&&v&&beam>.01?1850*beam:0;
+  // Keep the desktop Auto shader's light count fixed even at lower tiers.
+  lamp.visible=g.settings.spotlight;
+  lamp.intensity=g.quality==='high'&&v&&beam>.01?1850*beam:0;
   if(v&&lamp.intensity){
    const fx=Math.sin(v.heading),fz=Math.cos(v.heading),gh=gy(v.x*S,v.y*S);
    lamp.position.set(v.x*S+fx*2.4,.92+gh,v.y*S+fz*2.4);

@@ -81,38 +81,52 @@ export function renderOptions(prefs,coarse,drops,dpr){
  const level=prefs.quality==='auto'?(coarse?2:0)+drops:tiers.indexOf(prefs.quality);
  const index=Math.min(2,level),tier=tiers[index];
  const cap=[2,1.5,1.25][index];
- const ratio=Math.min(dpr,cap)*prefs.scale/100*Math.max(.65,1-.18*Math.max(0,level-2));
+ // Auto changes budgets and target sizes, not the shader variant. Switching
+ // between shadowed HDR and direct output relinks every lit material.
+ const desktopAuto=prefs.quality==='auto'&&!coarse;
+ const scale=[1,.84,.7][Math.min(2,Math.max(0,level-2))];
+ const ratio=Math.min(dpr,cap)*prefs.scale/100*scale;
  return {tier,ratio,far:prefs.distance==='auto'?[900,700,500][index]:prefs.distance,
-  shadows:prefs.shadows==='auto'?tier!=='mobile':prefs.shadows==='on',
-  post:tier!=='mobile'&&prefs.post==='on'};
+  spotlight:desktopAuto||tier==='high',supportsPost:desktopAuto||tier!=='mobile',
+  shadows:prefs.shadows==='auto'?desktopAuto||tier!=='mobile':prefs.shadows==='on',
+  post:(desktopAuto||tier!=='mobile')&&prefs.post==='on'};
 }
 
 // The HUD sees the whole window. Auto discounts isolated stalls, not the
 // pressure already accumulated before them.
-export function frameMeter(){
+// Use a longer decision horizon in game. Start-up and each tier transition
+// get three active seconds to settle, without interrupting the raw readout.
+export const autoMeter=()=>frameMeter(3000,6000);
+export function frameMeter(settleMs=0,pressureMs=3000){
  const budget=1000/42,cap=1000/30;
  let elapsed=0,count=0,slow=0,good=0,need=5000,stalls=0;
  let measured=0,frames=0,lateMs=0,jitter=0;
- let idleFrames=0,fast=0,atCap=0,fastIdle=false;
+ let idleFrames=0,fast=0,atCap=0,fastIdle=false,idleTime=0,idleMean=0;
+ let settling=settleMs,loadTime=0,loadFrames=0,quick=0,previous=0;
+ function resetLoad(){slow=loadTime=loadFrames=quick=0}
  return (delta,active,idle=false)=>{
   const valid=delta>0&&delta<=1000;
   // Only learn from a focused pause/map, never a background tab. Until
   // we have evidence of faster delivery, protect a steady 30 Hz display.
-  if(idle&&valid){
+  if(idle&&valid&&delta<=250){
+   idleTime+=delta;
    if(delta<=budget)fast++;
    if(Math.abs(delta-cap)<2)atCap++;
    if(++idleFrames===16){
     if(fast>=12||atCap>=12)fastIdle=fast>=12;
-    idleFrames=fast=atCap=0;
+    idleMean=idleTime/idleFrames;
+    idleTime=idleFrames=fast=atCap=0;
    }
-  }else idleFrames=fast=atCap=0;
+  }else idleTime=idleFrames=fast=atCap=0;
   if(!active||!valid){
-   elapsed=count=slow=good=stalls=measured=frames=lateMs=jitter=0;
+   resetLoad();elapsed=count=good=stalls=measured=frames=lateMs=jitter=0;
    return null;
   }
   elapsed+=delta;count++;
   stalls=delta>250?stalls+1:0;
-  if(stalls!==1){
+  if(settling>0)settling=Math.max(0,settling-delta);
+  else if(stalls!==1){
+   if(delta<=budget)quick++;
    measured+=delta;frames++;jitter+=Math.abs(delta-cap);
    if(delta>budget)lateMs+=delta;
   }
@@ -122,14 +136,30 @@ export function frameMeter(){
    const capped=!fastIdle&&jitter/frames<2;
    const pressure=measured/frames>budget&&lateMs>=.75*measured&&!capped;
    // Sparse delivery earns at least half real time, never more than elapsed.
-   slow=pressure?slow+Math.min(measured,Math.max(frames*50,measured*.5)):0;
+   if(pressure){
+    loadTime+=measured;loadFrames+=frames;
+    slow+=Math.min(measured,Math.max(frames*50,measured*.5));
+   }else resetLoad();
    measured=frames=lateMs=jitter=0;
   }
-  good=ms<18.2?good+elapsed:0;
+  good=!settling&&ms<18.2?good+elapsed:0;
   elapsed=count=0;
-  const drop=slow>=3000,recover=good>=need;
-  if(drop){slow=0;need=Math.min(40000,need*2)}
-  if(recover)good=0;
+  // Bursty delivery already present during focused idle is not evidence
+  // that shrinking the scene will help. Uniformly slow play still counts.
+  let drop=false;
+  if(slow>=pressureMs){
+   const mean=loadTime/loadFrames;
+   // If a step bought no headroom on a mix of fast frames and long gaps,
+   // wait for a material change rather than repeatedly resizing the canvas.
+   const unchanged=previous&&mean>=previous*.9&&mean<=previous*1.25;
+   drop=quick<2||(mean>idleMean*1.25&&!unchanged);
+   if(drop)previous=mean;
+   resetLoad();
+  }
+  const recover=good>=need;
+  if(recover)previous=0;
+  if(drop)need=Math.min(40000,need*2);
+  if(drop||recover){good=0;settling=settleMs}
   return {ms,drop,recover};
  };
 }
