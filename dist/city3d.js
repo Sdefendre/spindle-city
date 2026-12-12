@@ -109,7 +109,7 @@ float rNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  // Battleship Cove museum fleet (USS Massachusetts BB-59, USS Joseph P. Kennedy Jr., USS Lionfish) is built in fall-river-landmarks.js.
  const streetDetails=addStreetDetail(scene,Geo);
  function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener('resize',resize);
- return{renderer,scene,camera,sun,wallMeshes,landmark,landmarkObjects,box,material,buildingCount,special,waterSurfaces,lampHeadMat,propColliders:[...streetDetails.colliders,...treePts.map(p=>({x:p.x,z:p.z,radius:.18*p.s,kind:'tree'})),...poles.map(p=>({x:p.x,z:p.z,radius:.08,kind:'lamp post'}))]};
+ return{renderer,scene,camera,sun,wallMeshes,landmark,landmarkObjects,box,material,buildingCount,special,waterSurfaces,lampHeadMat,updateStops:streetDetails.updateStops,propColliders:[...streetDetails.colliders,...treePts.map(p=>({x:p.x,z:p.z,radius:.18*p.s,kind:'tree'})),...poles.map(p=>({x:p.x,z:p.z,radius:.08,kind:'lamp post'}))]};
 }
 // Shared traffic geometry keeps the richer silhouettes inexpensive across the city.
 const trafficParts=(()=>{
@@ -123,7 +123,9 @@ export function makeCar(city,color='#bbad79'){
  const root=new T.Group();city.scene.add(root);const paint=new T.MeshPhysicalMaterial({color,metalness:.26,roughness:.28,clearcoat:.85,clearcoatRoughness:.09,envMapIntensity:1.25,side:T.DoubleSide}),tail=trafficMaterials.tail.clone(),body=new T.Group();root.add(body);
  const shadow=new T.Mesh(new T.PlaneGeometry(2.35,4.9),contactShadowMat);shadow.rotation.x=-Math.PI/2;shadow.position.y=.025;root.add(shadow);
  function add(geometry,mat,x=0,y=0,z=0,parent=body){const m=new T.Mesh(geometry,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
- add(trafficParts.body,paint);add(trafficParts.cabin,trafficMaterials.glass);add(trafficParts.roof,paint,0,1.56,-.15);
+ add(trafficParts.body,paint);
+ const cabin=add(trafficParts.cabin,trafficMaterials.glass),roof=add(trafficParts.roof,paint,0,1.56,-.15);
+ Object.assign(root.userData,{cabin,roof,paint,tail});
  for(const side of [-1,1]){for(const z of [-1.3,1.3]){const tire=add(trafficParts.tire,trafficMaterials.rubber,side*.88,.36,z,root);tire.rotation.z=Math.PI/2;const hub=add(trafficParts.hub,trafficMaterials.hub,side*.89,.36,z,root);hub.rotation.z=Math.PI/2}add(trafficParts.light,trafficMaterials.head,side*.52,.83,2.09);add(trafficParts.light,tail,side*.52,.83,-2.11)}
  add(trafficParts.bumper,trafficMaterials.trim,0,.52,2.1);add(trafficParts.bumper,trafficMaterials.trim,0,.52,-2.12);
  // Per-car tail material so one car's brake lights do not light the whole fleet; body group tilts, wheels stay put.

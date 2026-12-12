@@ -29,7 +29,10 @@ export function createCollisionWorld({buildings=[],props=[],blocked=null,allowsT
    const nearby=new Set();for(const p of samples)for(const b of buckets.get(Math.floor(p.x/cell)+','+Math.floor(p.z/cell))||[])nearby.add(b);
    for(const polygon of nearby)if(polygonsTouch(corners,polygon))return 'building';
   }
-  for(const p of props)if(Math.hypot(p.x-x,p.z-z)<p.radius+3&&circleTouch(x,z,heading,p))return p.kind||'street object';
+  for(const p of props){
+   const dx=p.x-x,dz=p.z-z,range=p.radius+3;
+   if(dx*dx+dz*dz<range*range&&circleTouch(x,z,heading,p))return p.kind||'street object';
+  }
   for(const car of cars){if(car===ignore||Math.hypot(car.x-x,car.z-z)>6)continue;if(polygonsTouch(corners,carCorners(car.x,car.z,car.heading))){struck=car;return 'vehicle';}}
   return null;
  }};
@@ -42,7 +45,7 @@ export function stepDriving(state,input,dt,world,cars=[],ignore=null){
  const startSpeed=state.speed||0;let impact=0,collision=null,travel=0;
  for(let i=0;i<steps;i++){
   const speed=state.speed||0,abs=Math.abs(speed),sign=Math.sign(speed);
-  let acceleration=throttle>0?5.0*throttle*(1-.55*clamp(abs/maxSpeed,0,1)):throttle<0?3.1*throttle:0;
+  let acceleration=throttle>0?(input.power??5)*throttle*(1-.55*clamp(abs/maxSpeed,0,1)):throttle<0?3.1*throttle:0;
   if(input.boost&&throttle>0&&speed>=0&&!brake)acceleration*=1.65;
   if(throttle*speed<-.08)acceleration=-sign*7*Math.abs(throttle);
   acceleration-=sign*(.13+.0028*speed*speed+(Math.abs(throttle)<.02?1.15:0)+brake*8.5);
@@ -53,7 +56,8 @@ export function stepDriving(state,input,dt,world,cars=[],ignore=null){
   state.steer=oldSteer+(target-oldSteer)*(1-Math.exp(-7*h));
   const heading=state.heading+next/2.89*Math.tan(state.steer)*h;
   const distance=next*h,x=state.x+Math.sin(heading)*distance,z=state.z+Math.cos(heading)*distance;
-  const hit=world?.hits(x,z,heading,cars,ignore);
+  // Steering still changes at rest, but there is no new footprint to sweep.
+  const hit=distance!==0&&world?.hits(x,z,heading,cars,ignore);
   if(hit){
    let lo=0,hi=1;for(let n=0;n<7;n++){const t=(lo+hi)/2;if(world.hits(state.x+(x-state.x)*t,state.z+(z-state.z)*t,state.heading+angleDelta(state.heading,heading)*t,cars,ignore))hi=t;else lo=t;}
    state.x+=(x-state.x)*lo;state.z+=(z-state.z)*lo;state.heading+=angleDelta(state.heading,heading)*lo;
