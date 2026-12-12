@@ -20,6 +20,13 @@ export function followLane(c){
  const a=.5*Math.max(0,1-t/Math.min(7,e.cost/2)),b=.5*Math.max(0,1-(e.cost-t)/Math.min(7,e.cost/2));
  const dx=e.dx*(1-a-b)+before.dx*a+after.dx*b,dy=e.dy*(1-a-b)+before.dy*a+after.dy*b;
  c.heading=Math.atan2(dx,dy);c.x=e.from.x+t*e.dx-2.4*dy;c.y=e.from.y+t*e.dy+2.4*dx;
+ // A blended normal cuts the inside of a turn. Keep the lane tangent
+ // clear of the junction center, except on a reversing (U-turn) blend.
+ if((b&&e.junction||a&&c.prev?.junction)&&dx*dx+dy*dy>.01){
+  const node=b?e.to:e.from,nx=-Math.cos(c.heading),ny=Math.sin(c.heading);
+  const shift=Math.max(0,2.4-(c.x-node.x)*nx-(c.y-node.y)*ny);
+  c.x+=shift*nx;c.y+=shift*ny;
+ }
  c.route=e.road;
 }
 export function startLane(c,edge,pos,random){
@@ -48,7 +55,7 @@ export function junctionRoom(c,cars,time,dt,vehicle){
   // Track the actual occupant for a stopped queue even across opposite
   // signal phases. A cycle can waive occupancy, never a red or a stop.
   const go=mayEnter(light,false,c.stopped);
-  if(go||room<.4&&c.waiting>2)c.junctionBlocker=occupied(j.group,c,cars,vehicle);
+  if(go||room<.4&&c.waiting>2)c.junctionBlocker=occupied(j.group,c,cars,vehicle,go);
   if(!go||c.junctionBlocker)return Math.max(0,room);
   // Passing the new stop line transfers the one reservation immediately,
   // even if the tail is finishing its clearance of the preceding box.
@@ -60,13 +67,13 @@ export function junctionRoom(c,cars,time,dt,vehicle){
  return c.path.length<64&&left<85?Math.max(0,left/1.5):Infinity;
 }
 
-function occupied(group,driver,cars,vehicle){
+function occupied(group,driver,cars,vehicle,go){
  for(const car of cars){
   if(car===driver||car.parked&&car!==vehicle)continue;
   for(const box of group){
    const dx=car.x-box.x,dy=car.y-box.y,r=box.half+3;
    if(car.pass!==group&&dx*dx+dy*dy>=r*r)continue;
-   if(car===vehicle||!car.waiting)return car;
+   if(!go||car===vehicle||!car.waiting)return car;
    if(car.waiting>4&&behindParked(car,vehicle,cars.length))break;
    if(!waitsOn(car,driver,cars.length))return car;
    break;
@@ -97,7 +104,7 @@ function behindParked(c,vehicle,limit){
 
 export function createFleet(Geo,cars,make,random,finish){
  const streets=network(Geo).edges.filter(e=>e.cost>36&&e.road.name);
- const fleet=[],pool=[];
+ const fleet=[],pool=[],sweepInterval=.6;
  let allocated=0,timer=0,near=[],px=Infinity,py=Infinity;
  function spawn(c,player,initial){
   if(Math.hypot(px-player.x,py-player.y)>100){
@@ -120,7 +127,7 @@ export function createFleet(Geo,cars,make,random,finish){
   for(let i=fleet.length-1;i>=0;i--)if(fleet[i].parked){fleet[i].pass=null;fleet.splice(i,1)}
   const sweep=(timer-=dt)<=0;
   if(sweep){
-   timer=.6;
+   timer=sweepInterval;
    for(let i=cars.length-1;i>=0;i--){
     const c=cars[i];
     if(!c.parked||!c.spec||c===vehicle||Math.hypot(c.x-player.x,c.y-player.y)<=250)continue;
@@ -144,7 +151,10 @@ export function createFleet(Geo,cars,make,random,finish){
   // Clear one vehicle per sweep, never popping a visible nearby queue.
   const far=fleet.find(c=>{
    const d=Math.hypot(c.x-player.x,c.y-player.y);
-   return d>620||c.waiting>15&&d>220||c.waiting>8&&behindParked(c,vehicle,cars.length)&&(d>60||offscreen?.(c));
+   if(d>620||c.waiting>15&&d>220)return true;
+   // Act on the last sweep before the queue would exceed 30 seconds.
+   const stalled=c.waiting+sweepInterval>30||c.waiting>8&&behindParked(c,vehicle,cars.length);
+   return stalled&&(d>60||offscreen?.(c));
   });
   if(far)spawn(far,player,false);
  };

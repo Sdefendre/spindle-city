@@ -40,6 +40,13 @@ test('a lead car hands its reservation directly to the next independent box',()=
  junctionRoom(c,[c],0,1/60,null);
  assert.equal(c.pass,j.group);assert.ok(c.releaseIn>20);
 });
+test('turning cars keep a clear lane around the junction center',()=>{
+ for(const roll of [.7,.95]){
+  const c=driver(-80,0,roll);
+  for(let i=0;i<600;i++)updateTraffic({},[c],{x:0,y:0},null,1/60,[],0);
+  assert.ok(Math.abs(c.y)>5,'cleared the turn without stopping for the center');
+ }
+});
 test('a turning queue cannot lock out the driver it needs to move',()=>{
  const lead=driver(-80,0);lead.pos=60;lead.clear=Infinity;
  const rear={x:40,y:0,waiting:2,blocker:lead},turn={x:0,y:0,waiting:2,blocker:rear};
@@ -58,7 +65,7 @@ test('a wait cycle through two signals breaks on green, never on red',()=>{
  other.x=0;other.y=0;lead.pass=adjacent.group;
  const cars=[lead,other];
  // At the downstream red, the upstream reservation is also in the way.
- other.blocker='junction';
+ lead.blocker=other.blocker='junction';lead.junctionBlocker=other;
  assert.ok(Number.isFinite(junctionRoom(other,cars,11,1/60,null)));
  assert.equal(other.junctionBlocker,lead);
  assert.ok(Number.isFinite(junctionRoom(lead,cars,11,1/60,null)));
@@ -183,6 +190,19 @@ test('switching presets trims only ambient cars, never the entered car',()=>{
  const expected=cars.filter(c=>c!==v).sort((a,b)=>Math.hypot(a.x,a.y)-Math.hypot(b.x,b.y)).slice(0,16);
  fleet(p,'mobile',.05);assert.ok(expected.every(c=>cars.includes(c)));assert.equal(cars.length,17);assert.ok(cars.includes(v));assert.ok(v.root.visible);
  fleet(p,'balanced',.05);assert.equal(cars.length,29);
+});
+test('a stalled queue recycles beyond 60 units or offscreen, never in close view',()=>{
+ const map={roads:Array.from({length:20},(_,i)=>street('Loop',[[-420,i*18],[420,i*18]])),blocked:()=>false};
+ let seed=50;const cars=[],player={x:0,y:0};
+ const fleet=createFleet(map,cars,()=>({root:{}}),()=>((seed=seed*16807%2147483647)/2147483647));
+ fleet(player,'mobile',0);
+ const [c]=cars;
+ for(const [x,visible,wait,recycle] of [[60,true,40,false],[100,true,18,false],[100,true,31,true],[20,false,31,true]]){
+  Object.assign(c,{x,y:0,waiting:wait,blocker:'junction'});
+  fleet(player,'mobile',.7,null,()=>!visible);
+  assert.equal(c.waiting,recycle?0:wait);
+  if(recycle)assert.ok(Math.hypot(c.x,c.y)>=210);
+ }
 });
 test('swapping cars recycles distant wrecks, restores their finish and bounds the pool',()=>{
  const map={roads:Array.from({length:20},(_,i)=>street('Loop',[[-420,i*18],[420,i*18]])),blocked:()=>false};
