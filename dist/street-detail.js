@@ -8,7 +8,7 @@ export function addStreetDetail(scene,Geo=window.Geo){
   const key=color+(extra.emissive||'')+(extra.flat?'|f':'')+(extra.mark?'|m':'');
   if(!batches.has(key)){
    batches.set(key,{
-    geometry:new T.BoxGeometry(1,1,1),
+    geometry:extra.plane?new T.PlaneGeometry().rotateX(-Math.PI/2):new T.BoxGeometry(1,1,1),
     material:new T.MeshStandardMaterial({
      color,
      roughness:extra.roughness??(color==='#96948c'?.92:.82),
@@ -127,11 +127,17 @@ export function addStreetDetail(scene,Geo=window.Geo){
  }
 
  // The same physical arms drive pedestrian crossings and traffic stops.
- const stopSigns=[];
+ // One instanced batch of two-triangle markings, independent of head streaming.
+ const paint={flat:true,mark:true,plane:true},stopSigns=[];
  for(const j of network(Geo).junctions){
   const {x,y}=j;
   for(const {road:r,angle,incoming} of j.arms){
    const dx=Math.sin(angle),dz=Math.cos(angle),roadHalf=r.width*S/2;
+   const cx=x*S+dx*(j.half*S+1),cz=y*S+dz*(j.half*S+1);
+   for(let b=-roadHalf+.55;b<roadHalf-.25;b+=1.05){
+    addBox(.5,1,2.4,'#e4e2d8',cx+dz*b,.093,cz-dx*b,angle,paint);
+   }
+   if(incoming)addBox(roadHalf*.92,1,.42,'#e4e2d8',cx+dx*2.5+dz*roadHalf*.45,.093,cz+dz*2.5-dx*roadHalf*.45,angle,paint);
    if(!j.signal&&incoming&&stopSigns.length<140){
     const sx=x*S+dx*(roadHalf+4.2)+dz*(roadHalf+.85),sz=y*S+dz*(roadHalf+4.2)-dx*(roadHalf+.85);
     if(clearOfBuildings(sx,sz,.5))stopSigns.push({x:sx,z:sz,angle});

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import {startLane,createFleet} from '../dist/lanes.js';
 import {createSignals} from '../dist/signals.js';
+import {addStreetDetail} from '../dist/street-detail.js';
 import {Scene,MeshStandardMaterial} from '../dist/vendor/three.module.js';
 import {finish} from '../dist/garage.js';
 import {createPlayerDriving} from '../dist/player-car.js';
@@ -81,11 +82,21 @@ test('curb waits on red or approaching traffic, never stops mid-crossing',()=>{
 test('signal instances switch lenses and stay inside each tier budget',()=>{
  const scene=new Scene(),map={roads:[east,south]},player={x:0,y:0};
  const update=createSignals(scene,map);update(player,0,'mobile');
- const [posts,lamps,paint]=scene.children;
- assert.equal(posts.count,12);assert.equal(lamps.count,9);assert.ok(paint.count>0);
+ const [posts,lamps]=scene.children;
+ assert.equal(posts.count,12);assert.equal(lamps.count,9);assert.equal(scene.children.length,2);
  const initial=lamps.instanceColor.array.slice();update(player,11,'mobile');
  assert.notDeepEqual(lamps.instanceColor.array,initial);
  update({x:1000,y:1000},12,'high');assert.ok(scene.children.every(m=>!m.count));
+});
+test('crosswalk stripes and incoming stop bars persist in one static batch',()=>{
+ const scene=new Scene(),map={roads:[east,south].map(r=>({...r,name:''}))};
+ addStreetDetail(scene,map);const [paint]=scene.children;
+ assert.equal(scene.children.length,1);assert.equal(paint.geometry.type,'PlaneGeometry');
+ const before=paint.instanceMatrix.array.slice();
+ // Four approaches, 13 stripes each, but only three incoming lanes.
+ assert.equal(paint.count,4*13+3);
+ const update=createSignals(scene,map);update({x:0,y:0},0,'high');update({x:1000,y:0},1,'mobile');
+ assert.equal(paint.count,55);assert.deepEqual(paint.instanceMatrix.array,before);
 });
 test('streamed signal poles match their meshes and leave no invisible collisions',()=>{
  const scene=new Scene(),map={roads:[east,south],buildings:[],blocked:()=>false};
