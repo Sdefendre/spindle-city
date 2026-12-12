@@ -20,7 +20,7 @@ export function startRun(def){
 export function objectiveInfo(def,run,ctx=null){
  const o=def.objectives[run.index];if(!o||run.status!=='active')return null;
  let target=null,text=o.text,count=null;
- if(o.type==='goto')target=o.target;
+ if(o.type==='goto'||o.type==='escape')target=o.target;
  else if(o.type==='deliver'){target=run.stage?o.drop:o.pickup;text=run.stage?(o.dropText||'Drop off the package'):(o.pickupText||'Pick up the package')}
  else if(o.type==='checkpoints'){target=o.points[run.stage];count=`${run.stage}/${o.points.length}`}
  const limit=o.type==='deliver'&&!run.stage?null:o.timeLimit??null,timeLeft=limit==null?null:Math.max(0,limit-run.objElapsed);
@@ -32,7 +32,7 @@ export function objectiveInfo(def,run,ctx=null){
 }
 
 function advance(def,run,events){
- run.index++;run.stage=0;run.hold=0;run.holdAt=null;run.objElapsed=0;run.offVehicle=0;
+ run.split=run.objElapsed;run.index++;run.stage=0;run.hold=0;run.holdAt=null;run.objElapsed=0;run.offVehicle=0;
  if(run.index>=def.objectives.length){run.status='passed';events.push({type:'passed'})}
  else events.push({type:'objective',index:run.index});
 }
@@ -43,6 +43,15 @@ export function stepRun(def,run,ctx,dt){
  const events=[];if(run.status!=='active')return events;
  const o=def.objectives[run.index];
  run.elapsed+=dt;run.objElapsed+=dt;
+ if(def.activity){
+  if(ctx.busted){fail(run,'busted',events);return events}
+  if(ctx.jumped){fail(run,'jump',events);return events}
+ }
+ if(o.type==='deliver'&&run.stage&&def.activity){
+  const damage=Math.max(0,(ctx.damage||0)-run.initialDamage);
+  run.objElapsed+=(damage-run.damage)*(o.penalty||0);run.damage=damage;
+  if(run.objElapsed>o.timeLimit){fail(run,'timer',events);return events}
+ }
  if(ctx.vehicleDestroyed&&needsVehicle(o)){fail(run,'vehicle',events);return events}
  if(needsVehicle(o)&&o.failOnExitVehicle!=null){
   run.offVehicle=ctx.inVehicle?0:run.offVehicle+dt;
@@ -51,6 +60,9 @@ export function stepRun(def,run,ctx,dt){
  if(def.timeLimit!=null&&run.elapsed>def.timeLimit){fail(run,'timer',events);return events}
  switch(o.type){
   case 'enterVehicle':if(ctx.inVehicle)advance(def,run,events);break;
+  case 'escape':
+   if(ctx.inVehicle&&ctx.stars===0&&dist(ctx.pos,o.target)<=o.radius)advance(def,run,events);
+   break;
   case 'goto':{
    const inside=dist(ctx.pos,o.target)<=(o.radius??18)&&modeOk(o,ctx);
    if(!inside){run.hold=0;run.holdAt=null;break}
@@ -58,9 +70,9 @@ export function stepRun(def,run,ctx,dt){
    if(o.hold){if(!run.holdAt||dist(ctx.pos,run.holdAt)>.75){run.holdAt={x:ctx.pos.x,y:ctx.pos.y};run.hold=0}run.hold+=dt;if(run.hold<o.hold)break}
    advance(def,run,events);break}
   case 'deliver':{
-   if(!ctx.inVehicle&&o.mode!=='any')break;
+   if(!ctx.inVehicle&&o.mode!=='any'||o.stop&&Math.abs(ctx.speed)>1)break;
    const r=o.radius??18;
-   if(run.stage===0&&dist(ctx.pos,o.pickup)<=r){run.stage=1;run.objElapsed=0;events.push({type:'pickup'})}
+   if(run.stage===0&&dist(ctx.pos,o.pickup)<=r){run.stage=1;run.objElapsed=0;run.initialDamage=ctx.damage||0;run.damage=0;events.push({type:'pickup'})}
    else if(run.stage===1&&dist(ctx.pos,o.drop)<=r)advance(def,run,events);
    break}
   case 'checkpoints':{

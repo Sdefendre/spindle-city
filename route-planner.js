@@ -2,9 +2,9 @@
 // Distances use the same map coordinates as Geo and preserve OSM one-way tags.
 const graphs=new WeakMap(),pointKey=p=>`${Math.round(p[0]*10)},${Math.round(p[1]*10)}`;
 function roadDirections(r){return r.oneway==='-1'?[false,true]:r.oneway==='yes'||r.oneway==='1'||r.oneway==='true'?[true,false]:[true,true]}
-function roadGraph(Geo){if(graphs.has(Geo))return graphs.get(Geo);const graph=new Map();
+export function roadGraph(Geo){if(graphs.has(Geo))return graphs.get(Geo);const graph=new Map();
  const vertex=p=>{const key=pointKey(p);if(!graph.has(key))graph.set(key,{key,x:p[0],y:p[1],edges:[]});return graph.get(key)};
- for(const road of Geo.roads){if(!road.drive||road.p.length<2)continue;const [forward,back]=roadDirections(road);for(let i=1;i<road.p.length;i++){const a=vertex(road.p[i-1]),b=vertex(road.p[i]),distance=Math.hypot(a.x-b.x,a.y-b.y);if(!distance)continue;if(forward)a.edges.push({to:b,cost:distance});if(back)b.edges.push({to:a,cost:distance})}}graphs.set(Geo,graph);return graph}
+ for(const road of Geo.roads){if(!road.drive||road.p.length<2)continue;const [forward,back]=roadDirections(road);for(let i=1;i<road.p.length;i++){const a=vertex(road.p[i-1]),b=vertex(road.p[i]),distance=Math.hypot(a.x-b.x,a.y-b.y);if(!distance)continue;if(forward)a.edges.push({from:a,to:b,cost:distance,road});if(back)b.edges.push({from:b,to:a,cost:distance,road})}}graphs.set(Geo,graph);return graph}
 export function planRoadRoute(Geo,start,end){
  const graph=roadGraph(Geo);
  function locate(p){const near=Geo.nearestRoad(p.x,p.y,true);if(!near.r||!Number.isFinite(near.distance))return null;const road=near.r;let best=null;for(let i=1;i<road.p.length;i++){const a=road.p[i-1],b=road.p[i],dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);if(!length)continue;const t=Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.y-a[1])*dy)/(length*length))),x=a[0]+dx*t,y=a[1]+dy*t,distance=Math.hypot(p.x-x,p.y-y);if(!best||distance<best.distance)best={road,a:graph.get(pointKey(a)),b:graph.get(pointKey(b)),x,y,t,length,distance}}return best}

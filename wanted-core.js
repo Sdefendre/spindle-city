@@ -36,6 +36,13 @@ export function createWanted(stars=0){
  return {heat,stars:starsFor(heat),unseen:0,searching:false,bust:0,busted:false,alert:stars>0?DISPATCH_TIME:0};
 }
 
+// Unlike dispatch, a garage discount must leave the search clock alone.
+export function relieve(state,n){
+ if(!Number.isInteger(n)||n<=0||state.busted||!state.stars)return;
+ state.stars=Math.max(0,state.stars-n);
+ state.heat=Math.min(state.heat,heatForStars(state.stars));
+}
+
 /** Add an offence. Returns the new star count. A star level never drops on an offence. */
 export function addOffense(state,type,scale=1){
  if(state.busted)return state.stars;
