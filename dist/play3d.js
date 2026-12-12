@@ -64,6 +64,11 @@ let autoRoute=null,currentRoadType='',roughSurface=false;
 const padState=createPadState();let padFrame=readPad(padState,[]),padLookHold=0,padMenu=null,padStatusKey='',padWarned='',inputFocused=document.hasFocus();
 let seed=213;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};const cars=[];
 const signals=createSignals(scene,Geo,city.propColliders,city.updateStops);
+const trafficPoint=new T.Vector3();
+function offscreen(c){
+ const p=trafficPoint.set(c.x*S,1,c.y*S).project(camera);
+ return p.z>1||Math.abs(p.x)>1.3||Math.abs(p.y)>1.3;
+}
 const fleet=createFleet(Geo,cars,i=>makeCivilian(city,i),rand,finish);
 let carStart=Geo.nearestRoad(spawn.x+12,spawn.y+5,true),parkedRoot=makeModelY(city),carHeading=Math.PI/2-carStart.angle,curb=Math.max(0,Math.min(3.6,(carStart.r?.width||0)*S/2-1.1))/S,carX=carStart.x-Math.cos(carHeading)*curb,carY=carStart.y+Math.sin(carHeading)*curb;if(Geo.blocked(carX,carY)){carX=carStart.x;carY=carStart.y}cars.push({root:parkedRoot,x:carX,y:carY,heading:carHeading,parked:true,speed:0,velocity:0,model:'White Electric SUV'});
 // Populate each city with varied local pedestrians; three nearby people use shared rigged models.
@@ -161,7 +166,7 @@ function update(dt){phase+=dt;elapsed+=dt;for(let u of city.waterSurfaces||[])u.
  else{let len=Math.max(1,Math.hypot(forward,side)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)/len,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)/len;if(Math.hypot(dx,dz)>.1){let speed=(running?5.8:2.0)*dt*1.5;moving=move(dx*speed,dz*speed);player.heading=Math.atan2(dx,dz)}setText($('speed'),running&&moving?'RUNNING':moving?'WALKING':'EXPLORING')}
  character.root.position.set(player.x*S,.08,player.y*S);character.root.rotation.y=player.heading;character.update(phase,moving,running);
  extrasContext.garage.update(phase);
- const tier=extrasContext.quality;fleet(player,tier,dt,vehicle);signals(player,phase,tier);
+ const tier=extrasContext.quality;fleet(player,tier,dt,vehicle,offscreen);signals(player,phase,tier);
  updateTraffic(Geo,cars,player,vehicle,dt,crowd.pedestrians,phase,honk);for(let c of cars){c.root.position.set(c.x*S,.08,c.y*S);c.root.rotation.y=c.heading}
  crowd.update(phase,dt,player,cars,vehicle,extrasContext.wanted?.state.stars,tier);const humanImpact=pedestrianPhysics.update(dt,vehicle,crowd.pedestrians,player);if(humanImpact){driveFeel.impact(humanImpact*.4);audioEngine.event('impact',humanImpact*.5)}
  const trafficNear=cars.filter(c=>c!==vehicle&&!c.parked).reduce((best,c)=>Math.min(best,Math.hypot((c.x-player.x)*S,(c.y-player.y)*S)),100);audioEngine.update({speed:vehicle?.velocity||0,throttle:forward,lateral:vehicle?.drive?.lateral||0,driving:!!vehicle,walking:!vehicle&&moving,running,nearTraffic:Math.max(0,1-trafficNear/35),inside:firstPerson&&!!vehicle,quality:extrasContext.quality,hour:extrasContext.extras?.state.hour,roadType:currentRoadType,rough:roughSurface,electric:!!vehicle?.model,dt});

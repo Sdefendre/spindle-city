@@ -44,8 +44,9 @@ export function junctionRoom(c,cars,time,dt,vehicle){
   const room=(left-j.half-stopOffset)/1.5;
   const light=aspect(j,e.axis,time);
   if(room<.4&&c.v<.15)c.stopped+=dt;
-  const occupied=cars.some(o=>o!==c&&(!o.parked||o===vehicle)&&(o.pass===j.group||j.group.some(box=>
-   Math.abs(o.x-box.x)<box.half+3&&Math.hypot(o.x-box.x,o.y-box.y)<box.half+3)));
+  const occupied=cars.some(o=>o!==c&&(!o.parked||o===vehicle)&&
+   (o.pass===j.group||j.group.some(box=>Math.abs(o.x-box.x)<box.half+3&&Math.hypot(o.x-box.x,o.y-box.y)<box.half+3))&&
+   !(o.waiting>4&&behindParked(o,vehicle,cars.length)));
   if(!mayEnter(light,occupied,c.stopped))return Math.max(0,room);
   if(!c.pass&&room<=.8&&c.clear>.25){
    c.pass=j.group;c.stopped=0;c.releaseIn=left+j.half+exitOffset;
@@ -53,6 +54,15 @@ export function junctionRoom(c,cars,time,dt,vehicle){
   return Infinity;
  }
  return c.path.length<64&&left<85?Math.max(0,left/1.5):Infinity;
+}
+
+// Follow the actual queue, bounding the walk in case two drivers face off.
+function behindParked(c,vehicle,limit){
+ for(let o=c.blocker;o&&limit>0;o=o.blocker,limit--){
+  if(o.parked)return o!==vehicle;
+  if(!o.waiting)break;
+ }
+ return false;
 }
 
 export function createFleet(Geo,cars,make,random,finish){
@@ -76,7 +86,7 @@ export function createFleet(Geo,cars,make,random,finish){
  function poolCar(c){
   cars.splice(cars.indexOf(c),1);c.root.visible=false;pool.push(c);
  }
- return (player,tier,dt,vehicle)=>{
+ return (player,tier,dt,vehicle,offscreen)=>{
   for(let i=fleet.length-1;i>=0;i--)if(fleet[i].parked){fleet[i].pass=null;fleet.splice(i,1)}
   const sweep=(timer-=dt)<=0;
   if(sweep){
@@ -101,7 +111,11 @@ export function createFleet(Geo,cars,make,random,finish){
    c.root.visible=true;fleet.push(c);cars.push(c);
   }
   if(!sweep)return;
-  const far=fleet.find(c=>Math.hypot(c.x-player.x,c.y-player.y)>620||c.waiting>15&&Math.hypot(c.x-player.x,c.y-player.y)>220);
+  // Clear one vehicle per sweep, never popping a visible nearby queue.
+  const far=fleet.find(c=>{
+   const d=Math.hypot(c.x-player.x,c.y-player.y);
+   return d>620||c.waiting>15&&d>220||c.waiting>8&&behindParked(c,vehicle,cars.length)&&(d>60||offscreen?.(c));
+  });
   if(far)spawn(far,player,false);
  };
 }

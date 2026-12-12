@@ -22,7 +22,9 @@ export function updateTraffic(Geo,cars,player,vehicle,dt,people=[],time=0,honk){
   c.clear=clear;
   if(c.path){
    const stop=junctionRoom(c,cars,time,step,vehicle);
-   if(stop<clear){c.clear=stop;blocker='junction'}
+   // A red light can overlap a stopped queue. Keep the physical blocker so
+   // a wreck remains traceable even when the signal changes underneath it.
+   if(stop<clear){c.clear=stop;if(clear>.25)blocker='junction'}
   }
   c.blocker=blocker;
  }
