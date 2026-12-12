@@ -3,11 +3,12 @@ import {startLane,createFleet} from '../dist/lanes.js';
 import {createSignals} from '../dist/signals.js';
 import {Scene,MeshStandardMaterial} from '../dist/vendor/three.module.js';
 import {finish} from '../dist/garage.js';
+import {createPlayerDriving} from '../dist/player-car.js';
 import {updateTraffic} from '../dist/traffic.js';
 import assert from 'node:assert/strict';
 import {network,aspect,mayEnter,walkReaction,density,chooseExit,curbWait} from '../dist/traffic-core.js';
 
-const street=(name,p,oneway='no')=>({name,p,oneway,width:21,drive:true,type:'tertiary'});
+const street=(name,p,oneway='no')=>({name,p,oneway,width:21,drive:true,type:'tertiary',tunnel:'no'});
 const east=street('Dock',[[-80,0],[0,0],[80,0]],'yes'),south=street('Hill',[[0,-80],[0,0],[0,80]]);
 const roads=network({roads:[east,south]});
 const [j]=roads.junctions;
@@ -85,6 +86,16 @@ test('signal instances switch lenses and stay inside each tier budget',()=>{
  const initial=lamps.instanceColor.array.slice();update(player,11,'mobile');
  assert.notDeepEqual(lamps.instanceColor.array,initial);
  update({x:1000,y:1000},12,'high');assert.ok(scene.children.every(m=>!m.count));
+});
+test('streamed signal poles match their meshes and leave no invisible collisions',()=>{
+ const scene=new Scene(),map={roads:[east,south],buildings:[],blocked:()=>false};
+ const tree={x:300,z:300,radius:.3},props=[tree];
+ const {world}=createPlayerDriving(map,{propColliders:props}),update=createSignals(scene,map,props);
+ update({x:0,y:0},0,'mobile');assert.equal(props.length,4);
+ const {x,z}=props[1],matrix=scene.children[0].instanceMatrix.array;
+ assert.ok(Math.hypot(x-matrix[12],z-matrix[14])<1e-5);
+ assert.equal(world.hits(x,z,0),'signal pole');
+ update({x:1000,y:1000},1,'mobile');assert.deepEqual(props,[tree]);assert.equal(world.hits(x,z,0),null);
 });
 test('switching presets trims only ambient cars, never the entered car',()=>{
  const map={roads:Array.from({length:20},(_,i)=>street('Loop',[[-420,i*18],[420,i*18]])),blocked:()=>false};

@@ -63,7 +63,7 @@ let autoRoute=null,currentRoadType='',roughSurface=false;
 // Controller: one stable active pad, polled every frame (also while paused or in menus).
 const padState=createPadState();let padFrame=readPad(padState,[]),padLookHold=0,padMenu=null,padStatusKey='',padWarned='',inputFocused=document.hasFocus();
 let seed=213;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};const cars=[];
-const signals=createSignals(scene,Geo);
+const signals=createSignals(scene,Geo,city.propColliders);
 const fleet=createFleet(Geo,cars,i=>makeCivilian(city,i),rand,finish);
 let carStart=Geo.nearestRoad(spawn.x+12,spawn.y+5,true),parkedRoot=makeModelY(city),carHeading=Math.PI/2-carStart.angle,curb=Math.max(0,Math.min(3.6,(carStart.r?.width||0)*S/2-1.1))/S,carX=carStart.x-Math.cos(carHeading)*curb,carY=carStart.y+Math.sin(carHeading)*curb;if(Geo.blocked(carX,carY)){carX=carStart.x;carY=carStart.y}cars.push({root:parkedRoot,x:carX,y:carY,heading:carHeading,parked:true,speed:0,velocity:0,model:'White Electric SUV'});
 // Populate each city with varied local pedestrians; three nearby people use shared rigged models.

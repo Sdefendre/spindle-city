@@ -3,7 +3,9 @@ import {aspect,density,network} from './traffic-core.js';
 
 // Only the nearest approaches need hardware. One batch for posts, arms and
 // backplates; one for lenses, whose colours change only at phase boundaries.
-export function createSignals(scene,Geo){
+export function createSignals(scene,Geo,props=[]){
+ // Walking and the swept driving world share this live collider array.
+ const poleStart=props.length;
  const junctions=network(Geo).junctions,max=density.high.heads;
  const steel=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.58}),max*4);
  const lamps=new T.InstancedMesh(new T.CircleGeometry(.155,12),new T.MeshBasicMaterial({toneMapped:false}),max*3);
@@ -20,6 +22,7 @@ export function createSignals(scene,Geo){
  function update(player,time,tier){
   const count=(density[tier]||density.high).heads;
   if(Math.hypot(player.x-px,player.y-py)>45||budget!==count){
+   props.splice(poleStart,heads.length);
    px=player.x;py=player.y;budget=count;heads.length=0;last=-1;
    const distance=j=>(j.x-px)**2+(j.y-py)**2;
    let marked=0;paint.count=0;
@@ -38,10 +41,11 @@ export function createSignals(scene,Geo){
      box(0,off,3,.18,6,.18,0x283239);box(1,(off+2)/2,5.93,off-1.8,.16,.16,0x283239);
      box(2,2,5.17,.72,1.55,.15,0xe6ad27);box(3,2,5.17,.55,1.39,.34,0x14191f);
      for(let k=0;k<3;k++)put(lamps,i*3+k,x+dz*2+dx*.18,5.59-k*.42,z-dx*2+dz*.18,angle,1,1,1,0x171d1e);
-     heads.push({j,axis:a.axis});
+     heads.push({j,axis:a.axis,x:x+dz*off,z:z-dx*off,radius:.13,kind:'signal pole'});
     }
     if(heads.length>=count&&marked>=count*2)break;
    }
+   props.splice(poleStart,0,...heads);
    steel.count=heads.length*4;lamps.count=heads.length*3;
    paint.instanceMatrix.needsUpdate=true;
    steel.instanceMatrix.needsUpdate=lamps.instanceMatrix.needsUpdate=true;
