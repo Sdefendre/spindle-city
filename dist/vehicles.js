@@ -23,7 +23,7 @@ export function makeModelY(city){
  box(1.45,.30,.08,pearl,0,.77,-2.32);box(1.42,.25,.08,pearl,0,.72,2.28);
  // Current Model Y cues: narrow front light bar, black glass canopy and full-width rear lighting.
  box(1.55,.045,.035,lamp,0,.90,2.28);for(let side of [-1,1])box(.28,.09,.025,trim,side*.61,.72,2.31);box(1.24,.1,.03,trim,0,.64,2.31);box(1.56,.06,.035,red,0,1.00,-2.34);box(1.5,.12,.035,trim,0,.92,-2.35);box(1.67,.07,.2,trim,0,1.18,-1.95);box(.43,.13,.025,trim,0,.73,-2.36);
- let ca=document.createElement('canvas');ca.width=256;ca.height=64;let c=ca.getContext('2d');c.fillStyle='#a8b2b7';c.font='600 32px sans-serif';c.textAlign='center';c.fillText('T E S L A',128,43);let tx=new T.CanvasTexture(ca);tx.colorSpace=T.SRGBColorSpace;const badge=new T.Mesh(new T.PlaneGeometry(.7,.175),new T.MeshBasicMaterial({map:tx,transparent:true,side:T.DoubleSide}));badge.position.set(0,1.12,-2.347);badge.rotation.y=Math.PI;bodyGroup.add(badge);
+ bodyMaterial.name='body';pearl.name='body';red.name='rear_lights';
  // Procedural body stays as the instant fallback; the licensed 2021 GLB replaces it when decoded.
  const fallback=[...root.children];
  // Detailed body attitude: tilt the GLB's Body node about the same root-frame pivot.
