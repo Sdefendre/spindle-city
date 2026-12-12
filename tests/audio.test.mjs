@@ -4,7 +4,7 @@ import {cityBed,drivingSound,createDrivingAudio} from '../dist/audio.js';
 
 test('unlock, mute, master and effects levels share one graph; interrupted audio waits for a gesture',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});
- const fetch=globalThis.fetch;let created=0,notes=0,targets=0;
+ const fetch=globalThis.fetch,oscillators=[];let created=0,notes=0,targets=0;
  const param=()=>({setTargetAtTime(v){targets++;this.value=v},setValueAtTime(){},exponentialRampToValueAtTime(){},linearRampToValueAtTime(){}});
  globalThis.AudioContext=class {
   constructor(){created++;this.state='suspended';this.currentTime=0;this.sampleRate=8000}
@@ -15,20 +15,24 @@ test('unlock, mute, master and effects levels share one graph; interrupted audio
   createDynamicsCompressor(){return {...this.createGain(),threshold:{},knee:{},ratio:{}}}
   createBiquadFilter(){return {...this.createGain(),frequency:param()}}
   createBufferSource(){return {...this.createGain(),start(){}}}
-  createOscillator(){return {...this.createGain(),frequency:param(),start(){notes++},stop(){}}}
+  createOscillator(){return {...this.createGain(),frequency:param(),start(){notes++;oscillators.push(this)},stop(){}}}
  };
  globalThis.fetch=async()=>{throw new Error('recordings offline')};
  t.after(()=>{delete globalThis.AudioContext;globalThis.fetch=fetch});
  const audio=createDrivingAudio();audio.setActive(true);assert.equal(created,0);
  await audio.unlock();const bus=audio.effects,ctx=bus.context;
  audio.setMix({master:.5,music:.4,sfx:.2});assert.equal(bus.gain.value,.2);assert.equal(bus.to.gain.value,.325);
+ const start=oscillators.length;audio.event('horn');
+ const horn=oscillators.slice(start);
+ assert.deepEqual(horn.map(o=>o.frequency.value),[345,432]);
+ assert.ok(horn.every(o=>o.to.to===bus),'both horn notes use the effects mixer, not music or master');
  audio.update({driving:true,speed:12,lateral:9});const first=notes;
  const steady=targets;ctx.currentTime+=.016;
  audio.update({driving:true,speed:12,lateral:9});
  assert.equal(targets,steady,'unchanged targets keep ramping without new automation');
  audio.update({driving:true,speed:13,lateral:9});assert.ok(targets>steady);
  audio.setMuted(true);assert.equal(bus.to.gain.value,0);ctx.currentTime+=10;
- audio.update({driving:true});assert.equal(notes,first);
+ audio.event('horn');audio.update({driving:true});assert.equal(notes,first);
  audio.setMuted(false);ctx.state='interrupted';assert.equal(audio.ready,false);
  audio.update({driving:true});assert.equal(notes,first);
  await audio.unlock();audio.update({driving:true});assert.ok(notes>first);assert.equal(created,1);
