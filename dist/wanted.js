@@ -147,19 +147,21 @@ export function initWanted(g){
  }
 
  // ---------- siren (WebAudio wail/yelp), distance attenuated, respects mute
- const siren=(()=>{let ctx=null,master,lfo,lfoGain,o1,o2,mode='',idle=0;
-  function ensure(){if(ctx)return ctx.resume?.().catch(()=>{});const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)return;ctx=new AC();
+ const siren=(()=>{let ctx=null,master,lfo,lfoGain,o1,o2,mode='';
+  function ensure(bus){ctx=bus.context;
    master=ctx.createGain();master.gain.value=0;const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=2600;const comp=ctx.createDynamicsCompressor();comp.threshold.value=-18;
    o1=ctx.createOscillator();o1.type='sawtooth';o2=ctx.createOscillator();o2.type='square';const g2=ctx.createGain();g2.gain.value=.25;
    lfo=ctx.createOscillator();lfoGain=ctx.createGain();lfo.connect(lfoGain);lfoGain.connect(o1.frequency);lfoGain.connect(o2.frequency);
-   o1.connect(f);o2.connect(g2).connect(f);f.connect(master).connect(comp).connect(ctx.destination);
-   o1.start();o2.start();lfo.start();setMode('wail');ctx.resume?.().catch(()=>{})}
+   o1.connect(f);o2.connect(g2).connect(f);f.connect(master).connect(comp).connect(bus);
+   o1.start();o2.start();lfo.start();setMode('wail')}
   function setMode(m){if(!ctx||m===mode)return;mode=m;const now=ctx.currentTime;
    if(m==='wail'){lfo.type='sine';lfo.frequency.setValueAtTime(.3,now);lfoGain.gain.setValueAtTime(330,now);o1.frequency.setValueAtTime(930,now);o2.frequency.setValueAtTime(934,now)}
    else{lfo.type='triangle';lfo.frequency.setValueAtTime(3.4,now);lfoGain.gain.setValueAtTime(300,now);o1.frequency.setValueAtTime(1050,now);o2.frequency.setValueAtTime(1054,now)}}
-  for(const ev of ['pointerdown','keydown','touchend'])addEventListener(ev,ensure,{passive:true});
-  return {update(level,m,dt){if(!ctx)return;if(level>0){idle=0;if(ctx.state==='suspended')ctx.resume().catch(()=>{})}else if((idle+=dt)>3&&ctx.state==='running'){ctx.suspend().catch(()=>{});}
-   setMode(m);master.gain.setTargetAtTime(level*.11,ctx.currentTime,.12)},get ctx(){return ctx}};
+  return {update(level,m){
+   if(!ctx&&level>0&&g.audio.effects)ensure(g.audio.effects);
+   if(!ctx||ctx.state!=='running')return;
+   setMode(m);master.gain.setTargetAtTime(level*.11,ctx.currentTime,.12);
+  }};
  })();
 
  // ---------- HUD: star row under the explore panel (top-right)

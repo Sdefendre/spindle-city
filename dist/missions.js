@@ -7,6 +7,7 @@ import {startRun,stepRun,objectiveInfo,createProgress,completeMission,serializeP
 import {buildMissions} from './mission-data.js';
 import {planRoadRoute} from './route-planner.js';
 import {navOverlays} from './fsd-view.js';
+import {tone} from './radio.js';
 
 const REASONS={timer:'Out of time',abandoned:'You left the vehicle behind',vehicle:'The vehicle was wrecked'};
 const COLORS={start:'#ffc23d',objective:'#3fd0ff',waypoint:'#b58cff'};
@@ -71,11 +72,10 @@ export function initMissions(g,extras){
  }
 
  // ---- sound: short synthesized cues, muted when the game's sound is off
- let ac=null;
  function chime(notes,type='triangle',gain=.07){
-  try{if(localStorage.getItem('tesla-city-sound')==='off')return}catch{}
-  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
-   const t0=ac.currentTime;notes.forEach((f,i)=>{const o=ac.createOscillator(),v=ac.createGain(),t=t0+i*.11;o.type=type;o.frequency.value=f;v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(gain,t+.02);v.gain.exponentialRampToValueAtTime(.0001,t+.32);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+.35)})}catch{}
+  const bus=g.audio.effects;if(!bus||g.audio.muted)return;
+  const now=bus.context.currentTime;
+  notes.forEach((f,i)=>tone(bus,now+i*.11,f,.32,gain,type,f,.02));
  }
 
  // ---- world markers: cheap unlit, fog-free open cylinders plus a ground ring
