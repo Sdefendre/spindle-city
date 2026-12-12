@@ -29,7 +29,7 @@ export function startLane(c,edge,pos,random){
 
 // Reserve the box only as the lead vehicle enters it. Once committed, finish
 // crossing even if the phase changes. The next driver must wait for clearance.
-export function junctionRoom(c,cars,time,dt){
+export function junctionRoom(c,cars,time,dt,vehicle){
  // Never hold the whole group indefinitely behind a stationary obstacle.
  if(c.waiting>4&&c.clear<=.25)c.pass=null;
  let left=-c.pos;
@@ -44,7 +44,7 @@ export function junctionRoom(c,cars,time,dt){
   const room=(left-j.half-stopOffset)/1.5;
   const light=aspect(j,e.axis,time);
   if(room<.4&&c.v<.15)c.stopped+=dt;
-  const occupied=cars.some(o=>o!==c&&(!o.parked&&o.pass===j.group||j.group.some(box=>
+  const occupied=cars.some(o=>o!==c&&(!o.parked||o===vehicle)&&(o.pass===j.group||j.group.some(box=>
    Math.abs(o.x-box.x)<box.half+3&&Math.hypot(o.x-box.x,o.y-box.y)<box.half+3)));
   if(!mayEnter(light,occupied,c.stopped))return Math.max(0,room);
   if(!c.pass&&room<=.8&&c.clear>.25){

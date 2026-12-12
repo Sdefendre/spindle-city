@@ -21,7 +21,7 @@ export function updateTraffic(Geo,cars,player,vehicle,dt,people=[],time=0,honk){
   for(const p of people)if(!p.knocked&&p.c.root.visible)test(p.x,p.y,1.65,4,'walker');
   c.clear=clear;
   if(c.path){
-   const stop=junctionRoom(c,cars,time,step);
+   const stop=junctionRoom(c,cars,time,step,vehicle);
    if(stop<clear){c.clear=stop;blocker='junction'}
   }
   c.blocker=blocker;

@@ -55,6 +55,13 @@ test('perpendicular approaches never share green, with amber and clearance',()=>
  }
  assert.equal(states.size,3);
 });
+test('a parked wreck only blocks its own lane, but the occupied car holds the box',()=>{
+ for(const [y,occupied,passes] of [[-10,false,true],[2.4,false,false],[-10,true,false]]){
+  const c=driver(-80,0),parked={x:0,y,parked:true,destroyed:true};
+  for(let n=0;n<600;n++)updateTraffic({},[c,parked],occupied?parked:{x:-40,y:20},occupied?parked:null,1/60,[],0);
+  assert.equal(c.x>0,passes);
+ }
+});
 test('green still yields to occupants and minor roads require a full stop',()=>{
  assert.equal(mayEnter('green',false,0),true);assert.equal(mayEnter('green',true,10),false);
  for(const color of ['red','amber'])assert.equal(mayEnter(color,false,10),false);
