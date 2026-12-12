@@ -1,4 +1,4 @@
-// First choice is the default. The same lists drive the pause UI and validate saves.
+// First choice is the default unless an explicit fourth field is supplied.
 const KEY='spindle-settings-v1';
 export const fields={
  quality:['Quality',['auto','high','balanced','mobile']],
@@ -6,7 +6,7 @@ export const fields={
  shadows:['Shadows',['auto','on','off']],
  post:['Post-processing',['on','off']],
  distance:['Draw distance',['auto',350,500,700,900,1200],' m'],
- fov:['Field of view',[68,72,76,80,85,90,55,60,64],'°'],
+ fov:['Field of view',[55,60,64,68,72,76,80,85,90],'°',68],
  shake:['Camera shake',['on','off']],
  invert:['Invert Y',['off','on']],
  units:['Speed units',['mph','km/h']],
@@ -67,7 +67,7 @@ export function loadSettings(storage){
   data=raw?JSON.parse(raw):{quality:storage.getItem('tesla-city-graphics')};
  }catch{}
  const prefs={};
- for(const [key,[,choices]] of Object.entries(fields))prefs[key]=choices.includes(data?.[key])?data[key]:choices[0];
+ for(const [key,[,choices,,fallback=choices[0]]] of Object.entries(fields))prefs[key]=choices.includes(data?.[key])?data[key]:fallback;
  prefs.bindings=restoreBindings(data?.bindings);
  return prefs;
 }

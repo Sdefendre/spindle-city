@@ -19,6 +19,10 @@ export function initSettings(city,presentation,driveFeel,coarse,audio){
  const key=action=>keyName(prefs.bindings[action]);
  const hints=[...document.querySelectorAll('.keyhelp kbd,#mapButton kbd')].map(el=>[el,el.textContent.toLowerCase().split(' ')]);
  let drops=0,tier,showPerf=new URLSearchParams(location.search).has('perf')||prefs.perf==='on';
+ function intro(){
+  $('loadStatus').textContent=`${['w','a','s','d'].map(key).join(' ')} move · Drag to look · ${key('shift')} run · ${key('v')} change view`;
+  $('introKeys').textContent=`${key('e')} to drive · ${key('m')} map · Mobile: left stick moves, drag right to look`;
+ }
  function apply(){
   const options=renderOptions(prefs,coarse,drops,devicePixelRatio||1);
   if(tier!==options.tier){
@@ -42,6 +46,7 @@ export function initSettings(city,presentation,driveFeel,coarse,audio){
  }
  function change(key,value){
   prefs[key]=value;
+  if(key==='bindings')intro();
   if(key==='quality'){drops=0;meter=frameMeter()}
   if(key==='perf')showPerf=value==='on';
   $('saveStatus').textContent=saveSettings(storage,prefs)?'Saved on this device':'Session only · storage unavailable';
@@ -85,7 +90,7 @@ export function initSettings(city,presentation,driveFeel,coarse,audio){
   }
  },true);
  return {
-  prefs,key,input:k=>mappedKey(prefs.bindings,k),
+  prefs,key,intro,input:k=>mappedKey(prefs.bindings,k),
   get tier(){return tier},
   get lookY(){return prefs.invert==='on'?-1:1},
   speed:v=>speedValue(v,prefs.units)+' '+prefs.units.toUpperCase(),

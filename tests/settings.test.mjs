@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {bindKey,restoreBindings,mappedKey,keyName,soundCaption,loadSettings,saveSettings,renderOptions,frameMeter,speedValue} from '../dist/settings-core.js';
+import {fields,bindKey,restoreBindings,mappedKey,keyName,soundCaption,loadSettings,saveSettings,renderOptions,frameMeter,speedValue} from '../dist/settings-core.js';
+
+test('FOV steps in order without changing the default',()=>{
+ assert.deepEqual(fields.fov[1],[...fields.fov[1]].sort((a,b)=>a-b));
+ assert.equal(loadSettings(null).fov,68);
+});
 
 test('preferences round trip, migrate the previous preset and reject corrupt values',()=>{
  const store=new Map([['tesla-city-graphics','balanced']]);
