@@ -1,6 +1,6 @@
 # Graphics and driving comparison
 
-Before: `5052a906b318b1b33a036e50c9cffdd6341efce5` (main). After screenshots and timings: `b75816750c8789151fce1d688a402553311ffc80`. This revision contains the [recaptured images](after/) and [raw intervals](raf-intervals.json). All 12 original Before images are unchanged. Both served `dist` directories were verified file by file against the corresponding Git blobs.
+Before: `5052a906b318b1b33a036e50c9cffdd6341efce5` (main). After screenshots and timings: `b75816750c8789151fce1d688a402553311ffc80`. [Recaptured evidence and interval data](https://github.com/Sdefendre/spindle-city/tree/bdda7176950ce1843f1e6aabfad092badeef982e/docs/evidence/graphics-feel) are pinned to `bdda7176950ce1843f1e6aabfad092badeef982e`. All 12 original Before images are unchanged. Both served `dist` directories were verified file by file against the corresponding Git blobs.
 
 ## Replay
 
