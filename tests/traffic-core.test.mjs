@@ -2,7 +2,7 @@ import test from 'node:test';
 import {startLane} from '../dist/lanes.js';
 import {updateTraffic} from '../dist/traffic.js';
 import assert from 'node:assert/strict';
-import {network,aspect,mayEnter,walkReaction,density,chooseExit} from '../dist/traffic-core.js';
+import {network,aspect,mayEnter,walkReaction,density,chooseExit,curbWait} from '../dist/traffic-core.js';
 
 const street=(name,p,oneway='no')=>({name,p,oneway,width:21,drive:true,type:'tertiary'});
 const east=street('Dock',[[-80,0],[0,0],[80,0]],'yes'),south=street('Hill',[[0,-80],[0,0],[0,80]]);
@@ -50,6 +50,12 @@ test('green still yields to occupants and minor roads require a full stop',()=>{
 });
 test('walkers flee fast cars and high heat, not normal driving',()=>{
  assert.equal(walkReaction(6,6,0),false);assert.ok(walkReaction(9,-14,0));assert.ok(walkReaction(20,0,3));assert.ok(!walkReaction(90,30,5));
+});
+test('curb waits on red or approaching traffic, never stops mid-crossing',()=>{
+ const p={direction:1,pos:68},zones=[{j,axis:0,pos:80}];
+ assert.ok(curbWait(p,zones,[],11));assert.equal(curbWait(p,zones,[],2),false);
+ assert.ok(curbWait(p,zones,[{velocity:12,x:0,y:-25,heading:0}],2));
+ p.pos=74;assert.equal(curbWait(p,zones,[],11),false);
 });
 test('preset budgets scale independently of input device',()=>{
  for(const key of ['cars','people','heads'])assert.ok(density.mobile[key]<density.balanced[key]&&density.balanced[key]<density.high[key]);

@@ -136,7 +136,7 @@ Everything runs client-side. There is no backend, no account and no telemetry.
 | `driving.js` | Fixed-step bicycle model and swept-box collision, in metres. |
 | `player-car.js` | Adapter between `driving.js` and map units; builds the per-city collision world. |
 | `drive-feel.js` | Chase camera, FOV, body roll, brake lights and impact shake. |
-| `traffic.js` | Ambient traffic easing, lane offset and stopping rules. |
+| `traffic.js`, `lanes.js`, `traffic-core.js`, `signals.js` | Directed lane following, signals, crossings and yielding. Ambient budgets (cars / walkers / signal heads): high 45 / 24 / 40, balanced 28 / 16 / 24, mobile 16 / 10 / 12. Auto selects mobile on coarse pointers and high otherwise. Parked and police vehicles are separate. |
 | `presentation.js` | Post pass: MSAA, contact AO, optics, tonemapping, vignette and the night lamp pass. |
 | `extras.js` | Day/night cycle, GPS ribbon, courier jobs, cash and the time skip. |
 | `audio.js` | WebAudio synthesis and licensed clips, one context, bounded voices. |

@@ -1,3 +1,4 @@
+import {network,walkReaction,curbWait,density} from './traffic-core.js';
 import {makeCharacter} from './character.js';
 
 // Kept intentionally lightweight: detailed NPCs can later replace individual
@@ -8,7 +9,7 @@ const CLOSE_VIEW_RADIUS=180;
 const RECYCLE_RADIUS=660;
 const LOCAL_CROWD=8;
 const RECYCLE_INTERVAL=3.5;
-const MAX_PEDESTRIANS=24;
+const MAX_PEDESTRIANS=density.high.people;
 
 const CIVILIANS=[
  {jacket:'#263d58',shirt:'#e3ded1',pants:'#27313a',shoes:'#d8d9d4',sole:'#9ba3a5',skin:'#75452d',hair:'#161514',beard:'#2a1a14',hairStyle:'short',scale:.90},
@@ -57,17 +58,26 @@ function defaultFactory(scene,person){return makeCharacter(scene,{detail:false,v
 export function createPedestrians(scene,Geo,random=Math.random){
  const rand=typeof random==='function'?random:Math.random;
  const allEligibleRoutes=eligibleRoutes(Geo),routes=selectRoutes(Geo,rand,allEligibleRoutes);
- const pedestrians=[];
+ const pedestrians=[],resting=[],zones=new Map();
+ for(const [road,nodes] of network(Geo).crossings){
+  let pos=0;const stops=[];
+  for(const [i,[x,y]] of road.p.entries()){
+   if(i)pos+=Math.hypot(x-road.p[i-1][0],y-road.p[i-1][1]);
+   const j=nodes.get(`${Math.round(x*10)},${Math.round(y*10)}`);
+   if(j)stops.push({pos,j,axis:j.arms.find(a=>a.road===road).axis});
+  }
+  zones.set(road,stops);
+ }
  const CLEAR_R=1.35,CLEAR_D=CLEAR_R*.71;
  function sidewalkClear(x,y){
   if(!Number.isFinite(x)||!Number.isFinite(y))return false;
   return ![[0,0],[CLEAR_R,0],[-CLEAR_R,0],[0,CLEAR_R],[0,-CLEAR_R],[CLEAR_D,CLEAR_D],[-CLEAR_D,CLEAR_D],[CLEAR_D,-CLEAR_D],[-CLEAR_D,-CLEAR_D]].some(([dx,dy])=>Geo.blocked(x+dx,y+dy));
  }
- function findSidewalkPos(route,point,preferredSide){
+ function findSidewalkPos(route,point,preferredSide,fixed=false){
   const hw=route.width/2;
   for(const extra of [1.45,1.05,1.95]){
    const offset=hw+extra;
-   for(const side of [preferredSide,-preferredSide]){
+   for(const side of fixed?[preferredSide]:[preferredSide,-preferredSide]){
     const x=point.x-Math.sin(point.angle)*offset*side,y=point.y+Math.cos(point.angle)*offset*side;
     if(sidewalkClear(x,y))return{x,y,side};
    }
@@ -88,9 +98,11 @@ export function createPedestrians(scene,Geo,random=Math.random){
  }
 
  function place(person,point=Geo.routePoint(person.route,person.pos)){
-  const clear=findSidewalkPos(person.route,point,person.side);
+  const clear=findSidewalkPos(person.route,point,person.side,true);
   if(!clear)return null;
-  person.side=clear.side;person.x=clear.x;person.y=clear.y;return point;
+  const dx=clear.x-person.x,dy=clear.y-person.y,d=Math.hypot(dx,dy);
+  const fraction=person.c.root.visible&&d>0?Math.min(1,person.step/d):1;
+  person.x+=dx*fraction;person.y+=dy*fraction;return point;
  }
 
  function suitablePlacement(player,minDistance,maxDistance,initial=false,forward=false){
@@ -122,7 +134,10 @@ export function createPedestrians(scene,Geo,random=Math.random){
   }
  }
 
- function update(phase,dt,player){
+ function update(phase,dt,player,cars=[],vehicle=null,stars=0,tier='high'){
+  const limit=density[tier].people;
+  while(pedestrians.length>limit){const p=pedestrians.pop();p.c.root.visible=false;resting.push(p)}
+  while(pedestrians.length<limit&&resting.length)pedestrians.push(resting.pop());
   const step=Number.isFinite(dt)&&dt>0?Math.min(dt,.1):0;
   if(!initialized){seedLocalCrowd(player);initialized=true}
   recycleTimer+=step;
@@ -136,9 +151,19 @@ export function createPedestrians(scene,Geo,random=Math.random){
   }
   for(const person of pedestrians){
    if(person.knocked){person.c.root.visible=false;continue;}
-   const pause=(phase+person.pauseOffset)%person.pauseCycle<person.pauseDuration;
+   const dx=person.x-player.x,dy=person.y-player.y;
+   const danger=walkReaction(Math.hypot(dx,dy)*WORLD_SCALE,vehicle?.velocity||0,stars);
+   if(danger&&!person.flee){
+    const a=Geo.routePoint(person.route,person.pos).angle;
+    person.direction=dx*Math.cos(a)+dy*Math.sin(a)>0?1:-1;
+   }
+   person.flee=danger?1.6:Math.max(0,(person.flee||0)-step);
+   const running=person.flee>0,stops=zones.get(person.route);
+   const crossing=stops?.some(s=>Math.abs(person.pos-s.pos)<=s.j.half+.6);
+   const pause=curbWait(person,stops,cars,phase)||!running&&!crossing&&(phase+person.pauseOffset)%person.pauseCycle<person.pauseDuration;
+   const prev=person.pos;person.step=(running?4.6:person.speed)*step*1.5;
    if(!pause){
-    person.pos+=person.direction*person.speed*step*1.5;
+    person.pos+=person.direction*person.step;
     const maxLen=person.routeLen||routeLength(person.route);
     if(person.pos<=2){person.pos=2;person.direction=1}
     else if(person.pos>=maxLen-2){person.pos=Math.max(2,maxLen-2);person.direction=-1}
@@ -147,14 +172,16 @@ export function createPedestrians(scene,Geo,random=Math.random){
    // Most walkers are offscreen. Avoid the more expensive building/water path
    // test until their road segment is close enough to matter.
    if(roadDistance>ACTIVE_RADIUS+person.route.width/2+3){person.c.root.visible=false;continue}
-   const point=place(person,roadPoint),near=point&&Math.hypot(person.x-player.x,person.y-player.y)<ACTIVE_RADIUS;
+   let point=place(person,roadPoint);
+   if(!point){person.direction*=-1;person.pos=prev;point=place(person)}
+   const near=point&&Math.hypot(person.x-player.x,person.y-player.y)<ACTIVE_RADIUS;
    person.c.root.visible=!!near;
    if(!near)continue;
    const wx=person.x*WORLD_SCALE,wz=person.y*WORLD_SCALE;
    if(!Number.isFinite(wx)||!Number.isFinite(wz)){person.c.root.visible=false;continue}
    person.c.root.position.set(wx,.05,wz);
    person.c.root.rotation.y=(person.direction>0?Math.PI/2:-Math.PI/2)-point.angle;
-   person.c.update(phase+person.gaitOffset,!pause,false);
+   person.c.update(phase+person.gaitOffset,!pause,running&&!pause);
   }
  }
 

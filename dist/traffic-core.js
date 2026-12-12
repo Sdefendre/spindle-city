@@ -48,4 +48,19 @@ export function aspect(j,axis,seconds){
  return t<9?'green':t<10?'amber':'red';
 }
 export const mayEnter=(color,occupied,stopped)=>!occupied&&(color==='green'||color==='stop'&&stopped>=.75);
+// A walker already in the road should finish crossing, never freeze in a lane.
+export function curbWait(person,crossings,cars,time){
+ if(!crossings)return false;
+ for(const {j,pos,axis} of crossings){
+  const distance=(pos-person.pos)*person.direction-j.half;
+  if(distance<.6||distance>2)continue;
+  if(j.signal&&aspect(j,axis,time)!=='green')return true;
+  for(const c of cars){
+   const speed=c.velocity??c.v??0;if(Math.abs(speed)<2)continue;
+   const dx=j.x-c.x,dy=j.y-c.y;
+   if(dx*dx+dy*dy<(j.half+Math.abs(speed)*2.4)**2&&(dx*Math.sin(c.heading)+dy*Math.cos(c.heading))*speed>0)return true;
+  }
+ }
+ return false;
+}
 export const walkReaction=(metres,speed,stars)=>metres<32&&stars>=2||metres<14&&Math.abs(speed)>9;
