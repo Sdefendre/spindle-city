@@ -57,6 +57,7 @@ More screenshots and clips live in [`docs/evidence/`](docs/evidence/).
 | `Space` | — | hard brake; steer at speed to slide |
 | `E` | get into the nearby car, inspect a landmark | step out |
 | `V` | third person ↔ first person | chase camera ↔ cockpit |
+| `Q` (hold) | | look back |
 | `M` | open or close the map | open or close the map |
 | `F` | open the map to pick an auto-drive destination | start or cancel auto drive |
 | `G` | cycle the GPS target through the city's landmarks | same |
@@ -74,6 +75,7 @@ Pause to change graphics, camera, speed units, volume, reduced motion, HUD contr
 | --- | --- |
 | Left stick | walk or steer |
 | Drag the scene | look around |
+| View button | tap to change view, hold to look back in a car |
 | `GO` (hold) | accelerate |
 | `BRAKE` (hold) | brake; steer at speed to slide; stop first, then `D`/`R` to change direction |
 | `BOOST` (hold) | boost |
@@ -89,6 +91,7 @@ The game accepts only the W3C `standard` mapping (Xbox and PlayStation layouts i
 | Left stick | walk or steer |
 | Right stick | look (the car camera stops auto-following for 1.5 s) |
 | RT / R2 | accelerate |
+| LB / L1 | hold to look back in a car |
 | LT / L2 | brake; squeeze fully and steer at speed to slide; hold once stopped to reverse |
 | A / ✕ | interact, enter or exit the car, confirm in menus |
 | B / ○ | close or back |

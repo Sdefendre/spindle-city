@@ -23,7 +23,7 @@ export function initSettings(city,presentation,driveFeel,coarse,audio){
   if(prefs.captions==='off')$('soundCaption').textContent='';
   for(const action of Object.keys(actions))keyControls[action].value=prefs.bindings[action];
   for(const [el,list] of hints)if(list[0]!=='drag')el.textContent=list.map(key).join(' ');
-  $('view').title='Change camera view ('+key('v')+')';
+  $('view').title='Change view ('+key('v')+') · Hold to look back ('+key('q')+')';
   $('autoButton').title='Choose an auto-drive destination ('+key('f')+')';
   controls.post.disabled=tier==='mobile';
   controls.post.value=tier==='mobile'?'off':prefs.post;

@@ -27,7 +27,7 @@ export function createPadState(){return{index:null,id:'',prev:{},needsNeutral:tr
 /** Block all output until every stick, trigger and button is released. */
 export function requireNeutral(state){state.needsNeutral=true;state.reverse=false;state.sprint=false}
 
-function emptyFrame(){const pressed={};for(const n of EDGE_NAMES)pressed[n]=false;return{status:'none',id:'',connected:false,disconnected:false,gated:false,move:{x:0,y:0},look:{x:0,y:0},throttle:0,brake:0,reverse:0,sprint:false,pressed,driveInput:false}}
+function emptyFrame(){const pressed={};for(const n of EDGE_NAMES)pressed[n]=false;return{status:'none',id:'',connected:false,disconnected:false,gated:false,lookBack:false,move:{x:0,y:0},look:{x:0,y:0},throttle:0,brake:0,reverse:0,sprint:false,pressed,driveInput:false}}
 
 /**
  * Read one frame. `pads` is a fresh getPads() result; `speed` is the signed
@@ -56,7 +56,7 @@ export function readPad(state,pads,{speed=0}={}){
   state.needsNeutral=false;return out;
  }
  for(const n of EDGE_NAMES)out.pressed[n]=held[n]&&!state.prev[n];state.prev=held;
- out.move=move;out.look=look;out.throttle=rt;
+ out.move=move;out.look=look;out.lookBack=isPressed(b[BUTTON.lookBack]);out.throttle=rt;
  // Brake while rolling forward; once stopped, LT latches into reverse until released.
  if(!lt)state.reverse=false;else if(!state.reverse&&speed<=STOP_SPEED)state.reverse=true;
  if(state.reverse)out.reverse=lt;else out.brake=lt;

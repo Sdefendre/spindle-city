@@ -4,6 +4,22 @@ import * as T from './vendor/three.module.js';
 // prefers-reduced-motion disables the FOV change and the shake.
 const clamp=T.MathUtils.clamp,damp=T.MathUtils.damp;
 export const TOP_SPEED=27,HARD_HIT=8,SHAKE_HIT=1.5;
+// Tap to switch cameras as before; hold the same control for a rear view.
+export function bindView(button,changeView,driving,now=()=>performance.now()){
+ let start=null,consume=false;
+ const held=()=>start!==null&&now()-start>=250;
+ button.onpointerdown=e=>{
+  consume=false;
+  if(e.button!==0||!driving())return;
+  button.setPointerCapture(e.pointerId);start=now();
+ };
+ button.onpointerup=()=>{consume=held();start=null};
+ button.onpointercancel=button.onlostpointercapture=()=>{start=null};
+ button.oncontextmenu=e=>{if(start!==null)e.preventDefault()};
+ button.onclick=e=>{if(!consume||!e.detail)changeView();consume=false};
+ return held;
+}
+
 export function createDriveFeel(camera){
  const query=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');let motion='system';
  const reduced=()=>motion==='on'||motion==='system'&&!!query?.matches;
@@ -23,11 +39,13 @@ export function createDriveFeel(camera){
   // Returns extra chase distance (metres) for the third-person driving camera.
   chase(dt,{driving,thirdPerson,speed,snap}){
    const h=Number.isFinite(dt)&&dt>0?Math.min(dt,.1):0;
-   const target=driving&&thirdPerson?clamp(Math.abs(speed||0)/TOP_SPEED,0,1):0;
-   speedFrac=!driving||snap?target:damp(speedFrac,target,2.5,h);if(speedFrac<.002)speedFrac=0;
-   const fov=reduced()?baseFov:baseFov+10*speedFrac;
+   const target=driving&&thirdPerson&&!reduced()?clamp(Math.abs(speed||0)/TOP_SPEED,0,1):0;
+   speedFrac=!driving||snap||reduced()?target:damp(speedFrac,target,target>speedFrac?4.5:3,h);
+   if(speedFrac<.002)speedFrac=0;
+   const fov=baseFov+speedFrac*(8+3*speedFrac);
    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
-   return speedFrac*2.2},
+   return speedFrac*1.35},
+  follow(dt,driving){return 1-Math.exp(-(driving?14-5*speedFrac:9)*dt)},
   // Call after positioning the camera.
   end(dt){const h=Number.isFinite(dt)&&dt>0?Math.min(dt,.1):0;clock+=h;if(shake<.003){shake=0;return}if(reduced()){shake=0;return}
    offset.set(Math.sin(clock*47)*shake,Math.sin(clock*61+1.3)*shake*.6,Math.sin(clock*53+2.1)*shake);camera.position.add(offset);shake*=Math.exp(-7*h)}

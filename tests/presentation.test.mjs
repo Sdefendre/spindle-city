@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DirectionalLight,PerspectiveCamera,Scene} from '../dist/vendor/three.module.js';
 import {makePresentation} from '../dist/presentation.js';
-import {createDriveFeel} from '../dist/drive-feel.js';
+import {createDriveFeel,bindView} from '../dist/drive-feel.js';
 import {loadSettings,renderOptions} from '../dist/settings-core.js';
 
 test('tier changes update the same camera and bypass all post draws on mobile and off',t=>{
@@ -25,6 +25,28 @@ test('tier changes update the same camera and bypass all post draws on mobile an
  calls.length=0;
  presentation.setQuality(renderOptions({...prefs,post:'off'},false,0,1),sun);
  presentation.render(0);assert.deepEqual(calls,['scene']);assert.equal(renderer.toneMappingExposure,1.2);
+});
+
+test('holding the view button looks back without switching cameras on release',()=>{
+ let time=0,clicks=0;
+ const button={setPointerCapture(){}},held=bindView(button,()=>clicks++,()=>true,()=>time);
+ button.onpointerdown({button:0});time=100;assert.equal(held(),false);
+ button.onpointerup();button.onclick({detail:1});assert.equal(clicks,1);
+ button.onpointerdown({button:0});time=400;assert.equal(held(),true);
+ button.onpointerup();button.onlostpointercapture();button.onclick({detail:1});
+ assert.equal(held(),false);assert.equal(clicks,1);
+ button.onpointerdown({button:0});button.onpointercancel();time=1000;assert.equal(held(),false);
+ button.onclick({detail:0});assert.equal(clicks,2);
+});
+test('speed adds bounded chase lag; damping is stable across frame rates',()=>{
+ const feel=createDriveFeel(new PerspectiveCamera());
+ const idle=feel.follow(.02,true);
+ assert.equal(feel.chase(.02,{driving:true,thirdPerson:true,speed:40,snap:true}),1.35);
+ assert.ok(feel.follow(.02,true)<idle);
+ for(const driving of [true,false]){
+  const full=feel.follow(.02,driving),half=feel.follow(.01,driving);
+  assert.ok(Math.abs(full-(1-(1-half)**2))<1e-8);
+ }
 });
 
 test('body pitch follows weight transfer while reset clears lean and slide',()=>{
