@@ -11,7 +11,7 @@ import {network,aspect,mayEnter,walkReaction,density,chooseExit,curbWait} from '
 
 const street=(name,p,oneway='no')=>({name,p,oneway,width:21,drive:true,type:'tertiary',tunnel:'no'});
 const east=street('Dock',[[-80,0],[0,0],[80,0]],'yes'),south=street('Hill',[[0,-80],[0,0],[0,80]]);
-const roads=network({roads:[east,south]});
+const roads=network({roads:[east,south,street('Quay',[[80,0],[200,0]])]});
 const [j]=roads.junctions;
 function driver(x,y,roll=0){
  const c={root:{userData:{}},cruise:12};
@@ -81,6 +81,16 @@ test('mid-road intersections link only legal directions, including turns',()=>{
  assert.equal(chooseExit(edge,0).to.x,80);
  assert.notEqual(chooseExit(edge,.95).to.y,0);
  assert.ok(!roads.edges.some(e=>e.to.x===-80));
+});
+test('ambient cars neither spawn on nor turn into a one-way dead end',()=>{
+ const map={roads:[east,south,street('Pier',[[80,0],[180,0],[290,0]],'yes')],blocked:()=>false};
+ const edge=network(map).edges.find(e=>e.from.x===-80);
+ assert.notEqual(chooseExit(edge,0).to.y,0,'turn before the entire dead-end chain');
+ let seed=1;const cars=[];
+ const fleet=createFleet(map,cars,()=>({root:{}}),()=>((seed=seed*16807%2147483647)/2147483647));
+ fleet({x:0,y:0},'mobile',0);
+ assert.ok(cars.length>0);
+ assert.ok(cars.every(c=>c.path.every(e=>e.to.x<=0)));
 });
 test('perpendicular approaches never share green, with amber and clearance',()=>{
  const states=new Set();for(let i=0;i<260;i++){

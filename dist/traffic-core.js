@@ -6,6 +6,7 @@ export function nearestFirst(actors,player){
  return actors.sort((a,b)=>distance(a)-distance(b));
 }
 const cache=new WeakMap();
+const usable=e=>e.dx!=null&&!e.deadEnd;
 // Map units beyond the box: 5.2 m stopping gap + 1.45 setback, and rear clearance.
 export const stopOffset=5.2*1.5+1.45,exitOffset=5;
 // Map units, not metres. Arms point out of the junction, including on one-way streets.
@@ -60,12 +61,21 @@ export function network(Geo){
    if(arm.incoming)arm.incoming.axis=arm.axis;
   }
  }
- const result={edges,junctions,crossings};cache.set(Geo,result);return result;
+ // Propagate one-way sinks back through shape points once per map. Keep
+ // the graph intact for player routes, crossings and legal U-turns.
+ let changed;
+ do{
+  changed=false;
+  for(const e of edges)if(!e.deadEnd&&!e.to.edges.some(usable)){
+   e.deadEnd=true;changed=true;
+  }
+ }while(changed);
+ const result={edges:edges.filter(usable),junctions,crossings};cache.set(Geo,result);return result;
 }
 
 export function chooseExit(edge,roll){
- const ways=edge.to.edges.filter(e=>e.dx!=null&&e.to!==edge.from);
- if(!ways.length)return edge.to.edges.find(e=>e.to===edge.from&&e.dx!=null);
+ const ways=edge.to.edges.filter(e=>usable(e)&&e.to!==edge.from);
+ if(!ways.length)return edge.to.edges.find(e=>e.to===edge.from&&usable(e));
  const dot=e=>e.dx*edge.dx+e.dy*edge.dy;
  ways.sort((a,b)=>dot(b)-dot(a));
  return ways.length===1||roll<.65?ways[0]:ways[1+Math.floor((roll-.65)/.35*(ways.length-1))];
