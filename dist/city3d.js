@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.js';
 import {addArchitecture} from './architecture.js';
+import {makeSky} from './sky.js';
 import {HDRLoader} from './vendor/HDRLoader.js';
 import {addStreetDetail} from './street-detail.js';
 export {T};
@@ -18,9 +19,13 @@ export function buildCity(canvas,geo=window.Geo){
  const texLoader=new T.TextureLoader();function surfaceTexture(name,color=true){let t=texLoader.load('assets/materials/'+name);if(color)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t}const asphaltTexture=surfaceTexture('asphalt-color.jpg'),cementTexture=surfaceTexture('sidewalk-color.jpg'),asphaltNormal=mobile?null:surfaceTexture('asphalt-normal.jpg',false),asphaltRough=mobile?null:surfaceTexture('asphalt-rough.jpg',false),sidewalkNormal=mobile?null:surfaceTexture('sidewalk-normal.jpg',false),sidewalkRough=mobile?null:surfaceTexture('sidewalk-rough.jpg',false);
  // A restrained ripple texture for the river and harbor; pavement is never used for water.
  const waterCanvas=document.createElement('canvas');waterCanvas.width=waterCanvas.height=256;const waterContext=waterCanvas.getContext('2d');waterContext.fillStyle='#d3e2e1';waterContext.fillRect(0,0,256,256);let waterSeed=901;for(let i=0;i<420;i++){waterSeed=(waterSeed*1664525+1013904223)>>>0;const x=waterSeed%256;waterSeed=(waterSeed*1664525+1013904223)>>>0;const y=waterSeed%256;waterContext.fillStyle=i%3?'rgba(89,129,137,.08)':'rgba(255,255,255,.18)';waterContext.fillRect(x,y,5+(waterSeed%20),1)}const waterTexture=new T.CanvasTexture(waterCanvas);waterTexture.colorSpace=T.SRGBColorSpace;waterTexture.wrapS=waterTexture.wrapT=T.RepeatWrapping;waterTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
- const skyCanvas=document.createElement('canvas');skyCanvas.width=2048;skyCanvas.height=1024;let sky=skyCanvas.getContext('2d'),gradient=sky.createLinearGradient(0,0,0,1024);gradient.addColorStop(0,'#4573a8');gradient.addColorStop(.34,'#93b6d4');gradient.addColorStop(.49,'#d4e1ec');gradient.addColorStop(.54,'#c5cfd4');gradient.addColorStop(1,'#737874');sky.fillStyle=gradient;sky.fillRect(0,0,2048,1024);let skyTexture=new T.CanvasTexture(skyCanvas);skyTexture.mapping=T.EquirectangularReflectionMapping;skyTexture.colorSpace=T.SRGBColorSpace;scene.background=skyTexture;scene.fog=new T.Fog('#c9d8e7',170,740);
- scene.environmentIntensity=.84;scene.backgroundIntensity=.94;
- const pmrem=new T.PMREMGenerator(renderer);new HDRLoader().load('assets/materials/daylight.hdr',hdr=>{hdr.mapping=T.EquirectangularReflectionMapping;scene.environment=pmrem.fromEquirectangular(hdr).texture;scene.background=hdr;scene.backgroundBlurriness=.006;skyTexture.dispose();pmrem.dispose()});
+ const sky=makeSky(scene);scene.environmentIntensity=.84;
+ const pmrem=new T.PMREMGenerator(renderer);
+ new HDRLoader().load('assets/materials/daylight.hdr',hdr=>{
+  hdr.mapping=T.EquirectangularReflectionMapping;
+  scene.environment=pmrem.fromEquirectangular(hdr).texture;
+  sky.panorama.value=hdr;pmrem.dispose();
+ });
  function tri(b,a,c,d,col,uv=[[0,0],[1,0],[0,1]]){b.p.push(...a,...c,...d);for(let i=0;i<3;i++){b.col.push(col.r,col.g,col.b);b.uv.push(...uv[i])}}
  function quad(b,a,c,d,e,col,u=1,v=1){tri(b,a,c,d,col,[[0,0],[u,0],[u,v]]);tri(b,a,d,e,col,[[0,0],[u,v],[0,v]])}
  // Road, sidewalk and park surfaces retain the source map coordinates.

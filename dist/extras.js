@@ -3,6 +3,7 @@
 // Self-contained: play3d.js passes in a context object and this module hooks
 // the presentation render call, so it needs no other changes to the game loop.
 // Map coordinates are 1.5 units per metre; world = map * S.
+import {solarCycle} from './sky.js';
 import {planRoadRoute} from './route-planner.js';
 import {setText} from './hud.js';
 
@@ -14,7 +15,7 @@ export function initExtras(g){
  try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
  const gy=(x,z)=>Geo.groundY?Geo.groundY(x,z):0;
  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}};
- const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
  // ---- Cash and GPS share the objective column.
  const chip=document.createElement('div');chip.id='extrasHud';
@@ -160,17 +161,17 @@ export function initExtras(g){
  const hemiLights=scene.children.filter(o=>o.isHemisphereLight);
  const ambLights=scene.children.filter(o=>o.isAmbientLight).map(o=>({o,base:o.intensity}));
  const base={
-  sun:4.15,
+  moon:new T.Color('#93b7ef'),
   daySun:new T.Color('#fff5e4'),
-  goldenSun:new T.Color('#ffb266'),
+  goldenSun:new T.Color('#ffa052'),
   daySky:new T.Color('#b6d8f8'),
   goldenSky:new T.Color('#ecc298'),
-  nightSky:new T.Color('#1d2d4a'),
+  nightSky:new T.Color('#50638c'),
   dayGround:new T.Color('#6a6357'),
   nightGround:new T.Color('#101520'),
   dayFog:new T.Color('#b9cde0'),
   goldenFog:new T.Color('#d8bea4'),
-  nightFog:new T.Color('#0c1422'),
+  nightFog:new T.Color('#202f4a'),
   dayHorizon:new T.Color('#dce8f2'),
   goldenHorizon:new T.Color('#f0c8a0'),
  };
@@ -179,20 +180,14 @@ export function initExtras(g){
  const tmpSkyRefl=new T.Color();
 
  // Soft-feathered automotive headlight beam at night
- const lamp=new T.SpotLight('#fff3dc',0,56,0.64,0.92,1.75);lamp.castShadow=false;scene.add(lamp,lamp.target);
+ const lamp=new T.SpotLight('#fff2d8',0,56,.46,.68,1.75);lamp.castShadow=false;scene.add(lamp,lamp.target);
 
  function applySky(){
-  const elev=Math.sin((st.hour-6)/12*Math.PI);
-  const d=clamp((elev+0.12)/0.34,0,1);
-  const day=d*d*(3-2*d);
-  const low=1-clamp(Math.abs(elev)/0.44,0,1);
-  const night=1-day;
-
-  // Physically grounded coastal sun arc: East in morning -> South at noon -> WSW over Mount Hope Bay
-  const hourAngle=((st.hour-12)/6)*(Math.PI*0.44);
-  const sunPitch=day>0.05?clamp(0.28+Math.max(0,elev)*0.84,0.28,1.12):0.42;
-  const horiz=Math.cos(sunPitch);
-  tmpSunDir.set(-Math.sin(hourAngle)*horiz,Math.sin(sunPitch),Math.cos(hourAngle)*horiz*0.82-0.28).normalize();
+  const {x,y,z,day,low,intensity,exposure}=solarCycle(st.hour),night=1-day;
+  const sky=g.city.sky;
+  sky.sunPath.value.set(x,y,z);sky.day.value=day;sky.gold.value=low*(1-night*night);
+  tmpSunDir.copy(sky.sunPath.value);
+  if(y<0)tmpSunDir.negate();
 
   // Texel-snapped sun target keeps directional shadows rock-solid while driving
   const tx=Math.round(sun.target.position.x*4)/4;
@@ -201,21 +196,22 @@ export function initExtras(g){
   sun.target.position.set(tx,ty,tz);
   sun.position.set(tx+tmpSunDir.x*125,ty+tmpSunDir.y*125,tz+tmpSunDir.z*125);
 
-  sun.intensity=base.sun*day;
-  sun.color.copy(base.daySun).lerp(base.goldenSun,low*0.76);
+  sun.intensity=intensity;
+  sun.color.copy(base.daySun).lerp(base.goldenSun,low).lerp(base.moon,night);
 
   for(const h of hemiLights){
    h.color.copy(base.daySky).lerp(base.goldenSky,low*0.48*day).lerp(base.nightSky,night);
    h.groundColor.copy(base.dayGround).lerp(base.nightGround,night);
-   h.intensity=0.72*(0.20+0.80*day);
+   h.intensity=.46+.26*day;
   }
   for(const l of ambLights)l.o.intensity=l.base*(0.18+0.82*day);
 
   scene.environmentIntensity=0.66*(0.14+0.86*day);
-  scene.backgroundIntensity=0.92*(0.06+0.94*day);
+  g.city.glass.emissiveIntensity=night;
 
   if(scene.fog){
-   scene.fog.color.copy(base.dayFog).lerp(base.goldenFog,low*0.42*day).lerp(base.nightFog,night);
+   scene.fog.color.copy(base.dayFog).lerp(base.goldenFog,low*.88).lerp(base.nightFog,night);
+   sky.horizon.value.copy(scene.fog.color);
    scene.fog.far=g.city.camera.far*(0.65+0.35*day);
    scene.fog.near=scene.fog.far*.22;
   }
@@ -240,17 +236,18 @@ export function initExtras(g){
    horizonColor:tmpHorizon,
    sunColor:sun.color,
    sunDir:tmpSunDir,
-   exposure:1.06*(0.88+0.12*day),
+   exposure,
    dayFactor:day,
   });
   if(g.lampHeadMat)g.lampHeadMat.emissiveIntensity=0.2+2.8*night;
 
   const v=g.vehicle;
-  lamp.intensity=v&&day<0.45?165*night:0;
+  lamp.visible=!!v&&g.quality==='high'&&night>.01;
+  lamp.intensity=lamp.visible?1850*night:0;
   if(v&&lamp.intensity){
    const fx=Math.sin(v.heading),fz=Math.cos(v.heading),gh=gy(v.x*S,v.y*S);
-   lamp.position.set(v.x*S+fx*2.05,0.88+gh,v.y*S+fz*2.05);
-   lamp.target.position.set(v.x*S+fx*36,gh-0.15,v.y*S+fz*36);
+   lamp.position.set(v.x*S+fx*2.4,.92+gh,v.y*S+fz*2.4);
+   lamp.target.position.set(v.x*S+fx*19,gh-.25,v.y*S+fz*19);
   }
   const h=Math.floor(st.hour),m=Math.floor((st.hour-h)*60);
   setText($('time'),String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'));
