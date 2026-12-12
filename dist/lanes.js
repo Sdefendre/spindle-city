@@ -23,13 +23,14 @@ export function followLane(c){
  c.route=e.road;
 }
 export function startLane(c,edge,pos,random){
- Object.assign(c,{path:[edge],prev:null,pos,random,pass:null,stopped:0,waiting:0,v:0});
+ Object.assign(c,{path:[edge],prev:null,pos,random,pass:null,blocker:null,junctionBlocker:null,stopped:0,waiting:0,v:0});
  extend(c);followLane(c);
 }
 
 // Reserve the box only as the lead vehicle enters it. Once committed, finish
 // crossing even if the phase changes. The next driver must wait for clearance.
 export function junctionRoom(c,cars,time,dt,vehicle){
+ c.junctionBlocker=null;
  // Never hold the whole group indefinitely behind a stationary obstacle.
  if(c.waiting>4&&c.clear<=.25)c.pass=null;
  let left=-c.pos;
@@ -44,8 +45,11 @@ export function junctionRoom(c,cars,time,dt,vehicle){
   const room=(left-j.half-stopOffset)/1.5;
   const light=aspect(j,e.axis,time);
   if(room<.4&&c.v<.15)c.stopped+=dt;
-  // Don't scan the fleet at a red light or while serving a stop sign.
-  if(!mayEnter(light,false,c.stopped)||occupied(j.group,c,cars,vehicle))return Math.max(0,room);
+  // Track the actual occupant for a stopped queue even across opposite
+  // signal phases. A cycle can waive occupancy, never a red or a stop.
+  const go=mayEnter(light,false,c.stopped);
+  if(go||room<.4&&c.waiting>2)c.junctionBlocker=occupied(j.group,c,cars,vehicle);
+  if(!go||c.junctionBlocker)return Math.max(0,room);
   // Passing the new stop line transfers the one reservation immediately,
   // even if the tail is finishing its clearance of the preceding box.
   if(room<=.8&&c.clear>.25){
@@ -62,9 +66,22 @@ function occupied(group,driver,cars,vehicle){
   for(const box of group){
    const dx=car.x-box.x,dy=car.y-box.y,r=box.half+3;
    if(car.pass!==group&&dx*dx+dy*dy>=r*r)continue;
-   if(!(car.waiting>4&&behindParked(car,vehicle,cars.length)))return true;
+   if(car===vehicle||!car.waiting)return car;
+   if(car.waiting>4&&behindParked(car,vehicle,cars.length))break;
+   if(!waitsOn(car,driver,cars.length))return car;
    break;
   }
+ }
+ return null;
+}
+
+// Break only a cycle back to this driver. Traffic's physical gap check
+// still applies, and unrelated cycles are bounded by the fleet size.
+function waitsOn(car,driver,limit){
+ for(let i=0;i<limit;i++){
+  car=car.blocker==='junction'?car.junctionBlocker:car.blocker;
+  if(car===driver)return true;
+  if(!car?.waiting||car.parked)break;
  }
  return false;
 }

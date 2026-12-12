@@ -40,6 +40,31 @@ test('a lead car hands its reservation directly to the next independent box',()=
  junctionRoom(c,[c],0,1/60,null);
  assert.equal(c.pass,j.group);assert.ok(c.releaseIn>20);
 });
+test('a turning queue cannot lock out the driver it needs to move',()=>{
+ const lead=driver(-80,0);lead.pos=60;lead.clear=Infinity;
+ const rear={x:40,y:0,waiting:2,blocker:lead},turn={x:0,y:0,waiting:2,blocker:rear};
+ const cars=[lead,rear,turn];
+ rear.blocker=turn; // An unrelated loop must still occupy the box.
+ assert.ok(Number.isFinite(junctionRoom(lead,cars,0,1/60,null)));
+ rear.blocker=lead;
+ assert.equal(junctionRoom(lead,cars,0,1/60,null),Infinity);
+ assert.equal(lead.pass,j.group);
+});
+test('a wait cycle through two signals breaks on green, never on red',()=>{
+ const lead=driver(-80,0);lead.pos=60;lead.clear=Infinity;lead.waiting=3;
+ const other=driver(-80,0);other.pos=60;other.waiting=3;other.clear=Infinity;
+ const adjacent={...j,x:40,group:[{x:40,y:0,half:11}]};
+ other.path=[{...other.path[0],junction:adjacent}];
+ other.x=0;other.y=0;lead.pass=adjacent.group;
+ const cars=[lead,other];
+ // At the downstream red, the upstream reservation is also in the way.
+ other.blocker='junction';
+ assert.ok(Number.isFinite(junctionRoom(other,cars,11,1/60,null)));
+ assert.equal(other.junctionBlocker,lead);
+ assert.ok(Number.isFinite(junctionRoom(lead,cars,11,1/60,null)));
+ assert.equal(junctionRoom(lead,cars,0,1/60,null),Infinity);
+ assert.equal(lead.pass,j.group);
+});
 test('a short connector shares one reservation and phase across shape points',()=>{
  const net=network({roads:[street('Main',[[-130,0],[0,0],[7,0],[17,0],[150,0]]),south,street('Side',[[17,-90],[17,0],[17,90]])]});
  const [a,b]=net.junctions;
