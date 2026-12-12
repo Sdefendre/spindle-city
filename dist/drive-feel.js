@@ -6,8 +6,9 @@ const clamp=T.MathUtils.clamp,damp=T.MathUtils.damp;
 export const TOP_SPEED=27,HARD_HIT=8,SHAKE_HIT=1.5;
 export function createDriveFeel(camera){
  const query=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');let reduce=!!query?.matches;query?.addEventListener?.('change',e=>{reduce=e.matches});
- const baseFov=camera.fov,offset=new T.Vector3();let speedFrac=0,shake=0,clock=0;
+ let baseFov=camera.fov,shakeOn=true;const offset=new T.Vector3();let speedFrac=0,shake=0,clock=0;
  return {
+  configure(prefs){baseFov=prefs.fov;shakeOn=prefs.shake==='on';if(!shakeOn)shake=0},
   get reducedMotion(){return reduce},
   // Body attitude and lights for the car the player is in. v.drive comes from play3d.
   updateCar(v,dt){const h=Number.isFinite(dt)&&dt>0?Math.min(dt,.1):0,d=v.drive||{},u=v.root.userData;
@@ -15,7 +16,7 @@ export function createDriveFeel(camera){
    v.roll=damp(v.roll||0,clamp((d.lateral||0)*.003,-.045,.045),6,h);
    u.setTilt?.(v.pitch,v.roll);u.setBrake?.(d.braking||d.reversing?1:0)},
   resetCar(v){if(!v)return;v.drive=null;v.pitch=v.roll=0;v.root.userData.setTilt?.(0,0);v.root.userData.setBrake?.(0)},
-  impact(speed){if(reduce||!Number.isFinite(speed)||speed<SHAKE_HIT)return;shake=Math.max(shake,Math.min(.4,(speed-SHAKE_HIT)*.028+.05))},
+  impact(speed){if(!shakeOn||reduce||!Number.isFinite(speed)||speed<SHAKE_HIT)return;shake=Math.max(shake,Math.min(.4,(speed-SHAKE_HIT)*.028+.05))},
   // Call before positioning the camera: removes last frame's shake so smoothing stays clean.
   begin(){camera.position.sub(offset);offset.set(0,0,0)},
   // Returns extra chase distance (metres) for the third-person driving camera.

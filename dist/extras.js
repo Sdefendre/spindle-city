@@ -137,6 +137,8 @@ export function initExtras(g){
      float fogFactor=smoothstep(uFogNear,uFogFar,dist);
      col=mix(col,uFogColor,clamp(fogFactor,0.0,1.0));
      gl_FragColor=vec4(col,1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
     }
    `,
   });
@@ -214,8 +216,8 @@ export function initExtras(g){
 
   if(scene.fog){
    scene.fog.color.copy(base.dayFog).lerp(base.goldenFog,low*0.42*day).lerp(base.nightFog,night);
-   scene.fog.near=220*(0.62+0.38*day);
-   scene.fog.far=980*(0.62+0.38*day);
+   scene.fog.far=g.city.camera.far*(0.65+0.35*day);
+   scene.fog.near=scene.fog.far*.22;
   }
 
   tmpHorizon.copy(base.dayHorizon).lerp(base.goldenHorizon,low*0.58*day).lerp(base.nightFog,night);

@@ -10,6 +10,7 @@ export const fields={
  shake:['Camera shake',['on','off']],
  invert:['Invert Y',['off','on']],
  units:['Speed units',['mph','km/h']],
+ perf:['Frame stats · F3',['off','on']],
 };
 export function loadSettings(storage){
  let data;

@@ -6,16 +6,16 @@ import * as T from './vendor/three.module.js';
 // adding HalfFloat HDR, calibrated ACES filmic tone mapping, coastal Rayleigh/Mie
 // atmospheric haze (`setAtmosphere`), and dual-ring soft-knee HDR bloom.
 const PRESETS={
- high:{ao:1,optics:1,ratio:2,samples:4,adaptive:false,maxLamps:32},
- balanced:{ao:.5,optics:.6,ratio:1.5,samples:2,adaptive:false,maxLamps:16},
- mobile:{ao:0,optics:0,ratio:1.25,samples:2,adaptive:true,maxLamps:8},
+ high:{ao:1,optics:1,samples:4,maxLamps:32,shadowSize:4096},
+ balanced:{ao:.5,optics:.6,samples:2,maxLamps:16,shadowSize:2048},
+ mobile:{shadowSize:1024},
 };
-const MIN_RATIO=.85,WINDOW=120,MAX_LAMPS=32,LAMP_RANGE_SQ=140*140;
+const MAX_LAMPS=32,LAMP_RANGE_SQ=140*140;
 
 export function makePresentation(renderer,scene,camera){
  const lightsDisabled=typeof location!=='undefined'&&new URLSearchParams(location.search).get('lights')==='off';
  const size=new T.Vector2();
- const isHalfFloatOk=renderer.capabilities.isWebGL2;
+ const isHalfFloatOk=renderer.extensions.has('EXT_color_buffer_float');
  const target=new T.WebGLRenderTarget(1,1,{
   samples:4,
   minFilter:T.LinearFilter,
@@ -27,7 +27,6 @@ export function makePresentation(renderer,scene,camera){
  target.depthTexture.format=T.DepthFormat;
 
  const sunDirWorld=new T.Vector3(-0.48,0.68,-0.55).normalize();
- const sunDirView=new T.Vector3();
 
  const uniforms={
   colorTex:{value:target.texture},
@@ -257,17 +256,17 @@ void main(){
 }`
  });
 
+ let preset=PRESETS.high,post=false;
  const passScene=new T.Scene(),passCamera=new T.Camera();
  passScene.add(new T.Mesh(new T.PlaneGeometry(2,2),mat));
  function resize(){
+  if(!post)return;
   renderer.getDrawingBufferSize(size);
   target.setSize(size.x,size.y);
   uniforms.resolution.value.copy(size);
   uniforms.inverseProjection.value=camera.projectionMatrixInverse;
  }
- resize();addEventListener('resize',resize);
-
- let preset=PRESETS.high,ratio=renderer.getPixelRatio(),lastTime=0,acc=0,frames=0,good=0,need=5;
+ addEventListener('resize',resize);
  let allLamps=[];
  const nearIdx=new Int32Array(MAX_LAMPS),nearDist=new Float32Array(MAX_LAMPS),camPos=new T.Vector3();
  function updateLamps(){
@@ -300,18 +299,6 @@ void main(){
   uniforms.lampCount.value=count;
  }
 
- const cap=()=>Math.min(devicePixelRatio||1,preset.ratio);
- function adapt(time){
-  const dt=time-lastTime;lastTime=time;
-  if(!preset.adaptive)return;
-  if(dt<=0||dt>.25){acc=frames=0;return}
-  acc+=dt;if(++frames<WINDOW)return;
-  const avg=acc/frames,top=cap(),floor=Math.min(top,MIN_RATIO);acc=frames=0;
-  if(avg>1/42&&ratio>floor){ratio=Math.max(floor,ratio-.15);good=0;need=Math.min(need*2,40);renderer.setPixelRatio(ratio)}
-  else if(avg<1/55&&ratio<top){if(++good>=need){ratio=Math.min(top,ratio+.1);good=0;renderer.setPixelRatio(ratio)}}
-  else good=0;
- }
-
  return{
   setAtmosphere(opts={}){
    if(opts.fogColor)uniforms.fogColor.value.copy(opts.fogColor);
@@ -322,16 +309,19 @@ void main(){
    if(typeof opts.dayFactor==='number')uniforms.dayFactor.value=opts.dayFactor;
   },
   render(time){
-   adapt(time);
+   if(!post){
+    renderer.toneMappingExposure=uniforms.exposure.value;
+    renderer.render(scene,camera);
+    return;
+   }
    renderer.getDrawingBufferSize(size);
    if(target.width!==size.x||target.height!==size.y)resize();
    uniforms.time.value=time;
    uniforms.inverseProjection.value=camera.projectionMatrixInverse;
-   sunDirView.copy(sunDirWorld).transformDirection(camera.matrixWorldInverse).normalize();
-   uniforms.sunDirView.value.copy(sunDirView);
    if(scene.fog?.color)uniforms.fogColor.value.copy(scene.fog.color);
    renderer.setRenderTarget(target);
    renderer.render(scene,camera);
+   uniforms.sunDirView.value.copy(sunDirWorld).transformDirection(camera.matrixWorldInverse);
    updateLamps();
    renderer.setRenderTarget(null);
    renderer.render(passScene,passCamera);
@@ -342,13 +332,23 @@ void main(){
   setNight(v){
    uniforms.night.value=Math.max(0,Math.min(1,Number(v)||0));
   },
-  setQuality(mode){
-   preset=PRESETS[mode]||PRESETS.high;
+  setQuality({tier,ratio,far,shadows,post:enabled},sun){
+   preset=PRESETS[tier];
+   const shadow=sun.shadow;
+   if(shadow.mapSize.x!==preset.shadowSize||!shadows){
+    shadow.map?.dispose();shadow.map=null;
+    shadow.mapSize.setScalar(preset.shadowSize);
+   }
+   renderer.shadowMap.enabled=sun.castShadow=shadows;
+   if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
+   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
+   if(post&&!enabled)target.dispose();
+   post=enabled;
+   if(!post)return;
    uniforms.quality.value=preset.ao;
    uniforms.optics.value=preset.optics;
-   acc=frames=good=0;need=5;ratio=cap();
    if(target.samples!==preset.samples){target.samples=preset.samples;target.dispose()}
-   renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight);resize();
+   resize();
   }
  };
 }
