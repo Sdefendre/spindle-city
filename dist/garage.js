@@ -31,18 +31,18 @@ function smoke({T,scene,S}){
  const ctx=canvas.getContext('2d'),fade=ctx.createRadialGradient(32,32,1,32,32,32);
  fade.addColorStop(0,'#fff');fade.addColorStop(.5,'#ffffff96');fade.addColorStop(1,'#ffffff00');
  ctx.fillStyle=fade;ctx.fillRect(0,0,64,64);
- const map=new T.CanvasTexture(canvas),puffs=[];
+ const map=new T.CanvasTexture(canvas),puffs=[],limits={mobile:4,balanced:7,high:10};
  return (v,t,tier)=>{
-  const count=v&&v.health<=35?({mobile:4,balanced:7,high:10})[tier]:0;
+  const count=v&&v.health<=35?limits[tier]:0;
   while(puffs.length<count){
    const puff=new T.Sprite(new T.SpriteMaterial({map,color:0x343238,transparent:true,depthWrite:false}));scene.add(puff);puffs.push(puff);
   }
-  puffs.forEach((p,i)=>{
-   p.visible=i<count;if(!p.visible)return;
+  for(let i=0;i<puffs.length;i++){
+   const p=puffs[i];p.visible=i<count;if(!p.visible)continue;
    const a=(t*.52+i/count)%1,drift=1.75-a*(.7+Math.abs(v.velocity||0)*.28);
    p.position.set(v.x*S+Math.sin(v.heading)*drift+a*Math.sin(i+t),1+a*4,v.y*S+Math.cos(v.heading)*drift+a*.65);
    p.scale.setScalar(.65+2.5*a);p.material.opacity=(v.destroyed?.95:.75)*(1-a);
-  });
+  }
  };
 }
 

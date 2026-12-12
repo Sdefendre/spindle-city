@@ -29,7 +29,7 @@ try{city=buildCity(canvas,Geo)}catch(e){$('play').disabled=true;$('play').textCo
 const {renderer,scene,camera,sun}=city,character=makeDetailedCharacter(scene),mini=$('mini').getContext('2d'),S=1/1.5,KEY=config.id==='fall-river'?'spindle-city-real-map-v2':'spindle-city-real-map-v3:'+config.id;
 const presentation=makePresentation(renderer,scene,camera),cockpit=makeCockpit(scene,camera),playerDriving=createPlayerDriving(Geo,city),driveFeel=createDriveFeel(camera);let lastHardHit=-9;
 presentation.setLamps(city.propColliders.filter(p=>p.kind==='lamp post').map(p=>({x:p.x,y:5.85,z:p.z})));
-const audioEngine=createDrivingAudio(toast);let soundOn=true,mapStreet=false,mapPreview=null,touchThrottle=0,touchBrake=0,touchReverse=false,touchBoost=0,mapDrawTime=0;
+const audioEngine=createDrivingAudio(toast),honk=()=>audioEngine.event('horn');let soundOn=true,mapStreet=false,mapPreview=null,touchThrottle=0,touchBrake=0,touchReverse=false,touchBoost=0,mapDrawTime=0;
 try{soundOn=localStorage.getItem('tesla-city-sound')!=='off'}catch{}audioEngine.setMuted(!soundOn);
 let graphicsMode='auto';try{graphicsMode=localStorage.getItem('tesla-city-graphics')||'auto'}catch{}
 presentation.setQuality(graphicsMode==='auto'?(isMobile?'mobile':'high'):graphicsMode);$('graphicsPreset').value=graphicsMode;
@@ -162,7 +162,7 @@ function update(dt){phase+=dt;elapsed+=dt;for(let u of city.waterSurfaces||[])u.
  character.root.position.set(player.x*S,.08,player.y*S);character.root.rotation.y=player.heading;character.update(phase,moving,running);
  extrasContext.garage.update(phase);
  const tier=extrasContext.quality;fleet(player,tier,dt,vehicle);signals(player,phase,tier);
- updateTraffic(Geo,cars,player,vehicle,dt,crowd.pedestrians,phase,()=>audioEngine.event('horn'));for(let c of cars){c.root.position.set(c.x*S,.08,c.y*S);c.root.rotation.y=c.heading}
+ updateTraffic(Geo,cars,player,vehicle,dt,crowd.pedestrians,phase,honk);for(let c of cars){c.root.position.set(c.x*S,.08,c.y*S);c.root.rotation.y=c.heading}
  crowd.update(phase,dt,player,cars,vehicle,extrasContext.wanted?.state.stars,tier);const humanImpact=pedestrianPhysics.update(dt,vehicle,crowd.pedestrians,player);if(humanImpact){driveFeel.impact(humanImpact*.4);audioEngine.event('impact',humanImpact*.5)}
  const trafficNear=cars.filter(c=>c!==vehicle&&!c.parked).reduce((best,c)=>Math.min(best,Math.hypot((c.x-player.x)*S,(c.y-player.y)*S)),100);audioEngine.update({speed:vehicle?.velocity||0,throttle:forward,lateral:vehicle?.drive?.lateral||0,driving:!!vehicle,walking:!vehicle&&moving,running,nearTraffic:Math.max(0,1-trafficNear/35),inside:firstPerson&&!!vehicle,quality:extrasContext.quality,hour:extrasContext.extras?.state.hour,roadType:currentRoadType,rough:roughSurface,electric:!!vehicle?.model,dt});
  nearest=null;for(const p of places){let d=Math.hypot(player.x-p.x,player.y-p.y);p.marker.rotation.y=phase;p.marker.position.y=2.7+Math.sin(phase*2)*.15;if(d<28){nearest=p;if(!found.has(p.name)){found.add(p.name);save();refresh();toast(found.size===places.length?'Every landmark discovered. Keep exploring!':p.name+' discovered · '+found.size+' / '+places.length)}}}

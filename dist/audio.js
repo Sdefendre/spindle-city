@@ -87,7 +87,7 @@ export function createDrivingAudio(notify=()=>{}){
  function event(name,strength=1){if(!ctx||!active||muted||!unlocked)return;if(name==='horn'){
    for(const hz of [345,432]){
     const {source,g}=oscillator('triangle',hz),t=ctx.currentTime;
-    g.gain.linearRampToValueAtTime(.07,t+.025);g.gain.setValueAtTime(.07,t+.19);g.gain.linearRampToValueAtTime(0,t+.23);source.stop(t+.24);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.07,t+.025);g.gain.setValueAtTime(.07,t+.19);g.gain.linearRampToValueAtTime(0,t+.23);source.stop(t+.24);
    }
    return;
   }
