@@ -1,6 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cityBed,drivingSound} from '../dist/audio.js';
+import {cityBed,drivingSound,createDrivingAudio} from '../dist/audio.js';
+
+test('unlock, mute, master and effects levels share one graph; interrupted audio waits for a gesture',async t=>{
+ const fetch=globalThis.fetch;let created=0,notes=0;
+ const param=()=>({setTargetAtTime(v){this.value=v},setValueAtTime(){},exponentialRampToValueAtTime(){},linearRampToValueAtTime(){}});
+ globalThis.AudioContext=class {
+  constructor(){created++;this.state='suspended';this.currentTime=0;this.sampleRate=8000}
+  resume(){this.state='running'}
+  createGain(){return {context:this,gain:param(),connect(to){this.to=to;return to}}}
+  createBuffer(){return {getChannelData:()=>new Float32Array(1)}}
+  createDynamicsCompressor(){return {...this.createGain(),threshold:{},knee:{},ratio:{}}}
+  createBiquadFilter(){return {...this.createGain(),frequency:param()}}
+  createBufferSource(){return {...this.createGain(),start(){}}}
+  createOscillator(){return {...this.createGain(),frequency:param(),start(){notes++},stop(){}}}
+ };
+ globalThis.fetch=async()=>{throw new Error('recordings offline')};
+ t.after(()=>{delete globalThis.AudioContext;globalThis.fetch=fetch});
+ const audio=createDrivingAudio();audio.setActive(true);assert.equal(created,0);
+ await audio.unlock();const bus=audio.effects,ctx=bus.context;
+ audio.setMix({master:.5,music:.4,sfx:.2});assert.equal(bus.gain.value,.2);assert.equal(bus.to.gain.value,.325);
+ audio.update({driving:true,speed:12,lateral:9});const first=notes;
+ audio.setMuted(true);assert.equal(bus.to.gain.value,0);ctx.currentTime+=10;
+ audio.update({driving:true});assert.equal(notes,first);
+ audio.setMuted(false);ctx.state='interrupted';assert.equal(audio.ready,false);
+ audio.update({driving:true});assert.equal(notes,first);
+ await audio.unlock();audio.update({driving:true});assert.ok(notes>first);assert.equal(created,1);
+ audio.setActive(false);assert.equal(bus.to.gain.value,0);
+});
 
 test('load and speed raise the rev; the SUV and ordinary cars have distinct idle and pitch',()=>{
  for(const electric of [false,true]){
