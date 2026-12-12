@@ -55,10 +55,10 @@ export function junctionRoom(c,cars,time,dt,vehicle){
  return c.path.length<64&&left<85?Math.max(0,left/1.5):Infinity;
 }
 
-export function createFleet(Geo,cars,make,random){
+export function createFleet(Geo,cars,make,random,finish){
  const streets=network(Geo).edges.filter(e=>e.cost>36&&e.road.name);
  const fleet=[],pool=[];
- let timer=0,near=[],px=Infinity,py=Infinity;
+ let allocated=0,timer=0,near=[],px=Infinity,py=Infinity;
  function spawn(c,player,initial){
   if(Math.hypot(px-player.x,py-player.y)>100){
    px=player.x;py=player.y;
@@ -73,16 +73,33 @@ export function createFleet(Geo,cars,make,random){
   }
   return false;
  }
- return (player,tier,dt)=>{
-  const count=(density[tier]||density.high).cars;
+ function poolCar(c){
+  cars.splice(cars.indexOf(c),1);c.root.visible=false;pool.push(c);
+ }
+ return (player,tier,dt,vehicle)=>{
   for(let i=fleet.length-1;i>=0;i--)if(fleet[i].parked){fleet[i].pass=null;fleet.splice(i,1)}
-  while(fleet.length>count){const c=fleet.pop();cars.splice(cars.indexOf(c),1);c.root.visible=false;pool.push(c)}
-  while(fleet.length<count){
-   const c=pool.pop()||{...make(fleet.length),cruise:8+random()*6};
+  const sweep=(timer-=dt)<=0;
+  if(sweep){
+   timer=.6;
+   for(let i=cars.length-1;i>=0;i--){
+    const c=cars[i];
+    if(!c.parked||!c.spec||c===vehicle||Math.hypot(c.x-player.x,c.y-player.y)<=250)continue;
+    poolCar(c);
+    Object.assign(c,{parked:false,health:100,damageTotal:0,destroyed:false,paint:0,
+     drive:null,hitVehicle:null,velocity:undefined,braking:false,blocker:null,pass:null});
+    c.root.userData?.setBrake?.(0);finish?.(c);
+   }
+  }
+  const count=(density[tier]||density.high).cars;
+  while(fleet.length>count)poolCar(fleet.pop());
+  // Keep a small reserve for nearby swaps without allocating forever if
+  // every car is parked in one block. Reuse distant cars first.
+  while(fleet.length<count&&(pool.length||allocated<count+4)){
+   const c=pool.pop()||{...make(allocated++),cruise:8+random()*6};
    if(!spawn(c,player,!dt)){c.root.visible=false;pool.push(c);break}
    c.root.visible=true;fleet.push(c);cars.push(c);
   }
-  if((timer-=dt)>0)return;timer=.6;
+  if(!sweep)return;
   const far=fleet.find(c=>Math.hypot(c.x-player.x,c.y-player.y)>620||c.waiting>15&&Math.hypot(c.x-player.x,c.y-player.y)>220);
   if(far)spawn(far,player,false);
  };

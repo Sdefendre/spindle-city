@@ -2,7 +2,7 @@ import {hit,repairCost,service} from './vehicle-core.js';
 import {navOverlays} from './fsd-view.js';
 
 const paints=[null,'#237995','#bc4435','#f4b843'];
-function finish(car){
+export function finish(car){
  const root=car.root,u=root.userData,health=car.health??100;
  const tint=m=>{
   m.userData.factory??=m.color.clone();

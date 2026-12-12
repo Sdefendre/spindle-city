@@ -1,7 +1,8 @@
 import test from 'node:test';
 import {startLane,createFleet} from '../dist/lanes.js';
 import {createSignals} from '../dist/signals.js';
-import {Scene} from '../dist/vendor/three.module.js';
+import {Scene,MeshStandardMaterial} from '../dist/vendor/three.module.js';
+import {finish} from '../dist/garage.js';
 import {updateTraffic} from '../dist/traffic.js';
 import assert from 'node:assert/strict';
 import {network,aspect,mayEnter,walkReaction,density,chooseExit,curbWait} from '../dist/traffic-core.js';
@@ -92,6 +93,28 @@ test('switching presets trims only ambient cars, never the entered car',()=>{
  fleet(p,'high',0);assert.equal(cars.length,45);const v=cars.at(-1);v.parked=true;
  fleet(p,'mobile',.05);assert.equal(cars.length,17);assert.ok(cars.includes(v));assert.ok(v.root.visible);
  fleet(p,'balanced',.05);assert.equal(cars.length,29);
+});
+test('swapping cars recycles distant wrecks, restores their finish and bounds the pool',()=>{
+ const map={roads:Array.from({length:20},(_,i)=>street('Loop',[[-420,i*18],[420,i*18]])),blocked:()=>false};
+ const player={x:0,y:0},starter={parked:true,x:500,y:0},cars=[starter];let seed=50,made=0;
+ const fleet=createFleet(map,cars,()=>{
+  made++;
+  return {spec:{},root:{userData:{paint:new MeshStandardMaterial(),tail:new MeshStandardMaterial({emissive:0xff0000})}}};
+ },()=>((seed=seed*16807%2147483647)/2147483647),finish);
+ fleet(player,'mobile',0);
+ const [v,w]=cars.slice(1);
+ Object.assign(v,{parked:true,x:500});Object.assign(w,{parked:true,x:10,health:0,destroyed:true,paint:2,damageTotal:125});
+ w.y=0;finish(w);assert.equal(w.root.userData.tail.emissive.getHex(),0);
+ fleet(player,'mobile',.7,v);assert.ok(cars.includes(v)&&cars.includes(w));
+ w.x=500;fleet(player,'mobile',.7,v);
+ assert.ok(!cars.includes(w)&&cars.includes(starter)&&cars.includes(v));assert.equal(w.root.visible,false);
+ assert.deepEqual([w.health,w.destroyed,w.paint,w.damageTotal],[100,false,0,0]);
+ assert.equal(w.root.userData.paint.color.getHex(),0xffffff);assert.equal(w.root.userData.tail.emissive.getHex(),0xff0000);
+ for(let i=0;i<10;i++){
+  const c=cars.find(c=>!c.parked);Object.assign(c,{parked:true,x:10,y:0});fleet(player,'mobile',.7,v);
+  if(!i)assert.ok(cars.includes(w)&&w.root.visible);
+ }
+ assert.ok(made<=density.mobile.cars+4);
 });
 test('preset budgets scale independently of input device',()=>{
  for(const key of ['cars','people','heads'])assert.ok(density.mobile[key]<density.balanced[key]&&density.balanced[key]<density.high[key]);
