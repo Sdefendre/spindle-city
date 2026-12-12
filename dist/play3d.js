@@ -12,7 +12,7 @@ import {createPlayerDriving} from './player-car.js';
 import {createDriveFeel,SHAKE_HIT,HARD_HIT} from './drive-feel.js';
 import {placeTrafficCar,updateTraffic} from './traffic.js';
 import {createDrivingAudio} from './audio.js';
-import {bindCinematic,bindHelp,dockTravel} from './hud.js';
+import {bindCinematic,bindHelp,dockTravel,stopForSafety} from './hud.js';
 import {initPhoto} from './photo.js';
 import {drawDrivingDisplay,drawNavigation} from './fsd-view.js';
 import {createPedestrianPhysics} from './pedestrian-physics.js';
@@ -100,7 +100,12 @@ const photo=initPhoto({camera,canvas,cockpit:cockpit.root,getSubject:()=>vehicle
  render:time=>presentation.render(time),resetInput});
 $('photoButton').onclick=()=>{if(!activeOverlay())photo.open()};
 // Hidden tab or lost controller: stop all motion, including auto drive, and pause. Never auto-resumes.
-function haltForSafety(){audioEngine.setActive(false);resetInput();if(photo.active){photo.clear();return}padLookHold=0;if(autoRoute)cancelAuto();if(vehicle){vehicle.velocity=0;vehicle.steer=0}if(started&&!paused){if(mapOpen)toggleMap();setPaused(true)}}
+function haltForSafety(){
+ audioEngine.setActive(false);resetInput();padLookHold=0;
+ stopForSafety(photo,vehicle,autoRoute?cancelAuto:null,()=>{
+  if(started&&!paused){if(mapOpen)toggleMap();setPaused(true)}
+ });
+}
 function activeOverlay(){if(help.active)return help.dialog;for(const id of ['cityOverlay','mapOverlay','pauseOverlay','start']){const el=$(id);if(!el.classList.contains('hidden'))return el}return null}
 function cancelAuto(message){autoRoute=null;$('autoButton').textContent='Auto drive';if(message)toast(message)}
 for(const [i,p] of places.entries()){const option=document.createElement('option');option.value=String(i);option.textContent=p.name;$('autoDestination').append(option)}

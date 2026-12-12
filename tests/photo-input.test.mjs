@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Group,PerspectiveCamera} from '../dist/vendor/three.module.js';
 import {initPhoto} from '../dist/photo.js';
+import {stopForSafety} from '../dist/hud.js';
 
 function element(){
  const classes=new Set();
@@ -35,5 +36,14 @@ test('photo gestures and controller are isolated and restore cinematic and the c
  pad({back:true});assert.ok(!photo.active&&!document.body.classList.contains('cinematic'));
  assert.ok(camera.position.equals(saved.position)&&camera.quaternion.equals(saved.quaternion));
  assert.equal(canvas.style.filter,'');assert.equal(camera.fov,saved.fov);
- document.body.classList.add('cinematic');photo.open();get('photoExit').onclick();assert.ok(document.body.classList.contains('cinematic'));
+ document.body.classList.add('cinematic');photo.open();
+ // Focus loss or a disconnect must leave Pause underneath the photo dialog.
+ dialog.dispatchEvent(Object.assign(new Event('keydown'),{key:'w'}));
+ stage.onpointerdown(pointer(4,10));
+ const vehicle={velocity:16,steer:.4},position=camera.position.clone();let auto=true,paused=false;
+ stopForSafety(photo,vehicle,()=>auto=false,()=>paused=true);
+ assert.ok(photo.active);stage.onpointermove(pointer(4,50));photo.frame(.05);
+ assert.ok(camera.position.equals(position),'no held movement or stale drag');
+ get('photoExit').onclick();assert.ok(document.body.classList.contains('cinematic'));
+ assert.deepEqual(vehicle,{velocity:0,steer:0});assert.ok(!photo.active&&paused&&!auto);
 });

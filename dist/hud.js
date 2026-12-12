@@ -1,5 +1,13 @@
 import {stations} from './radio.js';
 
+// Keep Pause underneath the photo dialog so closing it cannot restart motion.
+export function stopForSafety(photo,vehicle,cancelAuto,pause){
+ if(photo.active)photo.clear();
+ cancelAuto?.();
+ if(vehicle){vehicle.velocity=0;vehicle.steer=0}
+ pause();
+}
+
 // Cinematic is a HUD preference, not a pause. Keep normal look and driving input.
 export function bindCinematic(body,canvas,button,resume){
  function toggle(){
