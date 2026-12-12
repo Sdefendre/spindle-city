@@ -1,4 +1,6 @@
-import {buildCity,makeCharacter,makeCar,T} from './city3d.js';
+import {speedLimit} from './vehicle-core.js';
+import {makeCivilian} from './fleet.js';
+import {buildCity,makeCharacter,T} from './city3d.js';
 import {makeModelY} from './vehicles.js';
 import {makePresentation} from './presentation.js';
 import {makeDetailedCharacter} from './character-model.js';
@@ -61,7 +63,7 @@ let autoRoute=null,currentRoadType='',roughSurface=false;
 const padState=createPadState();let padFrame=readPad(padState,[]),padLookHold=0,padMenu=null,padStatusKey='',padWarned='',inputFocused=document.hasFocus();
 let seed=213;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};const cars=[];
 const signals=createSignals(scene,Geo);
-const fleet=createFleet(Geo,cars,i=>({root:makeCar(city,['#d8dce0','#2d3238','#eef0f2','#3a4d61','#5c2628','#6c7378','#8e887a'][i%7])}),rand);
+const fleet=createFleet(Geo,cars,i=>makeCivilian(city,i),rand);
 let carStart=Geo.nearestRoad(spawn.x+12,spawn.y+5,true),parkedRoot=makeModelY(city),carHeading=Math.PI/2-carStart.angle,curb=Math.max(0,Math.min(3.6,(carStart.r?.width||0)*S/2-1.1))/S,carX=carStart.x-Math.cos(carHeading)*curb,carY=carStart.y+Math.sin(carHeading)*curb;if(Geo.blocked(carX,carY)){carX=carStart.x;carY=carStart.y}cars.push({root:parkedRoot,x:carX,y:carY,heading:carHeading,parked:true,speed:0,velocity:0,model:'White Electric SUV'});
 // Populate each city with varied local pedestrians; three nearby people use shared rigged models.
 const crowd=createPedestrians(scene,Geo,rand);crowd.update(0,0,player);
@@ -145,7 +147,7 @@ function update(dt){phase+=dt;elapsed+=dt;for(let u of city.waterSurfaces||[])u.
    v.drive={speed:v.velocity||0,acceleration:dt?((v.velocity||0)-before)/dt:0,lateral:0,impact:0,collision:null,braking:false,reversing:false,auto:true};
   }else{
    // Manual driving runs the swept-box bicycle model in driving.js. Leaving a 27 m/s road eases the cap down rather than snapping speed.
-   const roadMax=(currentRoadType==='motorway'||currentRoadType==='motorway_link'||currentRoadType==='trunk')?27:18,cap=Math.max(roadMax+(boosting?6:0),Math.abs(v.velocity||0)-3*dt);
+   const roadMax=(currentRoadType==='motorway'||currentRoadType==='motorway_link'||currentRoadType==='trunk')?27:18,cap=speedLimit(v,roadMax,boosting,dt);
    const brake=keys[' ']?1:padBrake>.02?padBrake:0,throttle=brake?0:forward,r=playerDriving.step(v,{throttle,steer:side,brake,maxSpeed:cap,boost:boosting},dt,cars);
    player.x=v.x;player.y=v.y;moving=r.travel>.0001;
    v.drive={speed:v.velocity,acceleration:r.acceleration,lateral:r.lateral,impact:r.impact,collision:r.collision,braking:brake>0||throttle<0&&v.velocity>.05||throttle>0&&v.velocity<-.05,reversing:v.velocity<-.05,auto:false};
@@ -165,7 +167,7 @@ function update(dt){phase+=dt;elapsed+=dt;for(let u of city.waterSurfaces||[])u.
  uiTimer+=dt;if(uiTimer>.22){uiTimer=0;document.body.classList.toggle('driving',!!vehicle);document.body.classList.toggle('first-person',!!vehicle&&firstPerson);
   setText($('boostStatus'),boosting?'BOOST ACTIVE':(vehicle?.boostCharge??1)>.95?'BOOST READY':'BOOST RECHARGING');$('boostCharge').value=vehicle?.boostCharge??1;setText($('interactTouch'),vehicle?'EXIT':'DRIVE');
   let nearbyRoad=Geo.nearestRoad(player.x,player.y,true),near=Geo.nearestRoad(player.x,player.y,true,true);currentRoadType=nearbyRoad.r?.type||'';roughSurface=nearbyRoad.distance>(nearbyRoad.r?.width||0)/2;setText($('district'),near.r?.name||config.name.toUpperCase());
-  const c=nearestCar();$('prompt').style.display=vehicle||c||nearest?'block':'none';setText($('prompt'),vehicle?'E · Step out':c?'E · '+(c.model?'Drive the white electric SUV':'Get in the car'):nearest?'E · '+nearest.name:'');drawMap(mini,176,148);
+  const c=nearestCar();$('prompt').style.display=vehicle||c||nearest?'block':'none';setText($('prompt'),vehicle?'E · Step out':c?'E · '+('Drive '+(c.model||'car')):nearest?'E · '+nearest.name:'');drawMap(mini,176,148);
   if(!extrasContext.extras)setText($('time'),new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}));
  }
 }

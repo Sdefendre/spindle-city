@@ -1,3 +1,4 @@
+import {driveInput} from './vehicle-core.js';
 import {createCollisionWorld,stepDriving} from './driving.js';
 // Bridges driving.js (metres) to the game's map units for the player's car. The
 // collision world is built once per city load from the same footprints, street
@@ -20,7 +21,7 @@ export function createPlayerDriving(Geo,city){
   Object.assign(state,{x:v.x*S,z:v.y*S,heading:v.heading,speed:v.velocity||0,steer:v.steer||0});
   const near=[];for(const c of cars){if(c===v)continue;const dx=c.x-v.x,dy=c.y-v.y;if(dx*dx+dy*dy<400)near.push({x:c.x*S,z:c.y*S,heading:c.heading,ref:c})}
   const overlapping=world.hits(state.x,state.z,state.heading,near),active=!overlapping?world:centre.hits(state.x,state.z)?null:centre;
-  world.clearStruck();const result=stepDriving(state,input,dt,active,overlapping?[]:near);
+  world.clearStruck();const result=stepDriving(state,driveInput(v,input),dt,active,overlapping?[]:near);
   // The game car actually struck this step (not just the nearest one), for collision consequences.
   v.hitVehicle=result.collision==='vehicle'&&active===world?world.struckCar?.ref||null:null;
   v.x=state.x/S;v.y=state.z/S;v.heading=state.heading;v.velocity=state.speed;v.steer=state.steer;
