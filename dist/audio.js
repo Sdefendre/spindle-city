@@ -37,6 +37,7 @@ export function createDrivingAudio(notify=()=>{}){
   try{localStorage.setItem(key,JSON.stringify(mix))}catch{}
  }
  function announce(){
+  if(muted||!mix.master||!mix.music)return;
   const {name,track}=stations[mix.station];
   notify(track?name+' · '+track:name);
  }
@@ -47,6 +48,13 @@ export function createDrivingAudio(notify=()=>{}){
  function noiseBuffer(){const b=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),a=b.getChannelData(0);let v=0;for(let i=0;i<a.length;i++){v=(v+(Math.random()*2-1)*.035)/1.035;a[i]=v*5}return b;}
  function bed(buffer,type,hz){const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),g=ctx.createGain();source.buffer=buffer;source.loop=true;filter.type=type;filter.frequency.value=hz;g.gain.value=0;source.connect(filter).connect(g).connect(sfx);source.start();return {source,filter,g};}
  function oscillator(type,hz){const source=ctx.createOscillator(),g=ctx.createGain();source.type=type;source.frequency.value=hz;g.gain.value=0;source.connect(g).connect(sfx);source.start();return{source,g};}
+ let idleTimer;
+ function suspendSoon(){
+  clearTimeout(idleTimer);
+  idleTimer=setTimeout(()=>{
+   if(!active&&ctx.state==='running')ctx.suspend().catch(()=>{});
+  },2000);
+ }
  async function unlock(){
   if(!ctx){
    const AC=globalThis.AudioContext||globalThis.webkitAudioContext;if(!AC)return false;ctx=new AC({latencyHint:'interactive'});
@@ -55,16 +63,25 @@ export function createDrivingAudio(notify=()=>{}){
    const noise=noiseBuffer();nodes={road:bed(noise,'lowpass',900),wind:bed(noise,'highpass',700),motor:oscillator('triangle',84),motor2:oscillator('sine',310),reverse:oscillator('sine',620),squeal:oscillator('sine',970)};
    for(const [key,file] of Object.entries(files))fetch('assets/audio/'+file).then(r=>{if(!r.ok)throw new Error(file);return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b)).then(buffer=>{buffers[key]=buffer;if(key==='skid'||key==='traffic')nodes[key]=bed(buffer,'lowpass',key==='skid'?2400:1500)}).catch(()=>{});
   }
-  try{await ctx.resume();unlocked=ctx.state==='running';applyMix();return unlocked}catch{return false}
+  try{await ctx.resume()}catch{unlocked=false;return false}
+  unlocked=ctx.state==='running';applyMix();
+  if(!active)suspendSoon();
+  return unlocked;
  }
- function setActive(value){if(active===value)return;active=value;applyMix();}
+ function setActive(value){
+  if(active===value)return;
+  active=value;if(!ctx)return;
+  clearTimeout(idleTimer);applyMix();
+  if(active)unlock(); // A blocked resume leaves ready false for the next user gesture.
+  else suspendSoon();
+ }
  function setMuted(value){muted=value;applyMix();}
  function thump(strength=.3,foot=false){if(!ctx||!active||muted||!unlocked)return;const now=ctx.currentTime;
   const oscillator=ctx.createOscillator(),g=ctx.createGain();oscillator.type='triangle';oscillator.frequency.setValueAtTime(foot?100:95,now);oscillator.frequency.exponentialRampToValueAtTime(foot?55:30,now+.18);g.gain.setValueAtTime(clamp(strength,0,.65),now);g.gain.exponentialRampToValueAtTime(.001,now+(foot?.1:.35));oscillator.connect(g).connect(sfx);oscillator.start();oscillator.stop(now+.4);
  }
  function event(name,strength=1){if(!ctx||!active||muted||!unlocked)return;if(name==='impact'){if(ctx.currentTime-lastImpact<.3)return;lastImpact=ctx.currentTime;thump(clamp(strength/16,.08,.6));return;}const buffer=buffers[name];if(!buffer){thump(.09);return;}const source=ctx.createBufferSource(),g=ctx.createGain();source.buffer=buffer;g.gain.value=.28;source.connect(g).connect(sfx);source.start();}
  function update({speed=0,throttle=0,lateral=0,driving=false,walking=false,running=false,nearTraffic=0,inside=false,quality='high',hour=12,roadType='',rough=false,electric=false,dt=.016}={}){
-  if(inCar!==driving){inCar=driving;if(driving&&!muted)announce()}
+  if(inCar!==driving){inCar=driving;if(driving)announce()}
   if(!ctx||!nodes||!unlocked||ctx.state!=='running'||!active||muted||!mix.master)return;
   radio(driving&&mix.music?mix.station:0,quality);
   const v=Math.abs(speed),road=clamp(v/27,0,1),cabin=inside?.64:1;

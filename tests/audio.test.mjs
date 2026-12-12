@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import {cityBed,drivingSound,createDrivingAudio} from '../dist/audio.js';
 
 test('unlock, mute, master and effects levels share one graph; interrupted audio waits for a gesture',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
  const fetch=globalThis.fetch;let created=0,notes=0;
  const param=()=>({setTargetAtTime(v){this.value=v},setValueAtTime(){},exponentialRampToValueAtTime(){},linearRampToValueAtTime(){}});
  globalThis.AudioContext=class {
   constructor(){created++;this.state='suspended';this.currentTime=0;this.sampleRate=8000}
-  resume(){this.state='running'}
+  async resume(){if(this.denied)throw new Error('gesture required');this.state='running'}
+  async suspend(){this.state='suspended'}
   createGain(){return {context:this,gain:param(),connect(to){this.to=to;return to}}}
   createBuffer(){return {getChannelData:()=>new Float32Array(1)}}
   createDynamicsCompressor(){return {...this.createGain(),threshold:{},knee:{},ratio:{}}}
@@ -27,6 +29,22 @@ test('unlock, mute, master and effects levels share one graph; interrupted audio
  audio.update({driving:true});assert.equal(notes,first);
  await audio.unlock();audio.update({driving:true});assert.ok(notes>first);assert.equal(created,1);
  audio.setActive(false);assert.equal(bus.to.gain.value,0);
+ t.mock.timers.tick(1900);assert.equal(ctx.state,'running');
+ audio.setActive(true);t.mock.timers.tick(500);assert.equal(ctx.state,'running');
+ audio.setActive(false);t.mock.timers.tick(2100);assert.equal(ctx.state,'suspended');
+ audio.setActive(true);await Promise.resolve();assert.equal(audio.ready,true);
+ audio.setActive(false);t.mock.timers.tick(2100);ctx.denied=true;
+ audio.setActive(true);await Promise.resolve();assert.equal(audio.ready,false);
+ ctx.denied=false;assert.ok(await audio.unlock());assert.equal(created,1);
+});
+
+test('neither entering a car nor tuning announces a silent station',()=>{
+ for(const muted of [{music:0},{master:0}]){
+  const messages=[],audio=createDrivingAudio(s=>messages.push(s));
+  audio.setMix(muted);audio.update({driving:true});audio.tune(1);
+  assert.deepEqual(messages,[]);
+  audio.setMix({master:1,music:1});audio.tune(1);assert.equal(messages.length,1);
+ }
 });
 
 test('load and speed raise the rev; the SUV and ordinary cars have distinct idle and pitch',()=>{
