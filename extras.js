@@ -4,6 +4,7 @@
 // the presentation render call, so it needs no other changes to the game loop.
 // Map coordinates are 1.5 units per metre; world = map * S.
 import {planRoadRoute} from './route-planner.js';
+import {setText} from './hud.js';
 
 export function initExtras(g){
  const {Geo,scene,sun,T,toast,S,places}=g,$=id=>document.getElementById(id);
@@ -15,10 +16,9 @@ export function initExtras(g){
  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}};
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
- // ---- HUD chip (layout & glass styling owned by style.css #extrasHud)
+ // ---- Cash and GPS share the objective column.
  const chip=document.createElement('div');chip.id='extrasHud';
- chip.style.cssText='position:fixed;left:50%;transform:translateX(-50%);z-index:6;padding:6px 14px;pointer-events:none;white-space:nowrap';
- document.body.append(chip);
+ $('objectives').append(chip);
 
  // ---- Tune directional sun shadow frustum & bias to eliminate acne and peter-panning
  if(sun.shadow){
@@ -251,8 +251,8 @@ export function initExtras(g){
    lamp.target.position.set(v.x*S+fx*36,gh-0.15,v.y*S+fz*36);
   }
   const h=Math.floor(st.hour),m=Math.floor((st.hour-h)*60);
-  $('time').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');
-  $('clockCity').textContent=g.config.name.toUpperCase()+' · '+(day<.15?'NIGHT':low>.45?(st.hour<12?'SUNRISE':'GOLDEN HOUR'):'DAYLIGHT');
+  setText($('time'),String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'));
+  setText($('clockCity'),g.config.name.toUpperCase()+' · '+(day<.15?'NIGHT':low>.45?(st.hour<12?'SUNRISE':'GOLDEN HOUR'):'DAYLIGHT'));
  }
 
  // ---- GPS: a route line on the road to the current target
@@ -303,7 +303,7 @@ export function initExtras(g){
  }
 
  addEventListener('keydown',e=>{
-  if(e.repeat||!g.started||e.target instanceof Element&&e.target.closest('input,select,textarea'))return;
+  if(e.repeat||!g.started||g.paused||e.target instanceof Element&&e.target.closest('input,select,textarea'))return;
   const k=e.key.toLowerCase();
   if(k==='g'&&!job&&!target?.sticky){gpsIndex=gpsIndex+1>=places.length?-1:gpsIndex+1;const p=places[gpsIndex];setTarget(p||null,p?.name);toast(p?'GPS · '+p.name:'GPS off')}
   if(k==='n'){st.hour=(st.hour+3)%24;toast('Time skipped three hours')}
@@ -318,7 +318,7 @@ export function initExtras(g){
   if(job)bits.push('PARCEL '+Math.floor(job.left/60)+':'+String(Math.floor(job.left%60)).padStart(2,'0'));
   else if(offer&&jobsEnabled)bits.push('JOB '+Math.round(dist(g.player,offer)/1.5)+' m');
   if(target)bits.push('GPS '+target.label.toUpperCase()+' '+((route?route.distance:dist(g.player,target))/1.5/1609).toFixed(1)+' mi');
-  chip.textContent=bits.join('  ·  ');chip.style.display=document.body.classList.contains('cinematic')?'none':'';
+  setText(chip,bits.join('  ·  '));
   saveTimer+=dt;if(saveTimer>10){saveTimer=0;save()}
  }
  // Run just before each rendered frame, after the game has positioned the sun and camera.

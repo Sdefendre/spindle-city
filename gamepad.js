@@ -1,8 +1,8 @@
 // Controller input core for the W3C "standard" Gamepad mapping. DOM-free so the
 // same state machine drives play3d.js and the node --test mapping tests.
 const DEADZONE=0.16,TRIGGER_DEADZONE=0.08,STOP_SPEED=0.35;
-const BUTTON={confirm:0,back:1,view:2,map:3,lt:6,rt:7,pause:9,sprint:10,up:12,down:13,left:14,right:15};
-const EDGE_NAMES=['confirm','back','view','map','pause','sprint','up','down','left','right'];
+const BUTTON={confirm:0,back:1,view:2,map:3,lt:6,rt:7,pause:9,sprint:10,photo:11,up:12,down:13,left:14,right:15};
+const EDGE_NAMES=['confirm','back','view','map','pause','sprint','photo','up','down','left','right'];
 
 const unit=v=>Number.isFinite(v)?Math.max(-1,Math.min(1,v)):0;
 const isPressed=b=>!!b&&(b.pressed===true||(Number.isFinite(b.value)&&b.value>.5));

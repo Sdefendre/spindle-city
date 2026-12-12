@@ -14,5 +14,5 @@ export function makeCockpit(scene,camera){
  function update(state={}){root.visible=!!state.visible;if(!root.visible)return;root.scale.x=camera.aspect<1?.64:1;root.position.y=camera.aspect<1?-.065:0;wheel.rotation.z=T.MathUtils.clamp(-state.steer*2,-.85,.85);const now=performance.now();if(now-previous<100)return;previous=now;
   drawDrivingDisplay(vis.getContext('2d'),670,552,{...state,compact:true});drawNavigation(nav.getContext('2d'),354,552,state);c.drawImage(vis,0,0);c.drawImage(nav,670,0);c.fillStyle='#f8f9fa';c.fillRect(0,552,1024,48);c.fillStyle='#343941';c.font='500 18px sans-serif';c.fillText('▰     68°       ELECTRIC SUV',28,582);c.textAlign='right';c.fillText(state.assist?'AUTO DRIVE ACTIVE':'MANUAL DRIVING',995,582);c.textAlign='left';tex.needsUpdate=true;
  }
- return{update};
+ return{update,root};
 }

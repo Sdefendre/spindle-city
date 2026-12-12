@@ -7,6 +7,8 @@ import {startRun,stepRun,objectiveInfo,createProgress,completeMission,serializeP
 import {buildMissions} from './mission-data.js';
 import {planRoadRoute} from './route-planner.js';
 import {navOverlays} from './fsd-view.js';
+import {tone} from './radio.js';
+import {setText} from './hud.js';
 
 const REASONS={timer:'Out of time',abandoned:'You left the vehicle behind',vehicle:'The vehicle was wrecked'};
 const COLORS={start:'#ffc23d',objective:'#3fd0ff',waypoint:'#b58cff'};
@@ -19,11 +21,11 @@ export function initMissions(g,extras){
  const KEY=saveKey(config.id);
  let progress;try{progress=parseProgress(localStorage.getItem(KEY),defs)}catch{progress=createProgress(defs)}
  const save=()=>{try{localStorage.setItem(KEY,serializeProgress(progress))}catch{}};
- let def=null,run=null,near=null,retry=null,waypoint=null,dialogUntil=0,bannerTimer=0;
+ let def=null,run=null,near=null,retry=null,waypoint=null,dialogUntil=0,bannerTimer=0,missionTime=0;
 
  // ---- styles (scoped to this module's elements)
  const style=document.createElement('style');style.textContent=`
-#missionHud{position:fixed;left:max(24px,env(safe-area-inset-left));top:146px;z-index:5;width:286px;padding:13px 15px 14px;border-radius:7px;background:#101820e6;color:#f3f6f8;box-shadow:0 6px 26px #0004;font:500 12px/1.35 -apple-system,system-ui,Arial,sans-serif;pointer-events:none;border-left:3px solid ${COLORS.start}}
+#missionHud{width:100%;padding:13px 15px 14px;border-radius:12px;background:var(--panel);color:#f3f6f8;box-shadow:0 6px 26px #0004;font-size:12px;line-height:1.35;pointer-events:none;border-left:3px solid ${COLORS.start}}
 #missionHud.active{border-left-color:${COLORS.objective}}#missionHud.failed{border-left-color:#ff6b5a}
 #missionHud[hidden]{display:none}
 #missionHud small{display:block;font-size:9px;letter-spacing:1.2px;color:#9fb0bd;font-weight:700}
@@ -39,29 +41,29 @@ export function initMissions(g,extras){
 #missionHud button{pointer-events:auto;margin-top:8px;width:100%;min-height:40px;border:0;border-radius:5px;background:${COLORS.start};color:#1b1405;font:700 13px -apple-system,system-ui,Arial;cursor:pointer}
 #missionHud.failed button{background:#fff;color:#1b1f24}
 #missionHud button kbd{font:inherit;opacity:.65;margin-left:6px}
-#missionBanner{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%) scale(.96);z-index:7;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;color:#fff;text-shadow:0 2px 14px #000a;width:min(560px,92vw)}
-#missionBanner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#missionBanner{display:none;text-align:center;color:#fff;background:var(--panel);border-radius:14px;padding:14px;width:min(100%,450px)}
+#missionBanner.show{display:block}
 #missionBanner small{display:block;font:800 13px/1 -apple-system,system-ui,Arial;letter-spacing:3px;color:${COLORS.start}}
 #missionBanner.fail small{color:#ff7d6e}
-#missionBanner b{display:block;font:800 clamp(30px,7vw,52px)/1.05 -apple-system,system-ui,Arial;letter-spacing:1px;margin:8px 0}
+#missionBanner b{display:block;font:750 clamp(18px,3vw,32px)/1.1 system-ui,sans-serif;letter-spacing:1px;margin:8px 0}
 #missionBanner span{display:block;font:700 18px -apple-system,system-ui,Arial}
 #missionBanner p{font:500 13px/1.4 -apple-system,system-ui,Arial;margin:8px auto 0;max-width:420px}
 #waypointClear{display:none}#waypointClear.on{display:inline-block}
 .mission-admin{margin:14px 0;padding:12px 0;border-top:1px solid #0001;border-bottom:1px solid #0001}
 .mission-admin p{margin:4px 0 8px;font-size:12px;color:#5f6873}.mission-admin button{margin:4px 6px 0 0}
 .cinematic #missionHud,.cinematic #missionBanner{display:none!important}
-@media(max-width:800px){#missionHud{left:max(14px,env(safe-area-inset-left));top:calc(max(14px,env(safe-area-inset-top)) + 136px);width:min(205px,calc(100vw - 190px));padding:10px 11px 11px;font-size:11px}
+@media(max-width:800px){#missionHud{padding:10px;font-size:11px}#missionBanner{padding:8px}#missionBanner b{font-size:18px;margin:3px 0}#missionBanner span,#missionBanner small{font-size:11px}#missionBanner p{font-size:11px}
  #missionHud b{font-size:14px}#missionHud .mh-intro{display:none}#missionHud .mh-dialog{display:none}#missionHud button{min-height:44px}}
-@media(max-height:500px) and (orientation:landscape){#missionHud{top:118px;width:220px}#missionHud .mh-intro,#missionHud .mh-dialog{display:none}}`;
+@media(max-height:500px) and (orientation:landscape){#missionHud .mh-intro,#missionHud .mh-dialog{display:none}}`;
  document.head.append(style);
 
  // ---- HUD panel and banner
  const hud=document.createElement('div');hud.id='missionHud';hud.hidden=true;hud.setAttribute('role','status');
  hud.innerHTML='<small class="mh-kicker"></small><b class="mh-title"></b><p class="mh-intro"></p><p class="mh-obj"></p><div class="mh-row"><span class="mh-dist"></span><span class="mh-time"></span><span class="mh-count"></span></div><p class="mh-hint"></p><p class="mh-dialog"></p><button type="button" class="mh-btn"></button>';
  const banner=document.createElement('div');banner.id='missionBanner';banner.setAttribute('aria-live','polite');
- document.body.append(hud,banner);
+ $('objectives').append(hud);$('bulletins').append(banner);
  const q=s=>hud.querySelector(s),el={kicker:q('.mh-kicker'),title:q('.mh-title'),intro:q('.mh-intro'),obj:q('.mh-obj'),dist:q('.mh-dist'),time:q('.mh-time'),count:q('.mh-count'),hint:q('.mh-hint'),dialog:q('.mh-dialog'),btn:q('.mh-btn')};
- const setText=(e,t)=>{t=t??'';if(e.textContent!==t)e.textContent=t};
+
  el.btn.addEventListener('click',e=>{e.stopPropagation();e.currentTarget.blur();accept()});
  function showBanner(kind,title,line,body){
   banner.className=kind==='fail'?'fail':'';
@@ -71,11 +73,10 @@ export function initMissions(g,extras){
  }
 
  // ---- sound: short synthesized cues, muted when the game's sound is off
- let ac=null;
  function chime(notes,type='triangle',gain=.07){
-  try{if(localStorage.getItem('tesla-city-sound')==='off')return}catch{}
-  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();
-   const t0=ac.currentTime;notes.forEach((f,i)=>{const o=ac.createOscillator(),v=ac.createGain(),t=t0+i*.11;o.type=type;o.frequency.value=f;v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(gain,t+.02);v.gain.exponentialRampToValueAtTime(.0001,t+.32);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+.35)})}catch{}
+  const bus=g.audio.effects;if(!bus||g.audio.muted)return;
+  const now=bus.context.currentTime;
+  notes.forEach((f,i)=>tone(bus,now+i*.11,f,.32,gain,type,f,.02));
  }
 
  // ---- world markers: cheap unlit, fog-free open cylinders plus a ground ring
@@ -101,14 +102,14 @@ export function initMissions(g,extras){
 
  // ---- mission flow
  function begin(d){
-  def=d;run=startRun(d);retry=null;near=null;dialogUntil=performance.now()+9000;
+  def=d;run=startRun(d);retry=null;near=null;dialogUntil=missionTime+9000;
   extras.setJobsEnabled(false);for(const m of startMarkers.values())m.hide();
   refreshGps();showBanner('start',d.title,d.kind);chime([523,659,784]);
  }
  function finish(){def=null;run=null;objMarker.hide();nextMarker.hide();extras.setJobsEnabled(true);refreshGps();refreshMarkers()}
  function abandon(){if(!run)return;const t=def.title;finish();toast(t+' · mission abandoned')}
  function accept(){
-  if(retry&&performance.now()<retry.until){begin(retry.def);return true}
+  if(retry&&missionTime<retry.until){begin(retry.def);return true}
   if(near&&!run){begin(near);return true}
   return false;
  }
@@ -128,7 +129,7 @@ export function initMissions(g,extras){
     showBanner('pass',d.title,lines.join(' · '),d.passText+(next.length?` New mission unlocked: ${next.join(', ')}.`:''));chime([523,659,784,1047],'triangle',.09);finish();
    }else if(e.type==='failed'){
     const d=def;showBanner('fail',d.title,REASONS[e.reason]||'Mission failed',isTouch?'Tap Retry to try again.':'Press E (or A on a controller) to retry.');chime([392,330,262],'sawtooth',.04);
-    finish();retry={def:d,reason:e.reason,until:performance.now()+20000};
+    finish();retry={def:d,reason:e.reason,until:missionTime+20000};
    }
   }
  }
@@ -232,7 +233,7 @@ export function initMissions(g,extras){
  const render=g.presentation.render.bind(g.presentation),cityOverlay=$('cityOverlay');let last=performance.now();
  g.presentation.render=time=>{const now=performance.now(),dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
   // Same gate and the same 50 ms step cap as the game's own update, so the mission clock never outruns the player.
-  try{if(g.started&&!g.paused&&!g.mapOpen&&cityOverlay?.classList.contains('hidden')!==false)tick(dt,now)}catch(e){console.error('missions',e)}render(time)};
+  try{if(g.started&&!g.paused&&!g.mapOpen&&cityOverlay?.classList.contains('hidden')!==false){missionTime+=dt*1000;tick(dt,missionTime)}}catch(e){console.error('missions',e)}render(time)};
 
  // Read-only snapshot for automated checks.
  window.spindleMissions={get state(){return{active:run?{id:def.id,index:run.index,stage:run.stage,status:run.status,elapsed:run.elapsed}:null,near:near?.id||null,waypoint,progress:JSON.parse(serializeProgress(progress)),cash:extras.state.cash,missions:defs.map(d=>({id:d.id,title:d.title,start:d.start,objectives:d.objectives.length}))}}};
