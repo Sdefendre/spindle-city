@@ -1,10 +1,10 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20261212-ux6';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20261212-ux7';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
-const SHELL=['./index.html','./style.css','./app.js','./hud.js','./radio.js','./photo.js','./photo.css','./hud.css','./manifest.webmanifest'];
+const SHELL=['./index.html','./style.css','./app.js','./photo.css','./hud.css','./manifest.webmanifest'];
 const CODE=/\.(?:m?js|css|html|webmanifest)$/i,ASSET=/\.(?:png|jpe?g|webp|gif|svg|ico|glb|gltf|bin|ktx2|json|m4a|mp3|ogg|wav|woff2?)$/i;
 const MAX_ASSETS=48,MAX_BYTES=4*1024*1024;
 // Never store errors, partial (206), opaque or redirected responses (e.g. a hosting sign-in redirect).
