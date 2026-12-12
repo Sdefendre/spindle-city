@@ -2,6 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {classes,hit,service,driveInput,repairCost,speedLimit} from '../dist/vehicle-core.js';
 import {stepDriving} from '../dist/driving.js';
+import {Scene} from '../dist/vendor/three.module.js';
+
+test('civilian batches share geometry by class, not brake, paint or tilt state',async()=>{
+ globalThis.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})};
+ try{
+  const {makeCivilian}=await import('../dist/fleet.js');
+  const city={scene:new Scene()};
+  for(let i=0;i<classes.length;i++){
+   const a=makeCivilian(city,i).root,b=makeCivilian(city,i+classes.length).root;
+   const meshes=root=>{const list=[];root.traverse(m=>{if(m.isMesh)list.push(m)});return list};
+   const parts=meshes(a),other=meshes(b);
+   assert.equal(parts.length,8);
+   for(const [n,m] of parts.entries())if(!m.material.transparent)assert.equal(m.geometry,other[n].geometry);
+   assert.notEqual(a.userData.paint,b.userData.paint);
+   a.userData.setBrake(1);assert.ok(a.userData.tail.emissiveIntensity>b.userData.tail.emissiveIntensity);
+   a.userData.setTilt(.02,.04);
+   assert.equal(parts.find(m=>m.material===a.userData.paint).parent.rotation.z,.04);
+   assert.equal(parts.filter(m=>m.parent===a&&!m.material.transparent).length,2);
+  }
+ }finally{delete globalThis.document}
+});
 
 test('each class has distinct acceleration, cornering, mass and speed',()=>{
  const states=classes.map(spec=>{
