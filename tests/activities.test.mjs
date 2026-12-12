@@ -37,6 +37,12 @@ test('getaway needs a clean arrival and fails when busted',()=>{
  stepRun(escape,r,ctx,1);assert.equal(r.status,'passed');
  const busted=startRun(escape);stepRun(escape,busted,{...ctx,busted:true},.5);assert.equal(busted.reason,'busted');
 });
+test('a shortcut or wreck ends the trial without awarding a time',()=>{
+ for(const [flag,reason] of [['jumped','jump'],['vehicleDestroyed','vehicle']]){
+  const r=startRun(trial);stepRun(trial,r,{...driver(trial.objectives[0].target),[flag]:true},.05);
+  assert.equal(r.status,'failed');assert.equal(r.reason,reason);
+ }
+});
 test('records are sorted, bounded, and reject corrupt local storage',()=>{
  assert.deepEqual(leaderboard('bad'),[]);assert.deepEqual(leaderboard('{}'),[]);
  assert.deepEqual(leaderboard('[null,"2",-1,8,3,6,5,9]',4),[3,4,5,6,8]);

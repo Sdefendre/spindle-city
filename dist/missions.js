@@ -4,13 +4,14 @@
 // the ones extras.js already owns, so courier jobs and missions share one wallet.
 // Map coordinates are 1.5 units per metre; world = map * S.
 import {startRun,stepRun,objectiveInfo,createProgress,completeMission,serializeProgress,parseProgress,isUnlocked,saveKey,formatTime} from './mission-core.js';
+import {initActivities} from './activities.js';
 import {buildMissions} from './mission-data.js';
 import {planRoadRoute} from './route-planner.js';
 import {navOverlays} from './fsd-view.js';
 import {tone} from './radio.js';
 import {setText} from './hud.js';
 
-const REASONS={timer:'Out of time',abandoned:'You left the vehicle behind',vehicle:'The vehicle was wrecked'};
+const REASONS={busted:'Busted',jump:'Route interrupted',timer:'Out of time',abandoned:'You left the vehicle behind',vehicle:'The vehicle was wrecked'};
 const COLORS={start:'#ffc23d',objective:'#3fd0ff',waypoint:'#b58cff'};
 
 export function initMissions(g,extras){
@@ -93,6 +94,7 @@ export function initMissions(g,extras){
  // ---- GPS: the active objective drives the route ribbon unless the player set their own waypoint
  const currentTarget=()=>run&&def?objectiveInfo(def,run)?.target:null;
  function refreshGps(){
+  activities.target(def,currentTarget());
   if(waypoint){extras.setTarget(waypoint,'Waypoint',{onArrive:()=>{waypoint=null;refreshGps()}});return}
   const t=currentTarget();if(t){extras.setTarget(t,t.name||'Objective',{sticky:true});return}
   // no mission: hand the GPS back to a courier job in progress, if any
@@ -101,15 +103,23 @@ export function initMissions(g,extras){
  function setWaypoint(p){waypoint=p?{x:p.x,y:p.y}:null;refreshGps();$('waypointClear')?.classList.toggle('on',!!waypoint);if(p)toast('Waypoint set · follow the route');}
 
  // ---- mission flow
+ const activities=initActivities(g,{begin,abandon,active:()=>def});
+ // Map shortcuts must not count as driving a route.
+ let jumped=false;
+ for(const id of ['home','highwayButton','architectureTour'])$(id)?.addEventListener('click',()=>{if(def?.activity)jumped=true});
  function begin(d){
-  def=d;run=startRun(d);retry=null;near=null;dialogUntil=missionTime+9000;
+  if(d.activity){
+   if(!activities.start(d))return false;
+   waypoint=null;$('waypointClear')?.classList.remove('on');
+  }
+  jumped=false;def=d;run=startRun(d);retry=null;near=null;dialogUntil=missionTime+9000;
   extras.setJobsEnabled(false);for(const m of startMarkers.values())m.hide();
-  refreshGps();showBanner('start',d.title,d.kind);chime([523,659,784]);
+  refreshGps();showBanner('start',d.title,d.kind);chime([523,659,784]);return true;
  }
  function finish(){def=null;run=null;objMarker.hide();nextMarker.hide();extras.setJobsEnabled(true);refreshGps();refreshMarkers()}
  function abandon(){if(!run)return;const t=def.title;finish();toast(t+' · mission abandoned')}
  function accept(){
-  if(retry&&missionTime<retry.until){begin(retry.def);return true}
+  if(retry&&missionTime<retry.until){if(retry.def.activity&&(!g.vehicle||g.vehicle.destroyed))return false;return begin(retry.def)}
   if(near&&!run){begin(near);return true}
   return false;
  }
@@ -120,11 +130,12 @@ export function initMissions(g,extras){
  function handle(events){
   for(const e of events){
    if(e.type==='objective'){chime([660,880]);refreshGps()}
-   else if(e.type==='pickup'){chime([660,880]);toast('Bundle collected · the clock is running');refreshGps()}
+   else if(e.type==='pickup'){chime([660,880]);toast(def.id==='taxi'?'Passenger aboard · smooth driving earns a tip':'Bundle collected · the clock is running');refreshGps()}
    else if(e.type==='checkpoint'){chime([740+e.n*20],'sine',.06);if(e.n<e.total)refreshGps()}
    else if(e.type==='passed'){
-    const d=def,r=run,out=completeMission(progress,d,r);save();if(out.reward)extras.addCash(out.reward);
-    const lines=[out.reward?`+$${out.reward}`:'Replay complete',`Time ${formatTime(r.elapsed)}${out.best&&!out.firstTime?' · new best':''}`];
+    const d=def,r=run,out=d.activity?activities.reward(d,r):completeMission(progress,d,r);
+     if(!d.activity)save();if(out.reward)extras.addCash(out.reward);
+    const lines=out.lines||[out.reward?`+$${out.reward}`:'Replay complete',`Time ${formatTime(r.elapsed)}${out.best&&!out.firstTime?' · new best':''}`];
     const next=out.unlocked.map(id=>defs.find(x=>x.id===id)?.title).filter(Boolean);
     showBanner('pass',d.title,lines.join(' · '),d.passText+(next.length?` New mission unlocked: ${next.join(', ')}.`:''));chime([523,659,784,1047],'triangle',.09);finish();
    }else if(e.type==='failed'){
@@ -143,8 +154,9 @@ export function initMissions(g,extras){
    hud.className='active';hud.hidden=false;
    setText(el.kicker,`MISSION · ${def.kind.toUpperCase()} · STEP ${info.index+1}/${info.total}`);setText(el.title,def.title);setText(el.intro,'');setText(el.obj,info.text);
    setText(el.dist,info.distance!=null?metres(info.distance):'');setText(el.time,info.timeLeft!=null?'⏱ '+formatTime(info.timeLeft):'');el.time.classList.toggle('low',info.timeLeft!=null&&info.timeLeft<15);
-   setText(el.count,info.count?'◎ '+info.count:'');setText(el.hint,info.hint||'');setText(el.dialog,now<dialogUntil?'“'+def.intro+'”':'');el.btn.hidden=true;
-  }else if(retry&&now<retry.until){
+   setText(el.count,info.count?'◎ '+info.count:'');const hint=def.id==='trial'&&run.index===1?`Split · ${run.objElapsed.toFixed(1)}s`:def.id==='taxi'&&run.stage?`Ride damage · ${run.damage}%`:'';
+    setText(el.hint,info.hint||hint);setText(el.dialog,now<dialogUntil?'“'+def.intro+'”':'');el.btn.hidden=true;
+  }else if(retry&&now<retry.until&&(!retry.def.activity||g.vehicle&&!g.vehicle.destroyed)){
    hud.className='failed';hud.hidden=false;setText(el.kicker,'MISSION FAILED');setText(el.title,retry.def.title);setText(el.intro,'');setText(el.obj,REASONS[retry.reason]||'');
    for(const k of ['dist','time','count','hint','dialog'])setText(el[k],'');el.btn.hidden=false;el.btn.innerHTML=isTouch?'Retry':'Retry <kbd>E</kbd>';
   }else if(near){
@@ -157,7 +169,8 @@ export function initMissions(g,extras){
 
  // ---- per frame (runs inside the render hook below, only while playing)
  function tick(dt,now){
-  const ctx={pos:g.player,inVehicle:!!g.vehicle,vehicleDestroyed:!!g.vehicle?.destroyed};
+  const ctx={pos:g.player,inVehicle:!!g.vehicle,vehicleDestroyed:!!g.vehicle?.destroyed,
+   jumped,speed:g.vehicle?.velocity||0,damage:g.vehicle?.damageTotal||0,stars:g.wanted?.state.stars,busted:g.wanted?.state.busted};
   if(run)handle(stepRun(def,run,ctx,dt));
   // nearby mission start
   near=null;if(!run)for(const d of defs){if(isUnlocked(progress,d.id)&&dist(g.player,d.start)<(g.vehicle?26:20)){near=d;break}}
@@ -174,7 +187,7 @@ export function initMissions(g,extras){
    const d=Math.hypot(m.grp.position.x-g.player.x*S,m.grp.position.z-g.player.y*S),fade=Math.min(1,Math.max(0,(d-6)/22));
    m.mat.opacity=(.2+.18*pulse)*fade;const s=1+.12*pulse;m.ring.scale.set(s,s,1)}
   // interaction prompt (the game's own prompt pill)
-  if(near||retry){const p=$('prompt');if(p){const txt=retry?(isTouch?'Tap Retry':'E · Retry '+retry.def.title):(isTouch?'Tap Start mission':'E · Start mission: '+near.title);if(p.textContent!==txt)p.textContent=txt;if(p.style.display!=='block')p.style.display='block'}}
+  if(near||retry&&(!retry.def.activity||g.vehicle&&!g.vehicle.destroyed)){const p=$('prompt');if(p){const txt=retry?(isTouch?'Tap Retry':'E · Retry '+retry.def.title):(isTouch?'Tap Start mission':'E · Start mission: '+near.title);if(p.textContent!==txt)p.textContent=txt;if(p.style.display!=='block')p.style.display='block'}}
   renderHud(now);
  }
 

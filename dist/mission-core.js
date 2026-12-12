@@ -43,7 +43,10 @@ export function stepRun(def,run,ctx,dt){
  const events=[];if(run.status!=='active')return events;
  const o=def.objectives[run.index];
  run.elapsed+=dt;run.objElapsed+=dt;
- if(def.activity&&ctx.busted){fail(run,'busted',events);return events}
+ if(def.activity){
+  if(ctx.busted){fail(run,'busted',events);return events}
+  if(ctx.jumped){fail(run,'jump',events);return events}
+ }
  if(o.type==='deliver'&&run.stage&&def.activity){
   const damage=Math.max(0,(ctx.damage||0)-run.initialDamage);
   run.objElapsed+=(damage-run.damage)*(o.penalty||0);run.damage=damage;
