@@ -12,7 +12,7 @@ import {createPlayerDriving} from './player-car.js';
 import {createDriveFeel,SHAKE_HIT,HARD_HIT} from './drive-feel.js';
 import {placeTrafficCar,updateTraffic} from './traffic.js';
 import {createDrivingAudio} from './audio.js';
-import {bindCinematic,bindHelp} from './hud.js';
+import {bindCinematic,bindHelp,dockTravel} from './hud.js';
 import {initPhoto} from './photo.js';
 import {drawDrivingDisplay,drawNavigation} from './fsd-view.js';
 import {createPedestrianPhysics} from './pedestrian-physics.js';
@@ -94,6 +94,7 @@ function resetInput(){
  keys={};joy={x:0,y:0};touchRun=false;touchThrottle=touchBrake=touchBoost=0;drag=null;
  stickPointer=null;stick.firstChild.style.transform='';requireNeutral(padState);padFrame=readPad(createPadState(),[]);
 }
+dockTravel(pause);
 const help=bindHelp(audioEngine,resetInput);
 const photo=initPhoto({camera,canvas,cockpit:cockpit.root,getSubject:()=>vehicle?.root||character.root,
  render:time=>presentation.render(time),resetInput});

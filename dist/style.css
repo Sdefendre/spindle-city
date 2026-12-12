@@ -24,57 +24,64 @@ button:focus-visible,select:focus-visible,a:focus-visible,.pad-nav button:focus,
 #game{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 .grain{position:fixed;inset:0;box-shadow:inset 0 -100px 110px -85px rgba(15,22,34,0.34),inset 0 60px 80px -75px rgba(15,22,34,0.22);pointer-events:none}
 
-/* ---- Top Header & Actions ---- */
-header{position:fixed;top:max(18px,env(safe-area-inset-top));left:max(22px,env(safe-area-inset-left));right:max(22px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:center;gap:16px;pointer-events:none;z-index:4}
-.brand{display:flex;gap:12px;align-items:center;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,0.45)}
-.brandmark{background:var(--red);color:#fff;width:38px;height:38px;display:grid;place-items:center;font-weight:700;font-size:13px;border-radius:8px;box-shadow:0 4px 12px rgba(232,33,39,0.35)}
-.brand h1{font-size:20px;letter-spacing:5px;font-weight:600;margin:0}
-.brand h1 span{display:block;font-size:8px;letter-spacing:2.6px;margin-top:3px;opacity:.92}
-.brand small{display:none}
-.top-actions{display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
-.top-actions button{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);box-shadow:var(--shadow-sm);padding:9px 12px;font-size:11px;min-height:38px;border-radius:9px}
-.top-actions button:hover{background:var(--glass-strong)}
-#autoButton{color:var(--blue)}
-body:not(.driving) #radioButton{display:none}
-
-/* ---- Street Location & Landmark Card ---- */
-#location{position:fixed;top:76px;left:max(22px,env(safe-area-inset-left));color:#fff;text-shadow:0 1px 10px rgba(0,0,0,0.68);display:flex;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:600;letter-spacing:.3px;z-index:3;pointer-events:none}
-#location small{width:100%;font-size:10px;letter-spacing:.7px;opacity:.88}
-.live-dot{height:6px;width:6px;margin-top:5px;background:#fff;border-radius:50%;box-shadow:0 0 8px rgba(255,255,255,0.85)}
-
-#mission{position:fixed;right:max(22px,env(safe-area-inset-right));top:76px;width:214px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:12px;padding:14px 15px;box-shadow:var(--shadow-md);z-index:4}
+/* The top stack flows around alerts and jobs. Reserve real rows for the dash
+   and pedals so that neither depends on measured or guessed HUD heights. */
+#driveHud{
+ --panel:rgba(13,28,45,.91);--accent:#9ff0d8;--edge:22px;
+ position:fixed;z-index:4;pointer-events:none;
+ inset:max(18px,env(safe-area-inset-top)) max(var(--edge),env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(var(--edge),env(safe-area-inset-left));
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-columns:minmax(0,1fr);gap:10px;
+ font:550 12px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+}
+#driveHud button{pointer-events:auto}
+header,.top-actions,.brand{display:flex;align-items:center;gap:6px}
+header{justify-content:space-between;gap:16px}
+.brand{gap:12px;color:white;text-shadow:0 2px 10px #0009}
+.brandmark{background:var(--red);width:38px;height:38px;display:grid;place-items:center;font-weight:750;font-size:13px;border-radius:10px}
+.brand h1{font-size:18px;letter-spacing:4px;font-weight:650;margin:0;white-space:nowrap}
+.brand h1 span{display:block;font-size:8px;letter-spacing:2px}
+.brand small,.first-person .minimap,body:not(.driving) #radioButton{display:none}
+.top-actions{flex-wrap:wrap;justify-content:flex-end}
+.top-actions button,#mapButton{background:var(--glass-strong);box-shadow:var(--shadow-sm);padding:8px 11px;font-size:11px;min-height:40px;border-radius:10px}
+.top-actions button:hover,#mapButton:hover{background:#dbeefa}
+#autoButton{color:#165ca1}
+#radioButton{background:var(--accent);color:#103e3b}
 small{font-size:10px;letter-spacing:1px;font-weight:600}
 h2{font-weight:500;letter-spacing:-.8px}
-#mission h2{font-size:20px;margin:12px 0}
-#mission p{color:var(--muted);font-size:12px;line-height:1.55}
-#mission>small{font-size:8px;color:var(--muted)}
-.progress{height:3px;background:#dfe3e8;border-radius:99px;margin:11px 0 8px;overflow:hidden}
-.progress span{display:block;height:100%;width:0;background:var(--blue);border-radius:99px}
-.progress-label{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
-.progress-label b{font-size:13px;font-variant-numeric:tabular-nums}
-.progress-label span{font-size:7px;letter-spacing:.7px;color:var(--muted)}
-#mapButton{width:100%;display:flex;align-items:center;justify-content:space-between;font-size:11px;padding:10px 10px;background:#e6eef9;border-color:rgba(25,119,237,0.18);color:#1f58a6;border-radius:8px}
-#mapButton:hover{background:#d9e7f8}
-.playing #mission h2,.playing #mission>p{display:none}
-kbd{font:10px -apple-system,Arial;border:1px solid rgba(114,119,127,0.34);background:rgba(255,255,255,0.65);padding:2px 5px;border-radius:4px}
+kbd{font:10px system-ui,sans-serif;border:1px solid #151e2e38;background:#fff8;padding:1px 4px;border-radius:4px;margin-left:3px}
 
-/* ---- Bottom Minimap, Controls & Clock ---- */
-#bottom{position:fixed;bottom:max(20px,env(safe-area-inset-bottom));left:max(22px,env(safe-area-inset-left));right:max(22px,env(safe-area-inset-right));display:flex;align-items:flex-end;gap:18px;pointer-events:none;z-index:4}
-.minimap{background:var(--glass-strong);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:12px;overflow:hidden;box-shadow:var(--shadow-md);width:176px;pointer-events:auto;flex-shrink:0}
-.minimap canvas{display:block;width:176px;height:142px;cursor:pointer}
-.minimap>div{display:flex;justify-content:space-between;padding:8px 10px;font-size:9px;font-weight:600;letter-spacing:.4px}
-.minimap span{color:var(--muted)}
-.keyhelp{display:flex;gap:12px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);border-radius:10px;padding:11px 14px;font-size:10px;box-shadow:var(--shadow-sm);flex-wrap:wrap}
-.keyhelp span{display:flex;gap:5px;align-items:center;white-space:nowrap}
-.clock{margin-left:auto;color:#fff;text-align:right;text-shadow:0 2px 12px rgba(0,0,0,0.65);flex-shrink:0}
-.clock b{display:block;font-size:14px;font-weight:600;margin-top:6px;font-variant-numeric:tabular-nums}
-.clock>small{font-size:34px;letter-spacing:-1px;display:block;font-weight:400;font-variant-numeric:tabular-nums;line-height:1}
-.clock span{font-size:8px;letter-spacing:1.1px;opacity:.92}
-
-/* ---- Prompt & Toast ---- */
-#prompt{position:fixed;left:50%;bottom:136px;transform:translateX(-50%);border-radius:999px;padding:10px 18px;background:var(--glass-strong);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);font-size:12px;font-weight:500;max-width:90vw;box-shadow:var(--shadow-md);z-index:5}
-#toast{position:fixed;left:50%;top:78px;transform:translate(-50%,-12px);background:var(--glass-strong);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--glass-border);color:var(--ink);padding:12px 20px;border-radius:999px;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;font-weight:600;font-size:12px;max-width:90%;box-shadow:var(--shadow-md);z-index:12}
-#toast.show{opacity:1;transform:translate(-50%,0)}
+.hud-body{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr) minmax(0,280px);gap:10px;align-content:start;min-height:0}
+#objectives,#bulletins,#cityStatus{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0}
+#bulletins{align-items:center}
+#cityStatus{align-items:flex-end}
+#location,#extrasHud,#mission,.clock,.minimap,#toast,#prompt{
+ border-radius:12px;color:white;background:var(--panel);border:1px solid #ffffff29;box-shadow:var(--shadow-sm);
+}
+#location{display:grid;grid-template-columns:6px minmax(0,1fr);align-items:center;gap:2px 8px;max-width:100%;padding:9px 12px}
+#district{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+#location small{grid-column:2;font-size:9px;letter-spacing:.7px;color:#c2d2e5}
+#extrasHud{font-size:11px;letter-spacing:.25px;padding:6px 12px;max-width:100%;overflow-wrap:anywhere;order:1;color:var(--accent)}
+#mission{padding:10px;width:min(100%,154px)}
+.progress-label{display:flex;justify-content:space-between;align-items:center;font-size:11px}
+.progress-label span{text-transform:uppercase;font-size:9px;letter-spacing:1.2px}
+.progress{height:3px;background:#ffffff3d;border-radius:99px;margin:6px 0 9px;overflow:hidden}
+.progress span{display:block;height:100%;width:0;background:var(--accent)}
+#mapButton{width:100%;border-radius:7px;color:#143452}
+#toast,#prompt{padding:10px 14px;text-align:center;overflow-wrap:anywhere}
+#toast{border-radius:20px;font-size:13px;font-weight:650;color:var(--accent);max-width:100%}
+#toast:not(.show),#prompt:empty{display:none}
+#bottom{display:flex;align-items:flex-end;position:relative;gap:10px}
+#prompt{position:absolute;bottom:0;left:50%;transform:translateX(-50%);max-width:45%}
+.minimap{width:160px;overflow:hidden}
+.minimap canvas{display:block;width:100%;height:auto;cursor:pointer;pointer-events:auto}
+.minimap>div{display:flex;justify-content:space-between;padding:7px 10px;font-size:9px;letter-spacing:.65px}
+.minimap span{color:var(--accent)}
+.clock{margin-left:auto;text-align:right;padding:12px 14px}
+.clock b{display:block;font-size:13px;margin-top:4px}
+.clock>small{font-size:29px;letter-spacing:-1px;display:block;font-weight:650;line-height:1.12}
+body:not(.driving) .clock>small{font-size:14px;letter-spacing:.5px}
+.clock span{font-size:9px;letter-spacing:.6px;color:var(--accent)}
 .hidden{display:none!important}
 
 /* ---- Overlays & Modals ---- */
@@ -103,8 +110,7 @@ kbd{font:10px -apple-system,Arial;border:1px solid rgba(114,119,127,0.34);backgr
 .pad-help{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
 .pad-help h3{font-size:11px;letter-spacing:.8px}
 .pad-help p{font-size:11px;color:var(--muted);line-height:1.5}
-.pad-legend{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11px;color:var(--muted)}
-.pad-legend b{font-weight:600;color:var(--ink)}
+
 .pad-warn{color:#ba5c10!important}
 select{width:100%;max-width:100%;padding:11px;border:1px solid var(--line);background:#f4f5f6;border-radius:8px;font-size:12px}
 .cityPanel #cityChoices{display:grid;gap:10px;margin:20px 0}
@@ -138,151 +144,99 @@ select{width:100%;max-width:100%;padding:11px;border:1px solid var(--line);backg
 #reset,.city-link{background:transparent;border:0;color:var(--muted);font-size:9px;padding:8px 0;display:block}
 
 /* ---- Touch, Boost & Extras HUD ---- */
-#touch{display:none;position:fixed;left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));justify-content:space-between;align-items:flex-end;pointer-events:none;z-index:5}
+#touch{display:none;justify-content:space-between;align-items:flex-end;gap:8px}
 #joystick{width:108px;height:108px;border:1px solid rgba(255,255,255,0.65);border-radius:50%;background:rgba(255,255,255,0.16);position:relative;pointer-events:auto;touch-action:none}
 #joystick i{position:absolute;width:44px;height:44px;left:31px;top:31px;background:rgba(255,255,255,0.72);border-radius:50%;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,0.22)}
 .touch-actions{display:flex;align-items:flex-end;gap:9px;pointer-events:auto}
-.touch-actions button{color:#fff;background:rgba(30,36,46,0.76);border:1px solid rgba(255,255,255,0.38);border-radius:12px;width:58px;height:58px;font-size:9px;touch-action:none}
+.touch-actions button{padding:4px;color:#fff;background:rgba(30,36,46,0.76);border:1px solid rgba(255,255,255,0.38);border-radius:12px;width:58px;height:58px;font-size:9px;touch-action:none}
 .touch-actions #accelerateTouch{height:88px;background:rgba(25,119,237,0.82)}
 .touch-actions #brakeTouch{height:68px}
 #gearTouch,#brakeTouch,#accelerateTouch{display:none}
 .driving #gearTouch,.driving #brakeTouch,.driving #accelerateTouch{display:block}
 .driving #runTouch{display:none}
 
-.cinematic header,.cinematic #location,.cinematic #mission,.cinematic #bottom,.cinematic #prompt,.cinematic .grain,.cinematic #extrasHud,
+.cinematic #driveHud,.cinematic header,.cinematic #location,.cinematic #mission,.cinematic #bottom,.cinematic #prompt,.cinematic .grain,.cinematic #extrasHud,
 .cinematic #touch,.cinematic #toast,.cinematic #missionHud,.cinematic #missionBanner,.cinematic #wantedHud,.cinematic .app-update{display:none!important}
-.attribution{position:fixed;bottom:3px;right:max(8px,env(safe-area-inset-right));font-size:7px;color:#f4f5f6;text-shadow:0 1px 3px #0009;text-decoration:none;z-index:4}
+.attribution{position:fixed;bottom:calc(3px + env(safe-area-inset-bottom));right:max(8px,env(safe-area-inset-right));font-size:7px;color:#f4f5f6;text-shadow:0 1px 3px #0009;text-decoration:none;z-index:4}
 .app-update{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:30;background:#fff;padding:14px;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,0.24);font-size:12px}
 
 #boostStatus{display:none;font-size:8px;letter-spacing:1px;color:#c8e0ff;margin:0 0 6px}
-#boostCharge{display:none;width:90px;height:3px;border:0;margin:0 0 8px auto;accent-color:#2f8bff}
+#boostCharge{display:none;width:100%;height:4px;border:0;margin:0 0 8px auto;accent-color:var(--accent)}
 .driving #boostStatus,.driving #boostCharge{display:block}
 #boostTouch{display:none;background:rgba(28,79,146,0.78)}
 .driving #boostTouch{display:block}
 
-/* Keep title screen clean and unobstructed before entering the city */
-body:not(.playing) header,
-body:not(.playing) #location,
-body:not(.playing) #mission,
-body:not(.playing) #bottom,
-body:not(.playing) #prompt,
-body:not(.playing) #extrasHud{
- opacity:0!important;pointer-events:none!important;
+body:not(.playing) #driveHud{display:none}
+#pauseTravel{display:flex;gap:6px}
+#pauseTravel button{padding:10px 6px;flex:1;min-height:44px;font-size:11px}
+@media(max-width:1110px){
+ .brand h1,.top-actions kbd{display:none}
+ .top-actions button{padding:7px 9px}
+ .hud-body{grid-template-columns:minmax(0,220px) minmax(0,1fr) minmax(0,220px)}
 }
-
-/* Extras HUD chip (cash, courier job, GPS distance) — crisp pill above bottom bar */
-#extrasHud{
- font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display',Arial!important;
- font-weight:600!important;
- font-variant-numeric:tabular-nums!important;
- letter-spacing:.3px!important;
- color:#242b35!important;
- background:var(--glass-strong)!important;
- backdrop-filter:blur(14px)!important;
- -webkit-backdrop-filter:blur(14px)!important;
- border:1px solid var(--glass-border)!important;
- border-radius:999px!important;
- font-size:11px!important;
- line-height:1.25!important;
- box-shadow:var(--shadow-sm)!important;
- top:auto!important;
- bottom:84px!important;
- height:auto!important;
- max-width:min(85vw,520px)!important;
- overflow:hidden;text-overflow:ellipsis;
-}
-body.driving #extrasHud{bottom:84px!important}
-.first-person .minimap{display:none}
-.first-person #mission{opacity:.92}
-/* Cockpit view: keep steering wheel and center touchscreen completely unobstructed */
-.first-person #bottom{bottom:max(10px,env(safe-area-inset-bottom))}
-.first-person .keyhelp{padding:6px 10px;gap:8px;font-size:9px;background:rgba(255,255,255,0.72);border-radius:8px}
-body.first-person #extrasHud,
-body.first-person.driving #extrasHud{top:124px!important;bottom:auto!important;height:auto!important;left:max(22px,env(safe-area-inset-left))!important;transform:none!important}
-body.first-person #prompt{top:74px!important;bottom:auto!important;height:auto!important;padding:8px 14px;font-size:11px;background:rgba(255,255,255,0.82)}
-
-/* Mission & Wanted HUD polish */
-#wantedHud{top:218px!important;right:max(22px,env(safe-area-inset-right))!important}
-
-@media(pointer:coarse){
+@media(pointer:coarse),(max-width:600px){
  #touch{display:flex}
- .keyhelp{display:none}
- #bottom{bottom:156px}
- .minimap{width:130px}
- .minimap canvas{width:130px;height:110px}
- .minimap>div{font-size:8px}
- .playing #mission{width:168px}
- #prompt{bottom:158px}
- #extrasHud{bottom:124px!important}
- body.driving #extrasHud{bottom:124px!important}
+ #prompt{display:none!important}
+ .minimap{width:114px}
+ .minimap>div{font-size:8px;padding:6px 8px}
 }
 @media(max-width:800px){
- header{left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));align-items:flex-start;gap:12px}
- .brandmark{display:none}
- .brand h1{font-size:17px;letter-spacing:4px}
- .brand h1 span{font-size:7px;letter-spacing:1.5px}
- .top-actions{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 130px)}
- .top-actions button{font-size:10px;padding:8px 10px;min-height:36px}
- #sound{display:block}
- #home,#fullscreen{display:none}
- #location{left:max(14px,env(safe-area-inset-left));top:98px;font-size:11px;max-width:52%}
- #location small{font-size:8px}
- #mission{top:106px;right:max(14px,env(safe-area-inset-right));width:152px!important;padding:11px}
- #mission>small{font-size:7px}
- #mission h2,#mission>p{display:none}
- .progress-label span{font-size:6px}
- #mapButton{font-size:9px;padding:9px 6px}
- #mapButton kbd{display:none}
- #bottom{left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right))}
- .clock>small{font-size:27px}
- .clock span{font-size:6px}
- .keyhelp{display:none}
+ #driveHud{--edge:12px;top:max(12px,env(safe-area-inset-top));gap:8px}
+ .brand,#home,#fullscreen,#mapButton kbd,#location small,#clockCity{display:none}
+ .top-actions{width:100%;gap:4px;flex-wrap:nowrap}
+ .top-actions button{min-width:0;flex:1;min-height:44px;padding:5px 2px;font-size:11px}
+ .top-actions #sound{flex:1.55}
+ .top-actions #view{font-size:0}
+ #view::after{content:'View';font-size:11px}
+ #pause{flex:0 0 42px}
+ .hud-body{grid-template-columns:minmax(0,1fr) minmax(0,122px);gap:8px;grid-template-areas:'notice notice' 'jobs city'}
+ #objectives{grid-area:jobs}
+ #cityStatus{grid-area:city}
+ #bulletins{grid-area:notice}
+ #mission{padding:8px}
+ #mapButton{min-height:44px}
+ #district{font-size:12px}
+ #extrasHud{font-size:10px;line-height:1.45}
+ #toast{font-size:12px;padding:8px 13px}
+ .clock{padding:10px 12px}
+ .clock>small{font-size:24px}
+ .clock b{font-size:12px}
  #start{padding:26px;background:linear-gradient(90deg,#f9fafbf5,#f9fafbd6 65%,#f9fafb44)}
  .intro h2{font-size:62px}
  .intro footer{margin-top:20px}
- #toast{top:72px;padding:11px 16px;font-size:11px}
+
  .tesla-map-layout{grid-template-columns:1fr}
  .mapPanel{padding:15px}
  .mapPanel canvas{max-height:46dvh}
  .tesla-route-panel{max-height:none;padding:16px}
  .maphead h2{font-size:18px}
  .map-tabs button{padding:9px 8px;font-size:9px}
- .pad-legend{grid-template-columns:1fr}
+
  .pausePanel,.cityPanel{padding:24px}
  .intro>button,.intro .start-city{width:min(290px,100%)}
- #prompt{font-size:10px;max-width:86vw}
  .touch-actions{gap:6px}
- .touch-actions button{width:47px;height:54px}
- .touch-actions #gearTouch{width:37px}
- .touch-actions #accelerateTouch{height:78px}
- #joystick{width:100px;height:100px}
+ .touch-actions button{width:48px;height:52px}
+ #joystick{width:100px;height:100px;flex-shrink:0}
  #joystick i{left:27px;top:27px}
- #wantedHud{top:220px!important;right:max(14px,env(safe-area-inset-right))!important}
 }
 @media(max-width:600px){
- #touch{display:flex}
- #bottom{bottom:154px}
- .minimap{width:120px}
- .minimap canvas{width:120px;height:101px}
- #prompt{bottom:164px}
- #extrasHud{bottom:124px!important}
- body.driving #extrasHud{bottom:124px!important}
-}
-@media(max-width:480px){
- .touch-actions{max-width:235px;flex-wrap:wrap;justify-content:flex-end}
- #boostTouch{height:38px;width:70px;order:-1}
- .touch-actions #interactTouch{width:43px}
- .touch-actions #brakeTouch{width:49px}
- .touch-actions #accelerateTouch{width:49px}
+ .touch-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:min(230px,calc(100% - 110px))}
+ .touch-actions button,.touch-actions #brakeTouch,.touch-actions #accelerateTouch{width:100%;height:46px;font-size:10px}
+ .touch-actions button{grid-column:span 2}
+ .driving #gearTouch,.driving #interactTouch{grid-column:span 1;grid-row:1}
+ .driving #gearTouch{grid-column:3}
+ .driving #interactTouch{grid-column:4}
+ .driving #boostTouch{grid-row:1;grid-column:1/3}
+ .touch-actions #brakeTouch,.touch-actions #accelerateTouch{height:58px}
 }
 @media(max-height:500px) and (orientation:landscape){
- #mission{top:72px;width:148px!important;padding:10px}
- #location{top:68px}
- #bottom{bottom:124px}
- .minimap{width:95px}
- .minimap canvas{width:95px;height:80px}
- .minimap>div{padding:5px}
- #touch{bottom:max(12px,env(safe-area-inset-bottom))}
+ #driveHud{gap:6px;top:max(6px,env(safe-area-inset-top));bottom:calc(12px + env(safe-area-inset-bottom))}
+ .hud-body{grid-template-areas:none;grid-template-columns:minmax(0,30%) minmax(0,1fr) minmax(0,30%)}
+ #objectives,#bulletins,#cityStatus{grid-area:auto}
+ #location,#extrasHud,.minimap,#prompt,.progress,.progress-label,#clockCity{display:none!important}
+ #mission{padding:3px;width:100px}
+ #bottom{position:absolute;bottom:0;left:110px}
+ .clock{padding:7px}.clock>small{font-size:18px}.clock b{display:none}
  #joystick{width:90px;height:90px}
  #joystick i{left:22px;top:22px}
  .intro h2{font-size:45px;margin:14px 0}
@@ -295,6 +249,6 @@ body.first-person #prompt{top:74px!important;bottom:auto!important;height:auto!i
  .tesla-route-panel{max-height:68dvh}
  .maphead{margin-bottom:8px}
  .map-caption{display:none}
- #prompt{bottom:108px}
+
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

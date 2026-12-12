@@ -24,7 +24,7 @@ export function initMissions(g,extras){
 
  // ---- styles (scoped to this module's elements)
  const style=document.createElement('style');style.textContent=`
-#missionHud{position:fixed;left:max(24px,env(safe-area-inset-left));top:146px;z-index:5;width:286px;padding:13px 15px 14px;border-radius:7px;background:#101820e6;color:#f3f6f8;box-shadow:0 6px 26px #0004;font:500 12px/1.35 -apple-system,system-ui,Arial,sans-serif;pointer-events:none;border-left:3px solid ${COLORS.start}}
+#missionHud{width:100%;padding:13px 15px 14px;border-radius:12px;background:var(--panel);color:#f3f6f8;box-shadow:0 6px 26px #0004;font-size:12px;line-height:1.35;pointer-events:none;border-left:3px solid ${COLORS.start}}
 #missionHud.active{border-left-color:${COLORS.objective}}#missionHud.failed{border-left-color:#ff6b5a}
 #missionHud[hidden]{display:none}
 #missionHud small{display:block;font-size:9px;letter-spacing:1.2px;color:#9fb0bd;font-weight:700}
@@ -40,27 +40,27 @@ export function initMissions(g,extras){
 #missionHud button{pointer-events:auto;margin-top:8px;width:100%;min-height:40px;border:0;border-radius:5px;background:${COLORS.start};color:#1b1405;font:700 13px -apple-system,system-ui,Arial;cursor:pointer}
 #missionHud.failed button{background:#fff;color:#1b1f24}
 #missionHud button kbd{font:inherit;opacity:.65;margin-left:6px}
-#missionBanner{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%) scale(.96);z-index:7;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;color:#fff;text-shadow:0 2px 14px #000a;width:min(560px,92vw)}
-#missionBanner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#missionBanner{display:none;text-align:center;color:#fff;background:var(--panel);border-radius:14px;padding:14px;width:min(100%,450px)}
+#missionBanner.show{display:block}
 #missionBanner small{display:block;font:800 13px/1 -apple-system,system-ui,Arial;letter-spacing:3px;color:${COLORS.start}}
 #missionBanner.fail small{color:#ff7d6e}
-#missionBanner b{display:block;font:800 clamp(30px,7vw,52px)/1.05 -apple-system,system-ui,Arial;letter-spacing:1px;margin:8px 0}
+#missionBanner b{display:block;font:750 clamp(18px,3vw,32px)/1.1 system-ui,sans-serif;letter-spacing:1px;margin:8px 0}
 #missionBanner span{display:block;font:700 18px -apple-system,system-ui,Arial}
 #missionBanner p{font:500 13px/1.4 -apple-system,system-ui,Arial;margin:8px auto 0;max-width:420px}
 #waypointClear{display:none}#waypointClear.on{display:inline-block}
 .mission-admin{margin:14px 0;padding:12px 0;border-top:1px solid #0001;border-bottom:1px solid #0001}
 .mission-admin p{margin:4px 0 8px;font-size:12px;color:#5f6873}.mission-admin button{margin:4px 6px 0 0}
 .cinematic #missionHud,.cinematic #missionBanner{display:none!important}
-@media(max-width:800px){#missionHud{left:max(14px,env(safe-area-inset-left));top:calc(max(14px,env(safe-area-inset-top)) + 136px);width:min(205px,calc(100vw - 190px));padding:10px 11px 11px;font-size:11px}
+@media(max-width:800px){#missionHud{padding:10px;font-size:11px}#missionBanner{padding:8px}#missionBanner b{font-size:18px;margin:3px 0}#missionBanner span,#missionBanner small{font-size:11px}#missionBanner p{font-size:11px}
  #missionHud b{font-size:14px}#missionHud .mh-intro{display:none}#missionHud .mh-dialog{display:none}#missionHud button{min-height:44px}}
-@media(max-height:500px) and (orientation:landscape){#missionHud{top:118px;width:220px}#missionHud .mh-intro,#missionHud .mh-dialog{display:none}}`;
+@media(max-height:500px) and (orientation:landscape){#missionHud .mh-intro,#missionHud .mh-dialog{display:none}}`;
  document.head.append(style);
 
  // ---- HUD panel and banner
  const hud=document.createElement('div');hud.id='missionHud';hud.hidden=true;hud.setAttribute('role','status');
  hud.innerHTML='<small class="mh-kicker"></small><b class="mh-title"></b><p class="mh-intro"></p><p class="mh-obj"></p><div class="mh-row"><span class="mh-dist"></span><span class="mh-time"></span><span class="mh-count"></span></div><p class="mh-hint"></p><p class="mh-dialog"></p><button type="button" class="mh-btn"></button>';
  const banner=document.createElement('div');banner.id='missionBanner';banner.setAttribute('aria-live','polite');
- document.body.append(hud,banner);
+ $('objectives').append(hud);$('bulletins').append(banner);
  const q=s=>hud.querySelector(s),el={kicker:q('.mh-kicker'),title:q('.mh-title'),intro:q('.mh-intro'),obj:q('.mh-obj'),dist:q('.mh-dist'),time:q('.mh-time'),count:q('.mh-count'),hint:q('.mh-hint'),dialog:q('.mh-dialog'),btn:q('.mh-btn')};
  const setText=(e,t)=>{t=t??'';if(e.textContent!==t)e.textContent=t};
  el.btn.addEventListener('click',e=>{e.stopPropagation();e.currentTarget.blur();accept()});

@@ -20,6 +20,16 @@ export function bindCinematic(body,canvas,button,resume){
  return toggle;
 }
 
+// Keep a single set of travel buttons and handlers, even after a rotation.
+export function dockTravel(resume){
+ const compact=matchMedia('(max-width:800px)'),tray=document.getElementById('pauseTravel');
+ const bar=document.querySelector('.top-actions');
+ const actions=['cityButton','highwayButton','autoButton'].map(id=>document.getElementById(id));
+ function dock(){if(compact.matches)tray.append(...actions);else bar.prepend(...actions)}
+ tray.addEventListener('click',e=>{if(e.target.closest('button'))resume()},true);
+ compact.addEventListener('change',dock);dock();
+}
+
 export function bindHelp(audio,resetInput){
  const $=id=>document.getElementById(id),dialog=$('helpPanel'),select=$('stationSelect');
  const levels=dialog.querySelectorAll('[data-level]');

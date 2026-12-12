@@ -1,7 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {bindCinematic,bindHelp} from '../dist/hud.js';
+import {bindCinematic,bindHelp,dockTravel} from '../dist/hud.js';
+
+test('a narrow viewport docks travel actions in Pause and rotation puts the same buttons back',t=>{
+ let onChange,beforeClick,buttons,resumed=false;
+ const tray={append(...items){buttons=items},addEventListener:(type,fn,capture)=>{assert.ok(capture);beforeClick=fn}};
+ const media={matches:true,addEventListener:(type,fn)=>onChange=fn};
+ globalThis.matchMedia=()=>media;
+ globalThis.document={getElementById:id=>id==='pauseTravel'?tray:id,querySelector:()=>({prepend(...items){buttons=items}})};
+ t.after(()=>{delete globalThis.document;delete globalThis.matchMedia});
+ dockTravel(()=>resumed=true);
+ const targets=['cityButton','highwayButton','autoButton'];assert.deepEqual(buttons,targets);
+ beforeClick({target:{closest:()=>true}});assert.ok(resumed);
+ buttons=null;media.matches=false;onChange();assert.deepEqual(buttons,targets);
+});
 
 test('help restores levels, saves changes and consumes H without driving input',t=>{
  const levels=['master','music','sfx'].map(level=>({dataset:{level},nextElementSibling:{}}));
