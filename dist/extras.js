@@ -3,6 +3,7 @@
 // Self-contained: play3d.js passes in a context object and this module hooks
 // the presentation render call, so it needs no other changes to the game loop.
 // Map coordinates are 1.5 units per metre; world = map * S.
+import {weatherAt,stepWeather,visibility,makeRain} from './weather.js';
 import {solarCycle} from './sky.js';
 import {planRoadRoute} from './route-planner.js';
 import {setText} from './hud.js';
@@ -161,6 +162,7 @@ export function initExtras(g){
  const hemiLights=scene.children.filter(o=>o.isHemisphereLight);
  const ambLights=scene.children.filter(o=>o.isAmbientLight).map(o=>({o,base:o.intensity}));
  const base={
+  mist:new T.Color('#99a9b6'),
   moon:new T.Color('#93b7ef'),
   daySun:new T.Color('#fff5e4'),
   goldenSun:new T.Color('#ffa052'),
@@ -182,9 +184,18 @@ export function initExtras(g){
  // Soft-feathered automotive headlight beam at night
  const lamp=new T.SpotLight('#fff2d8',0,56,.46,.68,1.75);lamp.castShadow=false;scene.add(lamp,lamp.target);
 
- function applySky(){
+ const override=new URLSearchParams(location.search).get('weather'),rain=makeRain(scene);
+ let weather=stepWeather(null,weatherAt(st.hour,override));
+ function applySky(dt=0){
+  if(dt)weather=stepWeather(weather,weatherAt(st.hour,override),dt);
+  const {cloud,fog,wet}=weather;
+  g.city.wet=wet;
+  rain(dt,weather.rain,g.quality,g.cockpit);
+  const road=g.city.roadMaterial;
+  if(road){road.roughness=.86-.61*wet;road.normalScale.setScalar(.72-.45*wet)}
   const {x,y,z,day,low,intensity,exposure}=solarCycle(st.hour),night=1-day;
   const sky=g.city.sky;
+  sky.cover.value=cloud;
   sky.sunPath.value.set(x,y,z);sky.day.value=day;sky.gold.value=low*(1-night*night);
   tmpSunDir.copy(sky.sunPath.value);
   if(y<0)tmpSunDir.negate();
@@ -196,13 +207,14 @@ export function initExtras(g){
   sun.target.position.set(tx,ty,tz);
   sun.position.set(tx+tmpSunDir.x*125,ty+tmpSunDir.y*125,tz+tmpSunDir.z*125);
 
-  sun.intensity=intensity;
+  sun.intensity=intensity*(1-.89*cloud);
   sun.color.copy(base.daySun).lerp(base.goldenSun,low).lerp(base.moon,night);
 
   for(const h of hemiLights){
    h.color.copy(base.daySky).lerp(base.goldenSky,low*0.48*day).lerp(base.nightSky,night);
    h.groundColor.copy(base.dayGround).lerp(base.nightGround,night);
-   h.intensity=.46+.26*day;
+   h.color.lerp(base.mist,cloud*.55*day);
+   h.intensity=.46+(.26+.48*cloud)*day;
   }
   for(const l of ambLights)l.o.intensity=l.base*(0.18+0.82*day);
 
@@ -211,16 +223,18 @@ export function initExtras(g){
 
   if(scene.fog){
    scene.fog.color.copy(base.dayFog).lerp(base.goldenFog,low*.88).lerp(base.nightFog,night);
+   scene.fog.color.lerp(base.mist,cloud*day);
    sky.horizon.value.copy(scene.fog.color);
-   scene.fog.far=g.city.camera.far*(0.65+0.35*day);
-   scene.fog.near=scene.fog.far*.22;
+   Object.assign(scene.fog,visibility(g.city.camera.far,day,fog));
   }
 
   tmpHorizon.copy(base.dayHorizon).lerp(base.goldenHorizon,low*0.58*day).lerp(base.nightFog,night);
   tmpSkyRefl.copy(base.daySky).lerp(base.goldenSky,low*0.40*day).lerp(base.nightSky,night);
 
+  tmpHorizon.lerp(scene.fog.color,cloud);
+  tmpSkyRefl.lerp(scene.fog.color,cloud*.83);
   waterUniforms.uSunDir.value.copy(tmpSunDir);
-  waterUniforms.uSunColor.value.copy(sun.color);
+  waterUniforms.uSunColor.value.copy(sun.color).multiplyScalar(1-.96*cloud);
   waterUniforms.uSkyColor.value.copy(tmpSkyRefl);
   waterUniforms.uHorizonColor.value.copy(tmpHorizon);
   if(scene.fog){
@@ -242,8 +256,9 @@ export function initExtras(g){
   if(g.lampHeadMat)g.lampHeadMat.emissiveIntensity=0.2+2.8*night;
 
   const v=g.vehicle;
-  lamp.visible=!!v&&g.quality==='high'&&night>.01;
-  lamp.intensity=lamp.visible?1850*night:0;
+  const beam=Math.max(night,weather.rain*.46,fog*.55);
+  lamp.visible=!!v&&g.quality==='high'&&beam>.01;
+  lamp.intensity=lamp.visible?1850*beam:0;
   if(v&&lamp.intensity){
    const fx=Math.sin(v.heading),fz=Math.cos(v.heading),gh=gy(v.x*S,v.y*S);
    lamp.position.set(v.x*S+fx*2.4,.92+gh,v.y*S+fz*2.4);
@@ -310,7 +325,7 @@ export function initExtras(g){
 
  let saveTimer=0;
  function tick(dt){
-  st.hour=(st.hour+dt/50)%24;applySky();updateJobs(dt);updateRoute(dt);
+  st.hour=(st.hour+dt/50)%24;applySky(dt);updateJobs(dt);updateRoute(dt);
   if(target&&!job&&!target.sticky&&dist(g.player,target)<26){const t=target;toast('Arrived · '+t.label);gpsIndex=-1;setTarget(null);t.onArrive?.()}
   const s=Math.sin(performance.now()/400)*.5+.5;pickupMesh.material.opacity=.2+.16*s;dropMesh.material.opacity=.2+.16*s;
   const bits=['$'+st.cash];

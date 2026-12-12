@@ -15,7 +15,7 @@ export function solarCycle(hour){
 // environment's cloud detail, but not its fixed noon light or horizon.
 export function makeSky(scene){
  const uniforms={panorama:{value:null},sunPath:{value:new T.Vector3(0,1,0)},
-  horizon:{value:new T.Color('#c9d8e7')},day:{value:1},gold:{value:0}};
+  horizon:{value:new T.Color('#c9d8e7')},day:{value:1},gold:{value:0},cover:{value:0}};
  const mat=new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,
   vertexShader:`
    varying vec3 ray;
@@ -31,7 +31,7 @@ export function makeSky(scene){
    varying vec2 skyUV;
    uniform sampler2D panorama;
    uniform vec3 sunPath,horizon;
-   uniform float day,gold;
+   uniform float day,gold,cover;
    void main(){
     vec3 dir=normalize(ray);
     float height=max(0.0,dir.y);
@@ -52,6 +52,8 @@ export function makeSky(scene){
      float star=step(.993,seed)*(1.0-smoothstep(.05,.32,length(fract(p)-.5)));
      sky+=star*.75*(1.0-day)*(1.0-cloud)*smoothstep(.05,.3,height);
     }
+    vec3 stratus=horizon*mix(1.0,.52+.33*cloud,smoothstep(0.0,.42,height));
+    sky=mix(sky,stratus,cover);
     gl_FragColor=vec4(sky,1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

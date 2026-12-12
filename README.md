@@ -36,6 +36,7 @@ This is a playable prototype, not a finished game. What is missing is listed in 
 | Pedestrians | Sidewalk crowds with recycling around the player, plus cannon-es knock-down physics and up to three rigged MakeHuman-derived models. |
 | Navigation | Minimap, full driving display, seven landmarks per city, discovery progress saved locally, highway access buttons, auto drive over a directed road graph. |
 | Courier jobs | Pick up at an orange beacon, deliver to a green one before the timer ends, get paid, keep the cash in local storage. |
+| Weather | Clear, overcast, evening rain and morning fog follow the game clock. Fully wet roads reduce braking force by 20%, including reverse-key braking. Leave extra stopping distance until the road dries. Force a front with `?weather=clear`, `overcast`, `rain` or `fog`. |
 | Time of day | A 20-minute game day, `N` skips three hours, night streetlights run as a deferred screen-space pass (`?lights=off` to compare). |
 | Input | Keyboard, touch (stick, pedals, gear, boost, run, interact) and W3C standard gamepads. |
 | Presentation | Quality presets (auto / high / balanced / mobile), contact AO, optics pass, filmic tonemapping, `C` for a HUD-free cinematic view. |

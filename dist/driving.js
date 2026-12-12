@@ -42,13 +42,14 @@ export function createCollisionWorld({buildings=[],props=[],blocked=null,allowsT
 export function stepDriving(state,input,dt,world,cars=[],ignore=null){
  const duration=clamp(Number.isFinite(dt)?dt:0,0,.1),steps=Math.max(1,Math.ceil(duration/.008)),h=duration/steps;
  const throttle=clamp(input.throttle||0,-1,1),brake=clamp(input.brake||0,0,1),maxSpeed=input.maxSpeed||27;
+ const grip=1-.2*clamp(input.wet||0,0,1);
  const startSpeed=state.speed||0;let impact=0,collision=null,travel=0;
  for(let i=0;i<steps;i++){
   const speed=state.speed||0,abs=Math.abs(speed),sign=Math.sign(speed);
   let acceleration=throttle>0?(input.power??5)*throttle*(1-.55*clamp(abs/maxSpeed,0,1)):throttle<0?3.1*throttle:0;
   if(input.boost&&throttle>0&&speed>=0&&!brake)acceleration*=1.65;
-  if(throttle*speed<-.08)acceleration=-sign*7*Math.abs(throttle);
-  acceleration-=sign*(.13+.0028*speed*speed+(Math.abs(throttle)<.02?1.15:0)+brake*8.5);
+  if(throttle*speed<-.08)acceleration=-sign*7*grip*Math.abs(throttle);
+  acceleration-=sign*(.13+.0028*speed*speed+(Math.abs(throttle)<.02?1.15:0)+brake*8.5*grip);
   let next=clamp(speed+acceleration*h,-6,maxSpeed);
   if(speed*next<0&&(brake>0||Math.abs(throttle)<.02||throttle*speed<0))next=0;
   if(Math.abs(next)<.035&&Math.abs(throttle)<.02)next=0;
