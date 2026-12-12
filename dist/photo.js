@@ -3,7 +3,7 @@ const {clamp}=MathUtils;
 
 // Borrow the presentation camera, not the chase controller. Only the subject and
 // cockpit visibility change, even when detaching from the first-person view.
-export function createPhotoCamera(camera,subject,cockpit){
+export function createPhotoCamera(camera,subject,cockpit,invalidate=()=>{}){
  const saved={position:camera.position.clone(),rotation:camera.quaternion.clone(),fov:camera.fov,
   subject:subject.visible,cockpit:cockpit.visible};
  const center=subject.getWorldPosition(new Vector3());center.y+=1.37;
@@ -11,6 +11,7 @@ export function createPhotoCamera(camera,subject,cockpit){
  const offset=new Vector3();let orbit=true;
  subject.visible=true;cockpit.visible=false;
  function aim(){
+  invalidate();
   camera.quaternion.setFromEuler(angles);
   if(orbit){
    camera.position.copy(center).add(offset.set(0,0,radius).applyQuaternion(camera.quaternion));
@@ -24,18 +25,18 @@ export function createPhotoCamera(camera,subject,cockpit){
  if(!saved.subject||saved.cockpit){radius=6.5;reframe()}
  return {
   get orbit(){return orbit},
-  toggle(){if(orbit)orbit=false;else reframe()},
+  toggle(){if(orbit){orbit=false;invalidate()}else reframe()},
   look(dx,dy){
    angles.y-=dx;
    const limit=orbit?Math.asin(clamp((center.y-.25)/radius,0,1)):1.52;
    angles.x=clamp(angles.x-dy,-1.52,limit);aim();
   },
   fly(right,up,forward){
-   orbit=false;
+   orbit=false;invalidate();
    camera.position.add(offset.set(right,0,-forward).applyQuaternion(camera.quaternion));
    camera.position.y=clamp(camera.position.y+up,.25,150);
   },
-  zoom(fov){camera.fov=clamp(fov,25,95);camera.updateProjectionMatrix()},
+  zoom(fov){camera.fov=clamp(fov,25,95);camera.updateProjectionMatrix();invalidate()},
   restore(){
    camera.position.copy(saved.position);camera.quaternion.copy(saved.rotation);camera.fov=saved.fov;
    camera.updateProjectionMatrix();camera.updateMatrixWorld();
@@ -80,8 +81,12 @@ export function capturePhoto(canvas,output,render,look){
 export function initPhoto({camera,canvas,cockpit,getSubject,render,resetInput}){
  const $=id=>document.getElementById(id),dialog=$('photoMode'),stage=$('photoStage'),slider=$('photoFov');
  const filters=$('photoFilters'),keys=new Set(),points=new Map();
- let lens,previousCinema,previousFilter,time,index=0,busy=false;
+ let lens,previousCinema,previousFilter,time,index=0,busy=false,dirty=false;
+ function invalidate(){dirty=true}
+ function draw(){render(time);dirty=false}
+ window.addEventListener('resize',invalidate);
  function filter(i){
+  invalidate();
   index=(i+looks.length)%looks.length;canvas.style.filter=looks[index].css;
   for(const [j,b] of [...filters.children].entries())b.setAttribute('aria-pressed',String(index===j));
  }
@@ -101,7 +106,7 @@ export function initPhoto({camera,canvas,cockpit,getSubject,render,resetInput}){
   resetInput();clear();time=performance.now()/1000;
   previousCinema=document.body.classList.contains('cinematic');previousFilter=canvas.style.filter;
   document.body.classList.add('cinematic','taking-photo');
-  lens=createPhotoCamera(camera,getSubject(),cockpit);
+  lens=createPhotoCamera(camera,getSubject(),cockpit,invalidate);
   dialog.classList.remove('clean');$('photoStatus').textContent='';
   filter(0);syncLens();dialog.showModal();stage.focus();
  }
@@ -117,7 +122,7 @@ export function initPhoto({camera,canvas,cockpit,getSubject,render,resetInput}){
   busy=true;$('savePhoto').disabled=true;$('photoStatus').textContent='Encoding…';
   const output=document.createElement('canvas');
   try{
-   const blob=await capturePhoto(canvas,output,()=>render(time),looks[index]);
+   const blob=await capturePhoto(canvas,output,draw,looks[index]);
    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='spindle-city-'+Date.now()+'.png';
    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
    $('photoStatus').textContent='PNG ready';
@@ -177,7 +182,7 @@ export function initPhoto({camera,canvas,cockpit,getSubject,render,resetInput}){
   const axis=(a,b)=>(Number(keys.has(a))-Number(keys.has(b)))*dt*8;
   const x=axis('d','a'),y=axis('e','q'),z=axis('w','s');
   if(x||y||z)fly(x,y,z);
-  render(time);
+  if(dirty)draw();
  }
  return {open,pad,frame,clear,get active(){return dialog.open}};
 }

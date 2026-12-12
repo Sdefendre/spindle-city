@@ -96,6 +96,8 @@ function resetInput(){
 }
 dockTravel(pause);
 const help=bindHelp(audioEngine,resetInput);
+// Renderer resize clears the drawing buffer even while the world is paused.
+addEventListener('resize',()=>{if(help.active)presentation.render(last/1000)});
 const photo=initPhoto({camera,canvas,cockpit:cockpit.root,getSubject:()=>vehicle?.root||character.root,
  render:time=>presentation.render(time),resetInput});
 $('photoButton').onclick=()=>{if(!activeOverlay())photo.open()};
