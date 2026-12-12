@@ -2,7 +2,7 @@ import {createGarage,finish} from './garage.js';
 import {speedLimit} from './vehicle-core.js';
 import {makeCivilian} from './fleet.js';
 import {buildCity,makeCharacter,T} from './city3d.js';
-import {makeModelY} from './vehicles.js';
+import {makePlayerSuv} from './vehicles.js';
 import {initSettings} from './settings.js';
 import {makePresentation} from './presentation.js';
 import {makeDetailedCharacter} from './character-model.js';
@@ -72,7 +72,7 @@ function offscreen(c){
  return p.z>1||Math.abs(p.x)>1.3||Math.abs(p.y)>1.3;
 }
 const fleet=createFleet(Geo,cars,i=>makeCivilian(city,i),rand,finish);
-let carStart=Geo.nearestRoad(spawn.x+12,spawn.y+5,true),parkedRoot=makeModelY(city),carHeading=Math.PI/2-carStart.angle,curb=Math.max(0,Math.min(3.6,(carStart.r?.width||0)*S/2-1.1))/S,carX=carStart.x-Math.cos(carHeading)*curb,carY=carStart.y+Math.sin(carHeading)*curb;if(Geo.blocked(carX,carY)){carX=carStart.x;carY=carStart.y}cars.push({root:parkedRoot,x:carX,y:carY,heading:carHeading,parked:true,speed:0,velocity:0,model:'White Electric SUV'});
+let carStart=Geo.nearestRoad(spawn.x+12,spawn.y+5,true),parkedRoot=makePlayerSuv(city,settings.tier),carHeading=Math.PI/2-carStart.angle,curb=Math.max(0,Math.min(3.6,(carStart.r?.width||0)*S/2-1.1))/S,carX=carStart.x-Math.cos(carHeading)*curb,carY=carStart.y+Math.sin(carHeading)*curb;if(Geo.blocked(carX,carY)){carX=carStart.x;carY=carStart.y}cars.push({root:parkedRoot,x:carX,y:carY,heading:carHeading,parked:true,speed:0,velocity:0,model:'White Electric SUV'});
 // Populate each city with varied local pedestrians; three nearby people use shared rigged models.
 const crowd=createPedestrians(scene,Geo,rand);crowd.update(0,0,player);
 const civilianModels=['womanCasual','manWorkwear','manJacket'];

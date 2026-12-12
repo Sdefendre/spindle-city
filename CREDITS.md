@@ -11,21 +11,11 @@ The attribution is also shown in the game itself. Compact extracts and provenanc
 `dist/assets/new-bedford-map-source.json`; `scripts/prepare-map.py` rebuilds them from OSM API XML
 extracts. The maps are game approximations, not a navigation tool.
 
-## Car exterior model
+## Player vehicle
 
-The detailed white electric SUV exterior is based on **"Tesla Model Y 2021"**
-(<https://sketchfab.com/3d-models/tesla-model-y-2021-c0a86cac582d4b33aba0fb1b1912d970>) by
-**763468712** (<https://sketchfab.com/763468712>), licensed under
-[CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). Changes: the geometry was simplified,
-re-oriented and optimized locally, the wheel pivots were separated, and the materials are re-tuned at
-runtime. The original license notice is in `dist/assets/models/tesla-model-y/LICENSE.txt`.
-
-The model is credited under its original title because that is the attribution its license requires.
-In the game it is presented neutrally as a white electric SUV. The procedural fallback car, the
-cockpit and all other traffic vehicles are original geometry.
-
-"Tesla" and "Model Y" are trademarks of Tesla, Inc. This project is not affiliated with, sponsored by
-or endorsed by Tesla, and it includes no official manufacturer CAD data, textures or logos from Tesla.
+The white electric SUV is an original procedural design built in `dist/vehicles.js` with Three.js.
+The exterior, cockpit (`dist/cockpit.js`) and traffic vehicles use original geometry under the
+project's MIT license. No third-party car model is loaded.
 
 ## Textures and environment
 

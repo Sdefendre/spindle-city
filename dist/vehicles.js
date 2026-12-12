@@ -1,38 +1,121 @@
 import * as T from './vendor/three.module.js';
-import {loadDetailedModelY} from './model-y-detail.js';
-export function makeModelY(city){
- const root=new T.Group();root.name='White Electric SUV';city.scene.add(root);
- // Body panels live in their own group so roll/pitch never moves the wheel pivots.
- const bodyGroup=new T.Group();bodyGroup.name='Model Y body';root.add(bodyGroup);
- const pearl=new T.MeshPhysicalMaterial({color:'#f5f5f1',metalness:.16,roughness:.18,clearcoat:1,clearcoatRoughness:.12}),trim=new T.MeshStandardMaterial({color:'#171c20',roughness:.57}),glass=new T.MeshPhysicalMaterial({color:'#233b48',metalness:.5,roughness:.1,clearcoat:1,envMapIntensity:1.7}),rubber=new T.MeshStandardMaterial({color:'#121617',roughness:.92}),rim=new T.MeshStandardMaterial({color:'#78838a',metalness:.85,roughness:.27}),red=new T.MeshStandardMaterial({color:'#d33431',emissive:'#991714',emissiveIntensity:.6}),lamp=new T.MeshStandardMaterial({color:'#f5f8ff',emissive:'#dceaff',emissiveIntensity:1.8});
- function mesh(geo,mat,x=0,y=0,z=0){let m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;bodyGroup.add(m);return m}
- function box(w,h,d,mat,x,y,z){return mesh(new T.BoxGeometry(w,h,d),mat,x,y,z)}
- function geometry(faces,mat){let a=[];for(let f of faces){a.push(...f[0],...f[1],...f[2]);if(f.length===4)a.push(...f[0],...f[2],...f[3])}let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(a,3));g.computeVertexNormals();g.computeBoundingSphere();let m=mesh(g,mat);m.material.side=T.DoubleSide;return m}
- function bar(a,b,r,mat){let p=new T.Vector3(...a),q=new T.Vector3(...b),d=q.clone().sub(p),m=mesh(new T.CylinderGeometry(r,r,d.length(),8),mat);m.position.copy(p.add(q).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return m}
- const sections=[[-2.34,.76,.58,.99],[-1.93,.95,.5,1.17],[-.9,.97,.49,1.18],[.8,.97,.49,1.14],[1.8,.88,.54,.98],[2.30,.75,.61,.87]];
- const curve=new T.CatmullRomCurve3(sections.map(s=>new T.Vector3(s[0],s[1],s[3])),false,'catmullrom',.15),rings=36,around=32,positions=[],indices=[],uvs=[];
- for(let j=0;j<=rings;j++){let p=curve.getPoint(j/rings),bottom=.53,center=(p.z+bottom)/2,radius=(p.z-bottom)/2;for(let i=0;i<=around;i++){let theta=i/around*Math.PI*2,co=Math.cos(theta),si=Math.sin(theta),x=p.y*Math.sign(co)*Math.pow(Math.abs(co),.46),y=center+radius*Math.sign(si)*Math.pow(Math.abs(si),.46);positions.push(x,y,p.x);uvs.push(i/around,j/rings)}}
- for(let j=0;j<rings;j++)for(let i=0;i<around;i++){let a=j*(around+1)+i,b=a+around+1;indices.push(a,b,a+1,b,b+1,a+1)}const bodyGeo=new T.BufferGeometry();bodyGeo.setAttribute('position',new T.Float32BufferAttribute(positions,3));bodyGeo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));bodyGeo.setIndex(indices);bodyGeo.computeVertexNormals();const bodyMaterial=pearl.clone();bodyMaterial.side=T.DoubleSide;bodyMaterial.onBeforeCompile=shader=>{shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 bodyLocal;').replace('#include <begin_vertex>','#include <begin_vertex>\nbodyLocal=position;');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 bodyLocal;').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(abs(bodyLocal.x)>0.72 && (length(bodyLocal.yz-vec2(0.39,1.44))<0.405 || length(bodyLocal.yz-vec2(0.39,-1.47))<0.405)) discard;');};const body=mesh(bodyGeo,bodyMaterial);
+import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
 
- const cabin=[[-1.95,.8,1.15,.60,1.2],[-1.24,.84,1.16,.70,1.6],[-.45,.84,1.17,.72,1.69],[.5,.83,1.14,.69,1.64],[1.28,.81,1.1,.76,1.13]];
- let panes=[];for(let i=1;i<cabin.length;i++){let [z,w,base,topw,h]=cabin[i-1],[z2,w2,base2,topw2,h2]=cabin[i];panes.push([[-w,base,z],[-topw,h,z],[-topw2,h2,z2],[-w2,base2,z2]],[[w,base,z],[w2,base2,z2],[topw2,h2,z2],[topw,h,z]],[[-topw,h,z],[topw,h,z],[topw2,h2,z2],[-topw2,h2,z2]])}geometry(panes,glass);
- for(let side of [-1,1]){for(let i=1;i<cabin.length;i++){let p=cabin[i-1],q=cabin[i];bar([side*p[3],p[4]+.015,p[0]],[side*q[3],q[4]+.015,q[0]],.035,pearl)}bar([side*.835,1.17,-.43],[side*.72,1.69,-.43],.033,trim);bar([side*.81,1.1,1.28],[side*.69,1.64,.5],.04,pearl);box(.035,.04,.28,trim,side*.985,1.04,.25);box(.035,.04,.24,trim,side*.985,1.06,-1.0);box(.045,.15,2.8,trim,side*.95,.52,0);const mirror=box(.19,.12,.28,pearl,side*1.035,1.24,.79);mirror.rotation.y=side*.18;box(.07,.085,.24,trim,side*1.12,1.24,.79);}
- const wheels=[];for(let side of [-1,1])for(let z of [-1.47,1.44]){const x=side*.95,steering=new T.Group(),rolling=new T.Group();steering.position.set(x,.39,z);root.add(steering);steering.add(rolling);function part(geo,mat){const m=new T.Mesh(geo,mat);m.castShadow=m.receiveShadow=true;rolling.add(m);return m}let tire=part(new T.CylinderGeometry(.365,.365,.25,28),rubber);tire.rotation.z=Math.PI/2;let hub=part(new T.CylinderGeometry(.255,.255,.265,24),rim);hub.rotation.z=Math.PI/2;let face=part(new T.CylinderGeometry(.21,.21,.272,20),trim);face.rotation.z=Math.PI/2;for(let i=0;i<5;i++){let m=part(new T.BoxGeometry(.025,.055,.39),rim);m.position.x=side*.14;m.rotation.x=i*Math.PI*2/5}let arch=mesh(new T.TorusGeometry(.40,.035,6,24,Math.PI),trim,x,.39,z);arch.rotation.y=Math.PI/2;wheels.push({steering,rolling,front:z>0})}
- let updateWheels=(speed,steer,dt)=>{for(const w of wheels){w.rolling.rotation.x-=speed*dt/.365;w.steering.rotation.y=w.front?steer:0}};
- root.userData.updateWheels=(speed,steer,dt)=>updateWheels(speed,steer,dt);
- box(1.45,.30,.08,pearl,0,.77,-2.32);box(1.42,.25,.08,pearl,0,.72,2.28);
- // Current Model Y cues: narrow front light bar, black glass canopy and full-width rear lighting.
- box(1.55,.045,.035,lamp,0,.90,2.28);for(let side of [-1,1])box(.28,.09,.025,trim,side*.61,.72,2.31);box(1.24,.1,.03,trim,0,.64,2.31);box(1.56,.06,.035,red,0,1.00,-2.34);box(1.5,.12,.035,trim,0,.92,-2.35);box(1.67,.07,.2,trim,0,1.18,-1.95);box(.43,.13,.025,trim,0,.73,-2.36);
- bodyMaterial.name='body';pearl.name='body';red.name='rear_lights';
- // Procedural body stays as the instant fallback; the licensed 2021 GLB replaces it when decoded.
- const fallback=[...root.children];
- // Detailed body attitude: tilt the GLB's Body node about the same root-frame pivot.
- let glbBody=null;const P=new T.Matrix4(),Pi=new T.Matrix4(),L0=new T.Matrix4(),M=new T.Matrix4(),tiltM=new T.Matrix4(),ONE=new T.Vector3(1,1,1),pivot=new T.Vector3(0,.45,0),tmp=new T.Vector3();
- const onBody=node=>{root.updateMatrixWorld(true);P.copy(root.matrixWorld).invert().multiply(node.parent.matrixWorld);Pi.copy(P).invert();L0.copy(node.matrix);glbBody=node};
- root.userData.setTilt=(pitch,roll)=>{bodyGroup.rotation.set(pitch,0,roll);bodyGroup.position.copy(pivot).sub(tmp.copy(pivot).applyEuler(bodyGroup.rotation));if(glbBody){tiltM.compose(bodyGroup.position,bodyGroup.quaternion,ONE);M.multiplyMatrices(Pi,tiltM).multiply(P).multiply(L0);M.decompose(glbBody.position,glbBody.quaternion,glbBody.scale)}};
- // Brake/reverse lights: the procedural rear bar and, once loaded, the GLB's rear-light material.
- const brakeLights=[{m:red,base:red.emissiveIntensity,boost:2.2}];let brakeLevel=0;
- root.userData.setBrake=a=>{if(a===brakeLevel)return;brakeLevel=a;for(const l of brakeLights)l.m.emissiveIntensity=l.base+a*l.boost};
- root.userData.assetReady=loadDetailedModelY(root,fallback,fn=>{updateWheels=fn},{onBody}).then(ok=>{if(ok){const seen=new Set();root.traverse(n=>{if(!n.isMesh)return;for(const m of [].concat(n.material))if(m?.emissive&&/rear_lights/i.test(m.name||'')&&!seen.has(m)){seen.add(m);brakeLights.push({m,base:m.emissiveIntensity,boost:5.5});m.emissiveIntensity+=brakeLevel*5.5}})}return ok});
+// Metres, +Z forward. Build the body from side profiles, with real wheel wells
+// so the outline is the same in the color and shadow passes.
+const axles=[-1.445,1.445],radius=.37;
+function panel(shape,width,bevel){
+ return new T.ExtrudeGeometry(shape,{depth:width,bevelThickness:bevel,bevelSize:bevel,bevelSegments:2,curveSegments:8})
+  .translate(0,0,-width/2).rotateY(-Math.PI/2);
+}
+function profile(points){return new T.Shape(points.map(p=>new T.Vector2(...p)))}
+function shell(){
+ const side=profile([[-2.21,1.08],[-2.21,.598],[-2.016,.512]]);
+ for(const z of axles)side.absarc(z,radius,.5,Math.PI,0,true);
+ side.lineTo(2.07,.468);side.lineTo(2.21,.553);side.lineTo(2.21,.93);
+ side.lineTo(1.95,1.01);side.lineTo(1.04,1.08);
+ return panel(side,1.78,.07);
+}
+const block=(w,h,d)=>new T.BoxGeometry(w,h,d);
+const merge=parts=>mergeGeometries(parts.map(g=>g.index?g.toNonIndexed():g));
+
+function addWheels(root,alloy,segments){
+ const rubber=new T.MeshStandardMaterial({color:0x14171b,roughness:.88});
+ const rings=[[0,-.119],[.31,-.119],[radius,-.09],[radius,.09],[.34,.119],[.248,.126],[.226,.094],[0,.094]];
+ const tire=new T.LatheGeometry(rings.map(p=>new T.Vector2(...p)),segments).rotateZ(-Math.PI/2);
+ const rim=[new T.TorusGeometry(.232,.012,6,segments).rotateY(Math.PI/2).translate(.125,0,0),
+  new T.CylinderGeometry(.06,.06,.04,segments).rotateZ(Math.PI/2).translate(.123,0,0)];
+ for(let i=0;i<6;i++)for(const s of [-1,1])rim.push(block(.024,.195,.022).rotateX(s*.133).translate(.122,.135,s*.022).rotateX(i*Math.PI/3));
+ const spokes=merge(rim),wheels=[];
+ for(const side of [-1,1])for(const z of axles){
+  const pivot=new T.Group(),hub=new T.Group();pivot.name='Wheel';
+  pivot.position.set(side*.84,radius,z);root.add(pivot);pivot.add(hub);
+  const wheel=new T.Mesh(tire,rubber),face=new T.Mesh(spokes,alloy);
+  if(side<0)wheel.rotation.y=face.rotation.y=Math.PI;
+  wheel.castShadow=wheel.receiveShadow=face.receiveShadow=true;hub.add(wheel,face);
+  wheels.push({pivot,hub,front:z>0});
+ }
+ root.userData.updateWheels=(speed,steer,dt)=>{
+  for(const w of wheels){w.hub.rotation.x+=speed*dt/radius;w.pivot.rotation.y=w.front?steer:0}
+ };
+}
+
+export function makePlayerSuv(city,quality='high'){
+ const root=new T.Group(),body=new T.Group();root.name='White Electric SUV';body.name='Body';
+ city.scene.add(root);root.add(body);
+ const shadow=new T.Mesh(new T.PlaneGeometry(2.4,5),city.contactShadowMat);
+ shadow.rotation.x=-Math.PI/2;shadow.position.y=.025;root.add(shadow);
+ const coat=props=>quality==='mobile'?new T.MeshStandardMaterial(props):new T.MeshPhysicalMaterial({...props,clearcoat:.8,clearcoatRoughness:.12});
+ const paint=coat({name:'body',color:0xdadce2,metalness:.17,roughness:.22});
+ const glass=coat({color:0x0b1926,metalness:.3,roughness:.065,envMapIntensity:1.65});
+ const trim=new T.MeshStandardMaterial({color:0x151c24,roughness:.48});
+ const alloy=new T.MeshStandardMaterial({color:0x9eaab1,metalness:.75,roughness:.28});
+ const tail=new T.MeshStandardMaterial({name:'rear_lights',color:0x95051a,emissive:0xf40914,emissiveIntensity:.65});
+ const head=new T.MeshStandardMaterial({name:'Headlights',color:0xe1f4ff,emissive:0xcceaff,emissiveIntensity:1.5});
+ // Batch all rigid details by finish, leaving only the wheels articulated.
+ const parts=new Map();
+ function add(mat,geo,x=0,y=0,z=0){
+  if(!parts.has(mat))parts.set(mat,[]);
+  parts.get(mat).push(geo.translate(x,y,z));
+ }
+ add(paint,shell());
+ add(trim,block(1.42,.42,3.97),0,.49,0);
+ // Upright hatch, sloped windscreen, inset side glass and a floating dark roof.
+ const cabin=panel(profile([[-2.115,1.16],[-1.94,1.64],[.49,1.64],[1.04,1.16]]),1.62,.055);
+ const pos=cabin.attributes.position;
+ for(let i=0;i<pos.count;i++)pos.setX(i,pos.getX(i)*(1-.21*(pos.getY(i)-1.15)));
+ cabin.computeVertexNormals();add(glass,cabin);
+ add(trim,panel(profile([[-2.05,1.69],[-1.87,1.74],[.36,1.74],[.52,1.69]]),1.47,.035));
+ add(tail,block(.58,.025,.032),0,1.68,-2.084);
+ add(trim,block(.52,.027,.035).rotateZ(.08),.11,1.22,-2.16);
+ // Recessed plate, tailgate pull, lower skid plates and front cooling intake.
+ add(trim,panel(profile([[-.33,.888],[.33,.888],[.255,.695],[-.255,.695]]),.03,.014).rotateY(Math.PI/2),0,0,-2.287);
+ add(trim,block(1.48,.022,.04),0,1.12,-2.253);
+ add(alloy,block(.44,.134,.025),0,.789,-2.315);
+ add(trim,block(.36,.044,.054),0,1.004,-2.28);
+ for(const s of [-1,1]){
+  const bumper=profile([[-.88,.595],[.88,.595],[.86,.51],[.53,.405],[-.53,.405],[-.86,.51]]);
+  add(trim,panel(bumper,.225,.043).rotateY(Math.PI/2),0,0,s*2.174);
+  add(alloy,block(.996,.081,.086),0,.435,s*2.303);
+  add(trim,block(.012,.48,.018),s*.601,.872,-2.28);
+  add(trim,block(.045,.075,2.51),s*.59,1.785,-.77);
+  add(alloy,block(.052,.032,2.45),s*.59,1.82,-.77);
+  for(const z of [-1.31,-.28])add(trim,block(.04,.59,.095).rotateZ(s*.18),s*.821,1.416,z);
+  add(paint,block(.055,.576,.167).rotateZ(s*.18).rotateX(.32),s*.82,1.416,-1.999);
+  add(trim,block(.063,.76,.075).rotateZ(s*.24).rotateX(-.84),s*.817,1.415,.783);
+  add(trim,block(.23,.1,.171).rotateY(s*.24),s*.983,1.241,.924);
+  add(paint,block(.208,.066,.155).rotateY(s*.24),s*.993,1.294,.924);
+  for(const z of [-1.01,-.047])add(trim,block(.026,.035,.204),s*.963,1.005,z);
+  for(const z of [-.256,.889])add(trim,block(.01,.58,.011),s*.958,.814,z);
+  add(trim,block(.078,.164,1.96),s*.94,.373,0);
+  add(alloy,block(.022,.018,2.97),s*.963,.923,-.41);
+  add(alloy,block(.028,.034,1.69),s*.978,.366,0);
+  for(const z of axles){
+   const arch=new T.Shape();arch.absarc(0,0,.485,0,Math.PI,false);arch.absarc(0,0,.416,Math.PI,0,true);
+   add(trim,panel(arch,.074,.009),s*.948,radius,z);
+  }
+  // Separate, vertically stacked lamps at the outer corners, not a light bar.
+  const bezel=profile([[-.087,-.196],[.087,-.196],[.087,.196],[-.087,.196]]);
+  add(trim,panel(bezel,.038,.032).rotateY(Math.PI/2),s*.744,.89,-2.256);
+  for(const y of [.796,.987]){
+   add(tail,block(.151,.143,.037),s*.744,y,-2.306);
+   add(trim,block(.092,.067,.016),s*.744,y,-2.321);
+  }
+  add(tail,block(.151,.026,.027),s*.724,.565,-2.33);
+  add(trim,block(.504,.23,.096),s*.611,.838,2.26);
+  for(const y of [.792,.886])add(head,block(.376,.042,.038),s*.611,y,2.305);
+ }
+ add(trim,block(1.15,.096,.055),0,.68,2.276);
+ for(const [mat,geos] of parts){
+  const mesh=new T.Mesh(merge(geos),mat);mesh.castShadow=mesh.receiveShadow=true;body.add(mesh);
+ }
+ addWheels(root,alloy,quality==='mobile'?16:quality==='balanced'?24:32);
+ const pivot=new T.Vector3(0,.45,0),base=tail.emissiveIntensity;
+ root.userData.paint=paint;root.userData.tail=tail;
+ root.userData.setBrake=a=>{tail.emissiveIntensity=base+a*3};
+ root.userData.setTilt=(pitch,roll)=>{
+  body.rotation.set(pitch,0,roll);
+  body.position.copy(pivot).applyEuler(body.rotation).negate().add(pivot);
+ };
  return root;
 }

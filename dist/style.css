@@ -99,8 +99,6 @@ body:not(.driving) .clock>small{font-size:14px;letter-spacing:.5px}
 .intro-help{font-size:10px;line-height:1.8;color:#68707a;max-width:340px}
 .intro footer{margin-top:26px;font-size:8px;letter-spacing:1.1px;color:#6b727d;line-height:1.8;max-width:360px}
 .intro footer span{letter-spacing:0}
-.model-credit{display:block;margin-top:8px;font-size:9px;line-height:1.5;color:#6e7580}
-.model-credit a{color:#495a70}
 
 .pausePanel,.cityPanel{width:min(540px,100%);background:#fff;border:1px solid rgba(23,26,32,0.08);padding:30px;border-radius:14px;max-height:94dvh;overflow:auto;box-shadow:0 24px 60px rgba(15,23,36,0.28)}
 .pausePanel h2,.cityPanel h2{font-size:36px;margin:16px 0}

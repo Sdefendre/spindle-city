@@ -28,6 +28,16 @@ test('valid legacy preferences migrate once and later writes leave the originals
  }
 });
 
+test('migration preserves the independent radio mix and a newer graphics selection',()=>{
+ const mix=JSON.stringify({station:2,master:.7,music:.5,sfx:1});
+ const store=storage({'spindle-audio-v1':mix,'spindle-city-graphics':'mobile',
+  [LEGACY_PREFIX+'graphics']:'high',[LEGACY_PREFIX+'sound']:'off'});
+ assert.equal(readPreference('graphics',store),'mobile');
+ assert.equal(readPreference('sound',store),'off');
+ assert.deepEqual(store.writes,[['spindle-city-sound','off']]);
+ assert.equal(store.values['spindle-audio-v1'],mix);
+});
+
 test('missing or corrupt values use defaults without copying bad data',()=>{
  for(const key of ['sound','graphics']){
   for(const value of [null,'','{}','invalid',key==='sound'?'balanced':'off']){
