@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {LEGACY_PREFIX} from '../dist/preferences.js';
 import {fields,bindKey,restoreBindings,mappedKey,keyName,soundCaption,loadSettings,saveSettings,renderOptions,frameMeter,autoMeter,speedValue} from '../dist/settings-core.js';
 
 test('FOV steps in order without changing the default',()=>{
@@ -8,10 +9,13 @@ test('FOV steps in order without changing the default',()=>{
 });
 
 test('preferences round trip, migrate the previous preset and reject corrupt values',()=>{
- const store=new Map([['tesla-city-graphics','balanced']]);
- const storage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)};
+ const old=LEGACY_PREFIX+'graphics',store=new Map([[old,'balanced']]),writes=[];
+ const storage={getItem:k=>store.get(k)??null,setItem(k,v){writes.push([k,v]);store.set(k,v)}};
  const defaults=loadSettings(storage);
  assert.equal(defaults.quality,'balanced');
+ assert.deepEqual(loadSettings(storage),defaults);
+ assert.deepEqual(writes,[['spindle-city-graphics','balanced']]);
+ assert.equal(store.get(old),'balanced');
  const prefs={...defaults,scale:75,shadows:'off',invert:'on',units:'km/h',fov:80};
  assert.ok(saveSettings(storage,prefs));
  assert.deepEqual(loadSettings(storage),prefs);
@@ -19,6 +23,26 @@ test('preferences round trip, migrate the previous preset and reject corrupt val
  assert.deepEqual(loadSettings(storage),{...defaults,quality:'auto'});
  assert.deepEqual(loadSettings({getItem:()=>'{'}),loadSettings(null));
  assert.equal(saveSettings(null,prefs),false);
+});
+
+test('saved settings take priority over both standalone presets without rewriting controls or HUD',()=>{
+ const prefs={...loadSettings(null),quality:'mobile',captions:'on',contrast:'high',bindings:restoreBindings({w:'i'})};
+ const reads=[],writes=[];
+ const storage={getItem(k){reads.push(k);return k==='spindle-settings-v1'?JSON.stringify(prefs):'high'},
+  setItem(k,v){writes.push([k,v])}};
+ assert.deepEqual(loadSettings(storage),prefs);
+ assert.deepEqual(reads,['spindle-settings-v1']);
+ assert.deepEqual(writes,[]);
+});
+
+test('a neutral preset wins over legacy graphics; invalid presets never migrate',()=>{
+ const store=new Map([['spindle-city-graphics','high'],[LEGACY_PREFIX+'graphics','mobile']]);
+ const storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
+ assert.equal(loadSettings(storage).quality,'high');
+ store.delete('spindle-city-graphics');
+ store.set(LEGACY_PREFIX+'graphics','invalid');
+ assert.equal(loadSettings(storage).quality,'auto');
+ assert.equal(store.has('spindle-city-graphics'),false);
 });
 
 test('meter measures raw frame intervals; a pause or a brief stall cannot drop a tier',()=>{

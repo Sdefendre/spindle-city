@@ -144,11 +144,11 @@ select{width:100%;max-width:100%;padding:11px;border:1px solid var(--line);backg
 .maphead small{font-size:9px;color:var(--muted)}
 .map-tabs{display:flex;gap:7px}
 .map-tabs button{background:#fff;font-size:11px}
-.tesla-map-layout{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(240px,1fr);gap:18px}
-.fsd-stage{min-width:0}
+.map-layout{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(240px,1fr);gap:18px}
+.map-stage{min-width:0}
 .mapPanel canvas{width:100%;height:auto;max-height:66dvh;object-fit:contain;background:#e8ebed;display:block;border-radius:10px}
 .map-caption{font-size:9px;text-align:center;color:var(--muted)}
-.tesla-route-panel{background:#fff;border-radius:10px;padding:18px;overflow:auto;max-height:70dvh}
+.route-panel{background:#fff;border-radius:10px;padding:18px;overflow:auto;max-height:70dvh}
 .auto-route h3{font-size:22px;font-weight:500;margin:0 0 16px;letter-spacing:-.6px}
 .auto-route label{display:block;font-size:10px;color:var(--muted);margin-bottom:8px}
 .auto-route button{display:block;width:100%;margin-top:12px;background:var(--blue);border-color:transparent;color:#fff}
@@ -223,10 +223,10 @@ body:not(.playing) #driveHud{display:none}
  .intro h2{font-size:62px}
  .intro footer{margin-top:20px}
 
- .tesla-map-layout{grid-template-columns:1fr}
+ .map-layout{grid-template-columns:1fr}
  .mapPanel{padding:15px}
  .mapPanel canvas{max-height:46dvh}
- .tesla-route-panel{max-height:none;padding:16px}
+ .route-panel{max-height:none;padding:16px}
  .maphead h2{font-size:18px}
  .map-tabs button{padding:9px 8px;font-size:9px}
 
@@ -266,9 +266,9 @@ body:not(.playing) #driveHud{display:none}
  .intro>button{margin-top:12px;min-height:42px}
  .intro footer,.intro-help:nth-of-type(2){display:none}
  .intro{max-width:430px}
- .tesla-map-layout{grid-template-columns:1.5fr 1fr}
+ .map-layout{grid-template-columns:1.5fr 1fr}
  .mapPanel canvas{max-height:66dvh}
- .tesla-route-panel{max-height:68dvh}
+ .route-panel{max-height:68dvh}
  .maphead{margin-bottom:8px}
  .map-caption{display:none}
 

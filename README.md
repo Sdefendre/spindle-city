@@ -138,7 +138,8 @@ Everything runs client-side. There is no backend, no account and no telemetry.
 | `vehicles.js` | The procedural white electric SUV mesh and runtime materials. |
 | `model-y-detail.js` | Loads and tunes the detailed CC BY car exterior GLB. |
 | `cockpit.js` | First-person dashboard, steering wheel and centre display. |
-| `fsd-view.js` | Canvas minimap and driving display with roads, actors and the active route. |
+| `preferences.js` | Sound and graphics preferences, including migration from earlier saves. |
+| `driving-view.js` | Canvas minimap and driving display with roads, actors and the active route. |
 | `route-planner.js` | Directed road graph and route search that honours OSM `oneway` tags. |
 | `driving.js` | Fixed-step bicycle model and swept-box collision, in metres. |
 | `player-car.js` | Adapter between `driving.js` and map units; builds the per-city collision world. |

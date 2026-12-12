@@ -7,7 +7,7 @@ import {startRun,stepRun,objectiveInfo,createProgress,completeMission,serializeP
 import {initActivities} from './activities.js';
 import {buildMissions} from './mission-data.js';
 import {planRoadRoute} from './route-planner.js';
-import {navOverlays} from './fsd-view.js';
+import {navOverlays} from './driving-view.js';
 import {tone} from './radio.js';
 import {setText} from './hud.js';
 
