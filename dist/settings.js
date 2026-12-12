@@ -25,10 +25,7 @@ export function initSettings(city,presentation,driveFeel,coarse,audio){
  }
  function apply(){
   const options=renderOptions(prefs,coarse,drops,devicePixelRatio||1);
-  if(tier!==options.tier){
-   tier=options.tier;
-   navigator.serviceWorker?.controller?.postMessage({type:'QUALITY',tier});
-  }
+  tier=options.tier;
   presentation.setQuality(options,city.sun);
   driveFeel.configure(prefs);
   audio.setVolume(prefs.volume/100);

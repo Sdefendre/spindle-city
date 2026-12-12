@@ -6,12 +6,7 @@ const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
 const SHELL=['./index.html','./style.css','./app.js','./photo.css','./hud.css','./manifest.webmanifest','./traffic-core.js','./lanes.js','./signals.js','./vehicle-core.js','./fleet.js','./garage.js','./activities-core.js','./activities.js'];
 const CODE=/\.(?:m?js|css|html|webmanifest)$/i,ASSET=/\.(?:png|jpe?g|webp|gif|svg|ico|glb|gltf|bin|ktx2|json|m4a|mp3|ogg|wav|woff2?)$/i;
-const MAX_ASSETS=48;
-// On lower tiers keep refreshing small assets, but skip caching large downloads.
-let maxBytes=4*1024*1024;
-self.addEventListener('message',({data})=>{
- if(data?.type==='QUALITY')maxBytes=(data.tier==='mobile'?1:data.tier==='balanced'?2:4)*1024*1024;
-});
+const MAX_ASSETS=48,MAX_BYTES=4*1024*1024;
 // Never store errors, partial (206), opaque or redirected responses (e.g. a hosting sign-in redirect).
 const storable=response=>response&&response.status===200&&response.type==='basic'&&!response.redirected;
 
@@ -22,8 +17,8 @@ self.addEventListener('message',event=>{if(event.data?.type==='ACTIVATE_UPDATE')
 
 async function putShell(key,response){try{const cache=await caches.open(SHELL_CACHE);await cache.put(key,response)}catch{}}
 async function putAsset(request,response){try{
- const declared=Number(response.headers.get('content-length'));if(declared>maxBytes)return;
- if(!declared){const blob=await response.clone().blob();if(blob.size>maxBytes)return}
+ const declared=Number(response.headers.get('content-length'));if(declared>MAX_BYTES)return;
+ if(!declared){const blob=await response.clone().blob();if(blob.size>MAX_BYTES)return}
  const cache=await caches.open(ASSET_CACHE);await cache.put(request,response);
  const keys=await cache.keys();for(let i=0;i<keys.length-MAX_ASSETS;i++)await cache.delete(keys[i]);
 }catch{}}
