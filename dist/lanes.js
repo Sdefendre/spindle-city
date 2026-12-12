@@ -48,7 +48,9 @@ export function junctionRoom(c,cars,time,dt,vehicle){
    (o.pass===j.group||j.group.some(box=>Math.abs(o.x-box.x)<box.half+3&&Math.hypot(o.x-box.x,o.y-box.y)<box.half+3))&&
    !(o.waiting>4&&behindParked(o,vehicle,cars.length)));
   if(!mayEnter(light,occupied,c.stopped))return Math.max(0,room);
-  if(!c.pass&&room<=.8&&c.clear>.25){
+  // Passing the new stop line transfers the one reservation immediately,
+  // even if the tail is finishing its clearance of the preceding box.
+  if(room<=.8&&c.clear>.25){
    c.pass=j.group;c.stopped=0;c.releaseIn=left+j.half+exitOffset;
   }
   return Infinity;

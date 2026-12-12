@@ -1,5 +1,5 @@
 import test from 'node:test';
-import {startLane,createFleet} from '../dist/lanes.js';
+import {startLane,createFleet,junctionRoom} from '../dist/lanes.js';
 import {createSignals} from '../dist/signals.js';
 import {addStreetDetail} from '../dist/street-detail.js';
 import {Scene,MeshStandardMaterial} from '../dist/vendor/three.module.js';
@@ -34,6 +34,12 @@ test('car waits for a pedestrian, honks once, then turns without looping to spaw
  tick([c],green,7);assert.ok(Math.abs(c.x)<4&&Math.abs(c.y)>5);
 });
 
+test('a lead car hands its reservation directly to the next independent box',()=>{
+ const c=driver(-80,0);c.pos=60;c.clear=Infinity;
+ const old=[{x:-36,y:0}];c.pass=old;c.releaseIn=.4;
+ junctionRoom(c,[c],0,1/60,null);
+ assert.equal(c.pass,j.group);assert.ok(c.releaseIn>20);
+});
 test('a short connector shares one reservation and phase across shape points',()=>{
  const net=network({roads:[street('Main',[[-130,0],[0,0],[7,0],[17,0],[150,0]]),south,street('Side',[[17,-90],[17,0],[17,90]])]});
  const [a,b]=net.junctions;
