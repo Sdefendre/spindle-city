@@ -120,7 +120,7 @@ float rNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  // Battleship Cove museum fleet (USS Massachusetts BB-59, USS Joseph P. Kennedy Jr., USS Lionfish) is built in fall-river-landmarks.js.
  const streetDetails=addStreetDetail(scene,Geo);
  function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener('resize',resize);
- return{renderer,scene,camera,sun,wallMeshes,landmark,landmarkObjects,box,material,buildingCount,special,waterSurfaces,lampHeadMat,updateStops:streetDetails.updateStops,propColliders:[...streetDetails.colliders,...treePts.map(p=>({x:p.x,z:p.z,radius:.18*p.s,kind:'tree'})),...poles.map(p=>({x:p.x,z:p.z,radius:.08,kind:'lamp post'}))]};
+ return{renderer,scene,camera,sun,sky,roadMaterial,glass:materials.glass,lamps:poles.map(p=>({x:p.x+p.ax*2.05,y:5.83,z:p.z+p.az*2.05})),wallMeshes,landmark,landmarkObjects,box,material,buildingCount,special,waterSurfaces,lampHeadMat,updateStops:streetDetails.updateStops,propColliders:[...streetDetails.colliders,...treePts.map(p=>({x:p.x,z:p.z,radius:.18*p.s,kind:'tree'})),...poles.map(p=>({x:p.x,z:p.z,radius:.08,kind:'lamp post'}))]};
 }
 // Shared traffic geometry keeps the richer silhouettes inexpensive across the city.
 const trafficParts=(()=>{

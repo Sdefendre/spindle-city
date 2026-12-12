@@ -11,14 +11,13 @@ export const fields={
  invert:['Invert Y',['off','on']],
  units:['Speed units',['mph','km/h']],
  perf:['Frame stats · F3',['off','on']],
- volume:['Volume',[100,80,60,40,20,0],'%'],
  motion:['Reduced motion',['system','on','off']],
  captions:['Sound captions',['off','on']],
  contrast:['HUD contrast',['normal','high']],
 };
 export const actions={w:'Forward',a:'Left',s:'Brake / reverse',d:'Right',e:'Interact',v:'Camera',q:'Look back',m:'Map',f:'Auto drive',shift:'Sprint / boost',' ':'Hard brake'};
-// Reserve C, G, N, arrows, Esc and F3. Conflicts swap rather than unbinding a control.
-export const keys=[...'abdefhijklmopqrstuvwxyz','shift',' '];
+// Reserve C, G, H, N, P, R, arrows, Esc and F3. Conflicts swap rather than unbinding a control.
+export const keys=[...'abdefijklmoqstuvwxyz','shift',' '];
 export function bindKey(bindings,action,value){
  if(!Object.hasOwn(actions,action)||!keys.includes(value))return bindings;
  const other=Object.keys(actions).find(k=>bindings[k]===value);

@@ -116,12 +116,13 @@ body:not(.driving) .clock>small{font-size:14px;letter-spacing:.5px}
 #settingsGrid,#keyGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #settingsGrid label,#keyGrid label{font-size:12px;font-weight:600}
 #settingsGrid select,#keyGrid select{display:block;margin-top:5px;min-height:44px;font-weight:400;font-size:16px;padding:8px}
-#perfHud{position:fixed;z-index:6;top:max(18px,env(safe-area-inset-top));left:38%;transform:translateX(-50%);color:#b5f7d5;background:#111b29ed;border-radius:8px;padding:8px 10px;font:12px ui-monospace,monospace;pointer-events:none;white-space:nowrap}
-@media(max-width:1120px){#perfHud{top:auto;bottom:36%;left:max(12px,env(safe-area-inset-left));transform:none;font-size:11px}}
-#soundCaption{position:fixed;z-index:6;top:36%;left:50%;transform:translateX(-50%);background:#101823e8;color:white;border-radius:8px;padding:8px 14px;font-size:13px;pointer-events:none;white-space:nowrap}
+#perfHud,#soundCaption{padding:7px 12px;color:white;background:var(--panel);border-radius:8px;text-align:center;font-size:12px}
+#perfHud{color:var(--accent);font:12px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+#pauseHelp,#cinemaButton{margin:0 0 12px;min-height:44px;background:#edf5ff;color:#22568d}
+#pauseTravel:not(:empty){margin-bottom:10px}
 .high-contrast{--glass:#fff;--glass-strong:#fff;--ink:#000;--muted:#343944;--blue:#06429b}
 .high-contrast #location,.high-contrast .clock,.high-contrast .brand{background:#060b12;color:#fff;padding:6px;border-radius:8px}
-.high-contrast .keyhelp,.high-contrast #prompt{background:white!important;color:black}
+.high-contrast #prompt{background:white!important;color:black}
 #soundCaption:empty,.cinematic #soundCaption,.cinematic #perfHud,.cinematic #toast,body:not(.playing) #perfHud,#perfHud:empty{display:none}
 .pad-help{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
 .pad-help h3{font-size:11px;letter-spacing:.8px}
@@ -172,7 +173,7 @@ select{width:100%;max-width:100%;padding:11px;border:1px solid var(--line);backg
 .driving #runTouch{display:none}
 
 .cinematic #driveHud,.cinematic header,.cinematic #location,.cinematic #mission,.cinematic #bottom,.cinematic #prompt,.cinematic .grain,.cinematic #extrasHud,
-.cinematic #touch,.cinematic #toast,.cinematic #missionHud,.cinematic #missionBanner,.cinematic #wantedHud,.cinematic .app-update{display:none!important}
+.cinematic #perfHud,.cinematic #soundCaption,.cinematic #touch,.cinematic #toast,.cinematic #missionHud,.cinematic #missionBanner,.cinematic #wantedHud,.cinematic .app-update{display:none!important}
 .attribution{position:fixed;bottom:calc(3px + env(safe-area-inset-bottom));right:max(8px,env(safe-area-inset-right));font-size:7px;color:#f4f5f6;text-shadow:0 1px 3px #0009;text-decoration:none;z-index:4}
 .app-update{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:30;background:#fff;padding:14px;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,0.24);font-size:12px}
 
@@ -245,16 +246,9 @@ body:not(.playing) #driveHud{display:none}
  .driving #boostTouch{grid-row:1;grid-column:1/3}
  .touch-actions #brakeTouch,.touch-actions #accelerateTouch{height:58px}
 }
-/* Portrait cockpit: reserve the pedal area for input, not the clock or prompts. */
 @media(max-width:600px) and (orientation:portrait){
- #perfHud{top:145px;bottom:auto;left:14px}
- #bottom,.first-person #bottom{bottom:max(178px,calc(156px + env(safe-area-inset-bottom)))}
- .clock{max-width:115px;text-shadow:0 1px 4px #000,0 1px 8px #000}
+ .clock{max-width:124px}
  .clock #clockCity{display:block;margin-top:4px;font-size:8px;line-height:1.3;letter-spacing:.5px}
- body.first-person #extrasHud,body.first-person.driving #extrasHud{top:auto!important;bottom:130px!important;left:14px!important;max-width:48vw!important}
- body.first-person #prompt{top:auto!important;bottom:174px!important;left:14px;transform:none;max-width:52vw}
- body.driving:not(.first-person) #prompt{bottom:186px}
- body.driving:not(.first-person) #extrasHud{bottom:138px!important}
 }
 @media(max-height:500px) and (orientation:landscape){
  #driveHud{gap:6px;top:max(6px,env(safe-area-inset-top));bottom:calc(12px + env(safe-area-inset-bottom))}

@@ -54,10 +54,18 @@ export function stepDriving(state,input,dt,world,cars=[],ignore=null){
   let next=clamp(speed+acceleration*h,-6,maxSpeed);
   if(speed*next<0&&(brake>0||Math.abs(throttle)<.02||throttle*speed<0))next=0;
   if(Math.abs(next)<.035&&Math.abs(throttle)<.02)next=0;
-  const target=-(input.steer||0)*.55/(1+abs*.065),oldSteer=state.steer||0;
-  state.steer=oldSteer+(target-oldSteer)*(1-Math.exp(-7*h));
-  const heading=state.heading+next/2.89*Math.tan(state.steer)*h;
-  const distance=next*h,x=state.x+Math.sin(heading)*distance,z=state.z+Math.cos(heading)*distance;
+  const target=-steer*.58/(1+abs*.068),oldSteer=state.steer||0;
+  state.steer=oldSteer+(target-oldSteer)*(1-Math.exp(-10*h));
+  // Limit lateral acceleration at speed. A full brake with steering releases
+  // rear grip: the body rotates ahead of travel, not the swept collision box.
+  const fast=clamp((speed-5)/8,0,1),lock=clamp((brake-.75)*4,0,1)*fast;
+  const demand=next/2.89*Math.tan(state.steer),limit=16*grip/Math.max(1,abs);
+  yawRate=clamp(demand,-limit,limit)*(1+.58*lock);
+  const slide=steer*fast*(.05+(1-grip)*.35+.36*lock);
+  const slip=state.slip||0;
+  state.slip=abs<.3?0:slip+(slide-slip)*(1-Math.exp(-(lock?7:5)*grip*h));
+  const heading=state.heading+yawRate*h,path=heading+state.slip;
+  const distance=next*h,x=state.x+Math.sin(path)*distance,z=state.z+Math.cos(path)*distance;
   // Steering still changes at rest, but there is no new footprint to sweep.
   const hit=distance!==0&&world?.hits(x,z,heading,cars,ignore);
   if(hit){

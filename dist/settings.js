@@ -10,14 +10,14 @@ export function wireBinding(select,action,current,save){
  select.onblur=()=>{initial=null};
  select.onchange=()=>save(bindKey(initial||current(),action,select.value));
 }
-export function initSettings(city,presentation,driveFeel,coarse,audio){
+export function initSettings(city,presentation,driveFeel,coarse){
  let storage;
  try{storage=window.localStorage}catch{}
  const prefs=loadSettings(storage),panel=$('pauseOverlay'),hud=$('perfHud');
  let meter=frameMeter();
  const controls={},keyControls={};
  const key=action=>keyName(prefs.bindings[action]);
- const hints=[...document.querySelectorAll('.keyhelp kbd,#mapButton kbd')].map(el=>[el,el.textContent.toLowerCase().split(' ')]);
+ const hints=[...document.querySelectorAll('#mapButton kbd')].map(el=>[el,el.textContent.toLowerCase().split(' ')]);
  let drops=0,tier,showPerf=new URLSearchParams(location.search).has('perf')||prefs.perf==='on';
  function intro(){
   $('loadStatus').textContent=`${['w','a','s','d'].map(key).join(' ')} move · Drag to look · ${key('shift')} run · ${key('v')} change view`;
@@ -28,11 +28,13 @@ export function initSettings(city,presentation,driveFeel,coarse,audio){
   tier=options.tier;
   presentation.setQuality(options,city.sun);
   driveFeel.configure(prefs);
-  audio.setVolume(prefs.volume/100);
   document.body.classList.toggle('high-contrast',prefs.contrast==='high');
   if(prefs.captions==='off')$('soundCaption').textContent='';
   for(const action of Object.keys(actions))keyControls[action].value=prefs.bindings[action];
-  for(const [el,list] of hints)if(list[0]!=='drag')el.textContent=list.map(key).join(' ');
+  for(const [el,list] of hints)el.textContent=list.map(key).join(' ');
+  for(const cell of document.querySelectorAll('[data-keys]')){
+   cell.textContent=cell.dataset.keys.split(',').map(key).join(cell.dataset.keys==='w,a,s,d'?' ':' / ');
+  }
   $('view').title='Change view ('+key('v')+') · Hold to look back ('+key('q')+')';
   $('autoButton').title='Choose an auto-drive destination ('+key('f')+')';
   controls.post.disabled=tier==='mobile';
@@ -71,11 +73,12 @@ export function initSettings(city,presentation,driveFeel,coarse,audio){
  $('done').onclick=()=>$('resume').click();
  apply();
  addEventListener('keydown',e=>{
-  if(e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]'))return;
   if(e.key==='F3'){
    e.preventDefault();if(!e.repeat)change('perf',showPerf?'off':'on');
   }
   if(panel.classList.contains('hidden'))return;
+  if(e.key.toLowerCase()==='h'){e.stopPropagation();e.preventDefault();if(!e.repeat)$('pauseHelp').click();return}
   // Keep native select keys and Tab inside the modal, not the driving loop.
   e.stopPropagation();
   if(e.key==='Escape'){e.preventDefault();if(!e.repeat)$('resume').click()}

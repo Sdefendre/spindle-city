@@ -268,7 +268,7 @@ export function initExtras(g){
   }
   const h=Math.floor(st.hour),m=Math.floor((st.hour-h)*60);
   setText($('time'),String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'));
-  setText($('clockCity'),g.config.name.toUpperCase()+' · '+(day<.15?'NIGHT':low>.45?(st.hour<12?'SUNRISE':'GOLDEN HOUR'):'DAYLIGHT'));
+  setText($('clockCity'),g.config.name.toUpperCase()+' · '+(day<.15?'NIGHT':low>.45?(st.hour<12?'SUNRISE':'GOLDEN HOUR'):'DAYLIGHT')+' · '+weather.name.toUpperCase());
  }
 
  // ---- GPS: a route line on the road to the current target

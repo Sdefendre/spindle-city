@@ -157,15 +157,15 @@ test('remapped controls round trip, swap conflicts and preserve reserved shortcu
  assert.equal(mappedKey(bindings,'I'),'w');assert.equal(mappedKey(bindings,'w'),'');
  assert.equal(mappedKey(bindings,'E'),'v');assert.equal(mappedKey(bindings,'v'),'e');
  assert.equal(mappedKey(bindings,'ArrowLeft'),'arrowleft');assert.equal(keyName(' '),'SPACE');
- for(const k of ['c','n','g','Escape'])assert.deepEqual(bindKey(bindings,'m',k),bindings);
+ for(const k of ['c','n','g','h','p','r','Escape'])assert.deepEqual(bindKey(bindings,'m',k),bindings);
  saveSettings(storage,{bindings:{...bindings,w:'s'}});
  assert.deepEqual(loadSettings(storage).bindings,{...bindings,w:'w'});
 });
 test('partial or damaged keyboard saves keep independent valid bindings',()=>{
  const read=bindings=>loadSettings({getItem:()=>JSON.stringify({bindings})}).bindings;
  const base=loadSettings(null).bindings;
- assert.deepEqual(read({w:'i',a:'n',m:7,q:'r'}),{...base,w:'i',q:'r'});
- assert.deepEqual(read({w:'s',s:'s',v:'h'}),{...base,v:'h'});
+ assert.deepEqual(read({w:'i',a:'n',m:7,q:'t'}),{...base,w:'i',q:'t'});
+ assert.deepEqual(read({w:'s',s:'s',v:'j'}),{...base,v:'j'});
  assert.deepEqual(read({a:'i',w:'i',d:'l'}),{...base,w:'i',d:'l'});
  assert.deepEqual(read({w:'s',s:null}),{...base,w:'s',s:'w'});
  assert.deepEqual(read({}),base);
