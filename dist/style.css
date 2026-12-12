@@ -35,6 +35,7 @@ header{position:fixed;top:max(18px,env(safe-area-inset-top));left:max(22px,env(s
 .top-actions button{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border);box-shadow:var(--shadow-sm);padding:9px 12px;font-size:11px;min-height:38px;border-radius:9px}
 .top-actions button:hover{background:var(--glass-strong)}
 #autoButton{color:var(--blue)}
+body:not(.driving) #radioButton{display:none}
 
 /* ---- Street Location & Landmark Card ---- */
 #location{position:fixed;top:76px;left:max(22px,env(safe-area-inset-left));color:#fff;text-shadow:0 1px 10px rgba(0,0,0,0.68);display:flex;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:600;letter-spacing:.3px;z-index:3;pointer-events:none}
