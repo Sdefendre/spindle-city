@@ -4,12 +4,20 @@ export function placeTrafficCar(Geo,c){const p=Geo.routePoint(c.route,Number.isF
 export function updateTraffic(Geo,cars,player,vehicle,dt,people=[],time=0,honk){
  const step=Number.isFinite(dt)&&dt>0?Math.min(dt,.1):0;
  const moving=[];for(let i=0;i<cars.length;i++){const c=cars[i];if(c===vehicle||c.parked||!c.route)continue;if(c.v===undefined||!Number.isFinite(c.v)){c.cruise=Number.isFinite(c.speed)&&c.speed>0?c.speed:10;c.v=c.cruise;c.waiting=0;c.braking=false}moving.push(c)}
+ // Resolve competing green approaches in arrival order, not fleet index order.
+ moving.sort((a,b)=>b.waiting-a.waiting);
  for(const c of moving){
   const s=Math.sin(c.heading),k=Math.cos(c.heading),look=9+c.v*1.5,range=look/S;let clear=Infinity,blocker=null;
   // Forward distance (metres) past the stop gap for an obstacle inside this car's lane ahead.
   const test=(ox,oy,half,gap,who)=>{const dx=ox-c.x,dy=oy-c.y;if(dx>range||dx< -range||dy>range||dy< -range)return;const f=(dx*s+dy*k)*S;if(f<=0||f>look)return;const side=(dx*k-dy*s)*S;if(side>half||side< -half)return;if(f-gap<clear){clear=f-gap;blocker=who}};
   test(player.x,player.y,vehicle?1.9:1.3,vehicle?6:4,'player');
-  for(const o of cars)if(o!==c&&o!==vehicle)test(o.x,o.y,1.85,6,o);
+  for(const o of cars)if(o!==c&&o!==vehicle){
+   // The blended normals briefly narrow the gap on a hairpin. Drivers
+   // already on opposite edges must finish the turn, not yield mutually.
+   const e=c.path?.[0],other=o.path?.[0];
+   if(e&&!o.parked&&other?.from===e.to&&other.to===e.from)continue;
+   test(o.x,o.y,1.85,6,o);
+  }
   for(const p of people)if(!p.knocked&&p.c.root.visible)test(p.x,p.y,1.65,4,'walker');
   c.clear=clear;
   if(c.path){
@@ -20,7 +28,7 @@ export function updateTraffic(Geo,cars,player,vehicle,dt,people=[],time=0,honk){
  }
  for(const c of moving){
   const room=Math.max(0,c.clear),target=c.blocker?(room<.25?0:Math.min(c.cruise,Math.sqrt(2*COMFORT*room))):c.cruise;
-  if(target>c.v)c.v=Math.min(target,c.v+ACCEL*step);else c.v=Math.max(target,c.v-(room<2&&c.blocker?EMERGENCY:DECEL)*step);
+  if(target>c.v)c.v=Math.min(target,c.v+(c.pass?3.6:ACCEL)*step);else c.v=Math.max(target,c.v-(room<2&&c.blocker?EMERGENCY:DECEL)*step);
   c.waiting=c.v<.1&&c.blocker?c.waiting+step:0;
   if(c.waiting>=2.5&&c.waiting-step<2.5&&c.blocker!=='junction'&&Math.hypot(c.x-player.x,c.y-player.y)<55)honk?.();
   const braking=!!c.blocker&&(c.v>target+.2||c.v<.1);if(braking!==c.braking){c.braking=braking;c.root.userData.setBrake?.(braking?1:0)}

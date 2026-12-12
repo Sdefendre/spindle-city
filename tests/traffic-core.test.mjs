@@ -31,6 +31,16 @@ test('car waits for a pedestrian, honks once, then turns without looping to spaw
  tick([c],green,7);assert.ok(Math.abs(c.x)<4&&Math.abs(c.y)>5);
 });
 
+test('a short connector shares one reservation and phase across shape points',()=>{
+ const net=network({roads:[street('Main',[[-130,0],[0,0],[7,0],[17,0],[150,0]]),south,street('Side',[[17,-90],[17,0],[17,90]])]});
+ const [a,b]=net.junctions;
+ assert.equal(a.group,b.group);assert.equal(a.offset,b.offset);
+ const c={root:{userData:{}},cruise:10};
+ startLane(c,net.edges.find(e=>e.from.x===-130),110,()=>0);
+ tick([c],0,.5);assert.equal(c.pass,a.group);
+ tick([c],11,6);assert.ok(c.x>40);assert.equal(c.pass,null);
+});
+
 test('mid-road intersections link only legal directions, including turns',()=>{
  assert.equal(j.arms.length,4);assert.ok(j.signal);
  const edge=roads.edges.find(e=>e.from.x===-80);

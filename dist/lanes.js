@@ -1,4 +1,4 @@
-import {network,chooseExit,aspect,mayEnter,density} from './traffic-core.js';
+import {network,chooseExit,aspect,mayEnter,density,stopOffset,exitOffset} from './traffic-core.js';
 
 // pos is distance on the first directed edge in map units. Keep enough of
 // the route queued to see a stop line even across many short map segments.
@@ -11,9 +11,9 @@ function extend(c){
  }
 }
 export function followLane(c){
- if(c.path.length===1&&c.path[0].cost-c.pos<100)extend(c);
+ if(c.path[0].cost-c.pos<100)extend(c);
  while(c.pos>=c.path[0].cost&&c.path.length>1){
-  c.prev=c.path.shift();c.pos-=c.prev.cost;extend(c);
+  c.prev=c.path.shift();c.pos-=c.prev.cost;
  }
  const [e,next]=c.path,t=Math.min(c.pos,e.cost),before=c.prev||e,after=next||e;
  // Blend the two lane normals across a turn instead of snapping sideways.
@@ -30,16 +30,26 @@ export function startLane(c,edge,pos,random){
 // Reserve the box only as the lead vehicle enters it. Once committed, finish
 // crossing even if the phase changes. The next driver must wait for clearance.
 export function junctionRoom(c,cars,time,dt){
+ // Never hold the whole group indefinitely behind a stationary obstacle.
+ if(c.waiting>4&&c.clear<=.25)c.pass=null;
  let left=-c.pos;
  for(const e of c.path){
   left+=e.cost;if(left>85)break;
-  const j=e.junction;if(!j||j===c.pass)continue;
-  const room=(left-j.half-1.45)/1.5-5.2;
+  const j=e.junction;if(!j)continue;
+  // Extend the reservation as new shape points come into view. Still look
+  // ahead for the first independent stop so we can brake before its line.
+  if(c.pass===j.group&&left<=c.releaseIn+j.half+stopOffset){
+   c.releaseIn=Math.max(c.releaseIn,left+j.half+exitOffset);continue;
+  }
+  const room=(left-j.half-stopOffset)/1.5;
   const light=aspect(j,e.axis,time);
   if(room<.4&&c.v<.15)c.stopped+=dt;
-  const occupied=cars.some(o=>o!==c&&(!o.parked&&o.pass===j||Math.abs(o.x-j.x)<j.half+3&&Math.hypot(o.x-j.x,o.y-j.y)<j.half+3));
+  const occupied=cars.some(o=>o!==c&&(!o.parked&&o.pass===j.group||j.group.some(box=>
+   Math.abs(o.x-box.x)<box.half+3&&Math.hypot(o.x-box.x,o.y-box.y)<box.half+3)));
   if(!mayEnter(light,occupied,c.stopped))return Math.max(0,room);
-  if(room<=.8&&c.clear>.25){c.pass=j;c.releaseIn=left+j.half+5;c.stopped=0}
+  if(!c.pass&&room<=.8&&c.clear>.25){
+   c.pass=j.group;c.stopped=0;c.releaseIn=left+j.half+exitOffset;
+  }
   return Infinity;
  }
  return c.path.length<64&&left<85?Math.max(0,left/1.5):Infinity;

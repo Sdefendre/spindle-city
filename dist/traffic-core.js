@@ -2,6 +2,8 @@ import {roadGraph} from './route-planner.js';
 
 export const density={mobile:{cars:16,people:10,heads:12},balanced:{cars:28,people:16,heads:24},high:{cars:45,people:24,heads:40}};
 const cache=new WeakMap();
+// Map units beyond the box: 5.2 m stopping gap + 1.45 setback, and rear clearance.
+export const stopOffset=5.2*1.5+1.45,exitOffset=5;
 // Map units, not metres. Arms point out of the junction, including on one-way streets.
 export function network(Geo){
  if(cache.has(Geo))return cache.get(Geo);
@@ -24,10 +26,34 @@ export function network(Geo){
    signal:entries[0].road.width>=21,half:entries[0].road.width/2};
   junctions.push(j);
   for(const arm of entries){
-   arm.axis=Number(Math.abs(Math.cos(arm.angle-entries[0].angle))<.707);
-   if(arm.incoming){arm.incoming.junction=j;arm.incoming.axis=arm.axis}
+   if(arm.incoming)arm.incoming.junction=j;
    if(!crossings.has(arm.road))crossings.set(arm.road,new Map());
    crossings.get(arm.road).set(node.key,j);
+  }
+ }
+ // A driver needs room to clear one box before stopping for the next.
+ // Trace short connecting roads (including intervening shape points) once.
+ for(const j of junctions)j.group=[j];
+ for(const j of junctions){
+  const node=j.arms.find(a=>a.incoming)?.incoming.to;if(!node)continue;
+  for(let next of node.edges){
+   if(next.dx==null)continue;
+   let distance=next.cost;
+   while(!next.junction&&distance<j.half+30){
+    const onward=next.to.edges.find(e=>e.dx!=null&&e.to!==next.from);
+    if(!onward)break;
+    next=onward;distance+=next.cost;
+   }
+   const other=next.junction;
+   if(!other||j.group===other.group||distance>=j.half+other.half+stopOffset+exitOffset)continue;
+   for(const member of other.group){member.group=j.group;j.group.push(member)}
+  }
+ }
+ for(const j of junctions){
+  const anchor=j.group[0];j.offset=anchor.offset;
+  for(const arm of j.arms){
+   arm.axis=Number(Math.abs(Math.cos(arm.angle-anchor.arms[0].angle))<.707);
+   if(arm.incoming)arm.incoming.axis=arm.axis;
   }
  }
  const result={edges,junctions,crossings};cache.set(Geo,result);return result;
