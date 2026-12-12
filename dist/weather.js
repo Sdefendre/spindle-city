@@ -7,8 +7,9 @@ const forecast={
 export function weatherAt(hour,override){
  if(Object.hasOwn(forecast,override))return override;
  if(hour>=4&&hour<8)return 'fog';
- if(hour>=17&&hour<20)return 'rain';
- if(hour>=8&&hour<10||hour>=16&&hour<17||hour>=20&&hour<21)return 'overcast';
+ // Leave the low western sun visible before the evening front rolls in.
+ if(hour>=18&&hour<20)return 'rain';
+ if(hour>=8&&hour<10||hour>=17.75&&hour<18||hour>=20&&hour<21)return 'overcast';
  return 'clear';
 }
 // Weather follows the game clock, but skipping time still brings fronts in

@@ -7,6 +7,7 @@ import {stepDriving} from '../dist/driving.js';
 test('weather schedule covers all fronts, including time skips and validated overrides',()=>{
  assert.deepEqual([6,9,15,18,21,0].map(h=>weatherAt(h)),['fog','overcast','clear','rain','clear','clear']);
  assert.equal(weatherAt(15,'rain'),'rain');assert.equal(weatherAt(18,'clear'),'clear');
+ assert.equal(weatherAt(17.5),'clear');assert.equal(weatherAt(17.9),'overcast');
  assert.equal(weatherAt(18,'constructor'),'rain');
 });
 test('fronts ease in independently of frame rate; wet grip lingers after rain',()=>{

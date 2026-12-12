@@ -86,14 +86,15 @@ export function initSettings(city,presentation,driveFeel,coarse,audio){
    if(text!==el.textContent)el.textContent=text;
   },
   pause(open){
-   if(open){panel.firstElementChild.scrollTop=0;controls.quality.focus({preventScroll:true})}
+   // A programmatically focused select can bring up a native picker on touch.
+   if(open){panel.firstElementChild.scrollTop=0;(coarse?$('done'):controls.quality).focus({preventScroll:true})}
    else document.activeElement?.blur();
   },
   frame(delta,active){
    const sample=meter(delta,active);
    if(!sample)return;
-   if(sample.drop&&prefs.quality==='auto'&&drops<(coarse?2:4)){drops++;apply()}
    if(showPerf)hud.textContent=`${Math.round(1000/sample.ms)} FPS · ${sample.ms.toFixed(1)} ms · ${tier}`;
+   if(sample.drop&&prefs.quality==='auto'&&drops<(coarse?2:4)){drops++;apply()}
   }
  };
 }
