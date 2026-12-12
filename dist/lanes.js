@@ -1,4 +1,4 @@
-import {network,chooseExit,aspect,mayEnter,density,stopOffset,exitOffset} from './traffic-core.js';
+import {network,chooseExit,aspect,mayEnter,density,nearestFirst,stopOffset,exitOffset} from './traffic-core.js';
 
 // pos is distance on the first directed edge in map units. Keep enough of
 // the route queued to see a stop line even across many short map segments.
@@ -91,6 +91,7 @@ export function createFleet(Geo,cars,make,random,finish){
    }
   }
   const count=(density[tier]||density.high).cars;
+  if(fleet.length>count)nearestFirst(fleet,player);
   while(fleet.length>count)poolCar(fleet.pop());
   // Keep a small reserve for nearby swaps without allocating forever if
   // every car is parked in one block. Reuse distant cars first.

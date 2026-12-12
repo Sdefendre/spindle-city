@@ -113,7 +113,8 @@ test('switching presets trims only ambient cars, never the entered car',()=>{
  let seed=50;const random=()=>((seed=seed*16807%2147483647)/2147483647);
  const cars=[],p={x:0,y:0},fleet=createFleet(map,cars,()=>({root:{}}),random);
  fleet(p,'high',0);assert.equal(cars.length,45);const v=cars.at(-1);v.parked=true;
- fleet(p,'mobile',.05);assert.equal(cars.length,17);assert.ok(cars.includes(v));assert.ok(v.root.visible);
+ const expected=cars.filter(c=>c!==v).sort((a,b)=>Math.hypot(a.x,a.y)-Math.hypot(b.x,b.y)).slice(0,16);
+ fleet(p,'mobile',.05);assert.ok(expected.every(c=>cars.includes(c)));assert.equal(cars.length,17);assert.ok(cars.includes(v));assert.ok(v.root.visible);
  fleet(p,'balanced',.05);assert.equal(cars.length,29);
 });
 test('swapping cars recycles distant wrecks, restores their finish and bounds the pool',()=>{
@@ -137,6 +138,23 @@ test('swapping cars recycles distant wrecks, restores their finish and bounds th
   if(!i)assert.ok(cars.includes(w)&&w.root.visible);
  }
  assert.ok(made<=density.mobile.cars+4);
+});
+test('dropping quality keeps the nearest walkers, not the earliest spawns',async()=>{
+ // The procedural character builds its cloth textures on import.
+ globalThis.document={createElement:()=>({getContext:()=>({fillRect(){}})})};
+ try{
+  const {createPedestrians}=await import('../dist/pedestrians.js');
+  const roads=Array.from({length:24},(_,i)=>({...street('Loop',[[0,i*20],[800,i*20]]),
+   bridge:'no',box:{x:0,y:i*20,r:800,b:i*20}}));
+  const map={roads,driving:roads,W:800,H:500,blocked:()=>false,routePoint:(r,pos)=>({x:pos,y:r.box.y,angle:0})};
+  let seed=77;const crowd=createPedestrians(new Scene(),map,()=>((seed=seed*16807%2147483647)/2147483647));
+  const p={x:400,y:200};crowd.update(0,0,p);
+  const actors=crowd.pedestrians;assert.equal(actors.length,24);
+  actors.forEach((a,i)=>{a.x=p.x+24-i;a.y=p.y});
+  const close=actors.slice(-10);crowd.update(0,0,p,[],null,0,'mobile');
+  assert.equal(actors.length,10);assert.ok(close.every(a=>actors.includes(a)));
+  crowd.update(0,0,p);assert.equal(actors.length,24);
+ }finally{delete globalThis.document}
 });
 test('preset budgets scale independently of input device',()=>{
  for(const key of ['cars','people','heads'])assert.ok(density.mobile[key]<density.balanced[key]&&density.balanced[key]<density.high[key]);

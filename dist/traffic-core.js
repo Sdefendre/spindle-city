@@ -1,6 +1,10 @@
 import {roadGraph} from './route-planner.js';
 
 export const density={mobile:{cars:16,people:10,heads:12},balanced:{cars:28,people:16,heads:24},high:{cars:45,people:24,heads:40}};
+export function nearestFirst(actors,player){
+ const distance=a=>(a.x-player.x)**2+(a.y-player.y)**2;
+ return actors.sort((a,b)=>distance(a)-distance(b));
+}
 const cache=new WeakMap();
 // Map units beyond the box: 5.2 m stopping gap + 1.45 setback, and rear clearance.
 export const stopOffset=5.2*1.5+1.45,exitOffset=5;

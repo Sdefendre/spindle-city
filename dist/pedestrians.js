@@ -1,4 +1,4 @@
-import {network,walkReaction,curbWait,density} from './traffic-core.js';
+import {network,walkReaction,curbWait,density,nearestFirst} from './traffic-core.js';
 import {makeCharacter} from './character.js';
 
 // Kept intentionally lightweight: detailed NPCs can later replace individual
@@ -136,6 +136,7 @@ export function createPedestrians(scene,Geo,random=Math.random){
 
  function update(phase,dt,player,cars=[],vehicle=null,stars=0,tier='high'){
   const limit=(density[tier]||density.high).people;
+  if(pedestrians.length>limit)nearestFirst(pedestrians,player);
   while(pedestrians.length>limit){const p=pedestrians.pop();p.c.root.visible=false;resting.push(p)}
   while(pedestrians.length<limit&&resting.length)pedestrians.push(resting.pop());
   const step=Number.isFinite(dt)&&dt>0?Math.min(dt,.1):0;
@@ -185,7 +186,7 @@ export function createPedestrians(scene,Geo,random=Math.random){
   }
  }
 
- function nearest(player,count=6){return pedestrians.slice().sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y)).slice(0,count)}
+ function nearest(player,count=6){return nearestFirst(pedestrians.slice(),player).slice(0,count)}
 
  function replaceCharacter(person,factory=defaultFactory){
   const next=factory(scene,person);
