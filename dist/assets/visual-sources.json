@@ -63,8 +63,9 @@
   ],
   "vehicle": {
     "model": "White Electric SUV",
-    "source": "https://www.tesla.com/modely",
-    "modeled": "Original stylized geometry with crossover proportions, glass roof, dark trim and current light-bar cues; no official Tesla mesh or texture is included."
+    "source": "../vehicles.js",
+    "license": "MIT",
+    "modeled": "Original procedural electric SUV with an upright hatch, roof rails and paired corner lamps."
   },
   "character": {
     "asset": "Generated rigged character and in-place Idle, Walk and Run animations",

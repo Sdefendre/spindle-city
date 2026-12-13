@@ -10,9 +10,9 @@
 
 Spindle City is a static Three.js game set on real OpenStreetMap streets in Fall River and New Bedford, Massachusetts. Walk the sidewalks, get into a white electric SUV, drive the mapped roads, follow a GPS route, run courier jobs and watch the city go from daylight to streetlights. There is no build step, no bundler and no server: `dist/` is the source, and any static file host can serve it.
 
-The live build still carries its original working title, *Tesla City Drive*. Inside the game the Fall River play space is branded **Spindle City** and New Bedford is **Harbor City**. Both are original game worlds assembled from public map data, not ports or recreations of an existing game.
+The Fall River play space is branded **Spindle City** and New Bedford is **Harbor City**. Both are original game worlds assembled from public map data, not ports or recreations of an existing game.
 
-![Driving the white electric SUV through downtown Fall River in third person](docs/evidence/web-streetview/after/02_driving_3p.jpg)
+![The original electric SUV stopped on South Main Street in Fall River](docs/player-suv.jpg)
 
 ## Honest status
 
@@ -136,9 +136,9 @@ Everything runs client-side. There is no backend, no account and no telemetry.
 | `pedestrians.js` | Sidewalk crowd routing, recycling and visibility. |
 | `pedestrian-physics.js` | cannon-es ragdoll-style knock-down physics for pedestrians. |
 | `vehicles.js` | The procedural white electric SUV mesh and runtime materials. |
-| `model-y-detail.js` | Loads and tunes the detailed CC BY car exterior GLB. |
 | `cockpit.js` | First-person dashboard, steering wheel and centre display. |
-| `fsd-view.js` | Canvas minimap and driving display with roads, actors and the active route. |
+| `preferences.js` | Sound and graphics preferences, including migration from earlier saves. |
+| `driving-view.js` | Canvas minimap and driving display with roads, actors and the active route. |
 | `route-planner.js` | Directed road graph and route search that honours OSM `oneway` tags. |
 | `driving.js` | Fixed-step bicycle model and swept-box collision, in metres. |
 | `player-car.js` | Adapter between `driving.js` and map units; builds the per-city collision world. |
@@ -227,7 +227,7 @@ Full details, including per-file sources, are in [CREDITS.md](CREDITS.md), `dist
 | --- | --- | --- |
 | Map geometry, roads, buildings, water, parks | © OpenStreetMap contributors | ODbL 1.0 |
 | Brick, asphalt, concrete and sidewalk textures; sunset HDR | Poly Haven | CC0 |
-| Car exterior model, "Tesla Model Y 2021" | 763468712 on Sketchfab | CC BY 4.0, modified |
+| Electric SUV and cockpit | Original procedural Three.js geometry | MIT |
 | Player and pedestrian characters | MakeHuman-derived assets, exported with Ara 3D Gen | CC0 |
 | Character animation | CMU Graphics Lab Motion Capture Database | Free to use with acknowledgement |
 | Three.js r180, GLTFLoader, HDRLoader, RGBELoader | three.js authors | MIT |
@@ -235,8 +235,6 @@ Full details, including per-file sources, are in [CREDITS.md](CREDITS.md), `dist
 | Audio clips on the deployed site | see the deployed `assets/audio/sources.json` | CC0 and CC BY 3.0 |
 
 Map data © OpenStreetMap contributors, available under the [Open Database License](https://www.openstreetmap.org/copyright). The attribution also stays visible in the game itself.
-
-The white electric SUV is an original in-game vehicle built around a CC BY 4.0 exterior asset. The asset is credited as "Tesla Model Y 2021" by 763468712 because that is its required attribution; in the game it is presented neutrally as a white electric SUV. "Tesla" and "Model Y" are trademarks of Tesla, Inc. This project is not affiliated with, sponsored by or endorsed by Tesla. The procedural fallback car and the cockpit are original geometry.
 
 ## License
 

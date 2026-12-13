@@ -1,3 +1,5 @@
+import {readPreference} from './preferences.js';
+
 // First choice is the default unless an explicit fourth field is supplied.
 const KEY='spindle-settings-v1';
 export const fields={
@@ -63,7 +65,8 @@ export function loadSettings(storage){
  let data;
  try{
   const raw=storage.getItem(KEY);
-  data=raw?JSON.parse(raw):{quality:storage.getItem('tesla-city-graphics')};
+  // Only consult the standalone preset before the first settings save.
+  data=raw==null?{quality:readPreference('graphics',storage)}:JSON.parse(raw);
  }catch{}
  const prefs={};
  for(const [key,[,choices,,fallback=choices[0]]] of Object.entries(fields))prefs[key]=choices.includes(data?.[key])?data[key]:fallback;

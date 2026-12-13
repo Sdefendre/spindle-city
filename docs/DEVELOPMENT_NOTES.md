@@ -5,9 +5,7 @@ gameplay pass changed, what was validated, and what was explicitly not verified.
 anyone reading the code or picking up a stalled thread. The README is the project page; the roadmap
 tracks what comes next.
 
-Some names here are historical. The car is presented in-game as a white electric SUV; the CC BY 4.0
-exterior asset it is built around is credited by its original title in `CREDITS.md`. Dates and
-"current" statements describe the state at the time of writing, not today.
+Dates and "current" statements describe the state at the time of writing, not today.
 
 ---
 
@@ -37,7 +35,7 @@ WebGL 2 is required; the start screen reports a browser graphics failure instead
 
 Photographic CC0 Poly Haven textures supply brick color and normal maps, asphalt and concrete. A CC0 sunset HDR environment supplies reflections/lighting; it is not used as a foreign city background. Sources, usage and limits are recorded in `dist/assets/visual-sources.json`; these are reference links, not copied photo facades. Three.js HDRLoader is vendored with the same MIT license. The map provides direct street-side visits to six architectural locations.
 
-The starter car is an original white Tesla Model Y-inspired mesh with a glass canopy, mirrors, dark trim, wheels, light bars and badging. Normal traffic stays separate. Enter, steer, reverse, exit and first-person behavior use the existing game controls. The vehicle is an approximation, not an official manufacturer CAD model.
+The starter car is an original white electric SUV. Normal traffic stays separate. Enter, steer, reverse, exit and first-person behavior use the existing game controls.
 
 ## Realism pass
 
@@ -47,21 +45,21 @@ The starter car is an original white Tesla Model Y-inspired mesh with a glass ca
 
 `street-detail.js` adds instanced curbs, benches, bins, hydrants, drains and intersection crosswalk markings around downtown. These street-furniture placements are visual approximations, not surveyed fixtures. Curbs crossing another mapped drivable road are omitted. Pedestrian paths render below drivable roads to avoid coplanar flickering artifacts.
 
-The Model Y body uses a smoothed longitudinal loft and wheel-arch cutouts. Car steering now depends on wheelbase and speed, Space brakes, and coasting models gentle regenerative deceleration. Character collisions include vehicles and street furniture. A movement-return bug that reported motion on a blocked zero-length axis was corrected. Pedestrians become visible again after returning to valid sidewalk positions.
+Car steering now depends on wheelbase and speed, Space brakes, and coasting models gentle regenerative deceleration. Character collisions include vehicles and street furniture. A movement-return bug that reported motion on a blocked zero-length axis was corrected. Pedestrians become visible again after returning to valid sidewalk positions.
 
-Validation for this pass: JavaScript syntax checks; local browser startup with no console errors; third-person walking, entering the Tesla, driving, braking to a stop, steering, exit, first-person movement, pause/resume, Balanced selection and cinematic HUD toggle. Existing real-map architecture, map shortcuts, public no-login access and discoveries are retained. Full city photogrammetry, surveyed terrain elevation, interiors, production game AI and AAA character assets remain outside this prototype.
+Validation for this pass: JavaScript syntax checks; local browser startup with no console errors; third-person walking, entering the SUV, driving, braking to a stop, steering, exit, first-person movement, pause/resume, Balanced selection and cinematic HUD toggle. Existing real-map architecture, map shortcuts, public no-login access and discoveries are retained. Full city photogrammetry, surveyed terrain elevation, interiors, production game AI and AAA character assets remain outside this prototype.
 
 ## Two-city driving and pedestrians
 
 The game offers separate Fall River and New Bedford destinations. New Bedford covers a bounded downtown, historic district and waterfront extract; it is not the full city. City selection reloads the chosen map and keeps separate local discovery records. There is no continuous road trip between cities. Map geometry is © OpenStreetMap contributors under ODbL; the New Bedford extract and harbor relation source are recorded in `dist/assets/new-bedford-map-source.json`.
 
-The I-195 access button in Fall River and Route 18 access button in New Bedford move the player and car to mapped highway segments. The map's terrain and road elevations are simplified. V switches to first-person; in the white Model Y that view includes an original dashboard, steering wheel and center display. The Model Y remains an approximation, with animated wheels and steering.
+The I-195 access button in Fall River and Route 18 access button in New Bedford move the player and car to mapped highway segments. The map's terrain and road elevations are simplified. V switches to first-person; in the white SUV that view includes an original dashboard, steering wheel and center display.
 
-Auto drive is a game-only prototype. While in a car, open Auto drive or press F, pick a landmark on the map, and start the route. The planner follows a directed graph derived from mapped road geometry; it does not model all turn restrictions, traffic signals, lanes, road elevations, or real Tesla Full Self-Driving. It can stop if a route is blocked; steering, accelerating, braking or F returns control to the player. Some destinations may not be reachable in the bounded map extract.
+Auto drive is a game-only prototype. While in a car, open Auto drive or press F, pick a landmark on the map, and start the route. The planner follows a directed graph derived from mapped road geometry; it does not model all turn restrictions, traffic signals, lanes or road elevations. It can stop if a route is blocked; steering, accelerating, braking or F returns control to the player. Some destinations may not be reachable in the bounded map extract.
 
 Nearby pedestrians use varied appearances and movement. Up to three use locally hosted, rigged MakeHuman-derived models generated with Ara 3D Gen; the rest use lighter procedural figures. Character and CMU motion notices are bundled under `dist/assets/models/npcs/`. Braga Bridge and New Bedford's Custom House have original reference-inspired geometry; they are interpretations rather than surveyed 3D models.
 
-## Controller and detailed Model Y
+## Controller and player SUV
 
 **Controller.** Plug in or pair a controller, then press any button. Browsers only show a gamepad after you press something. The game only accepts the W3C `standard` mapping (Xbox/PlayStation layouts in current Chrome, Edge and Safari). If your controller uses a non-standard mapping, the start screen and pause panel say so and the controller is ignored.
 
@@ -79,15 +77,15 @@ Nearby pedestrians use varied appearances and movement. Up to three use locally 
 
 Any stick or trigger input cancels auto drive. When a controller connects or reconnects, when an overlay opens or closes, and on pause, the game ignores the controller until every stick, trigger and button is released. A disconnect or a hidden tab stops all motion, including auto drive, and pauses the game. The game never resumes on its own. `node --test tests/` covers the mapping logic only. It has not been checked against physical controller hardware.
 
-**Model Y.** The parked white car is "Tesla Model Y 2021" by 763468712 (CC BY 4.0; see `CREDITS.md` and `dist/assets/models/tesla-model-y/LICENSE.txt`). The geometry was simplified locally, and the paint, glass, tyres and trim were re-tuned at runtime to pearl white. It shows the 2021 exterior, not the 2025 "Juniper" refresh. The procedural car appears first and stays in place if the GLB fails to load. The first-person view still uses the procedural cockpit, not the model's interior.
+**Player SUV.** `vehicles.js` builds an original electric SUV with beveled panels, inset glass, roof rails and separate wheel pivots. The first-person view uses the procedural cockpit. Neither view needs an exterior model download.
 
 ## Driving model and traffic
 
 **Player car.** Manual driving now uses `driving.js`: a fixed-step bicycle model in metres with a swept, oriented car-sized box. `player-car.js` builds its collision world once per city from the mapped building footprints, street-furniture colliders and `Geo.blocked` (shoreline, map edge, bridge crossings). Roads tagged as tunnels, culverts or building passages still pass under footprints, using the same rule as `geography.js`. Top speeds are unchanged: 27 m/s (60 MPH) on motorways, motorway links and trunk roads, 18 m/s (40 MPH) elsewhere. Leaving a faster road eases the car down rather than snapping its speed. Space is a hard brake. S, or LT once stopped, reverses to about 13 MPH. A collision stops the car at the point of contact; reverse or steer away to continue. A car that starts a frame already overlapping something only checks its centre point until it is clear, so it cannot get stuck. There is no damage model. Auto drive keeps its simpler route follower.
 
-**Traffic.** Ambient cars ease up to a cruise speed and slow to a stop for the player (on foot or in a car) or another car in their lane ahead. Things behind them or on the pavement do not stop them. They pull away again once the lane clears. Cars drive in the right-hand lane of the mapped centreline, so oncoming cars on the same road pass beside each other. The parked Model Y now starts at the right-hand curb. Traffic does not follow signals, turn at junctions or avoid pedestrians other than the player. A car stopped behind a stationary player just waits.
+**Traffic.** Ambient cars ease up to a cruise speed and slow to a stop for the player (on foot or in a car) or another car in their lane ahead. Things behind them or on the pavement do not stop them. They pull away again once the lane clears. Cars drive in the right-hand lane of the mapped centreline, so oncoming cars on the same road pass beside each other. The parked SUV now starts at the right-hand curb. Traffic does not follow signals, turn at junctions or avoid pedestrians other than the player. A car stopped behind a stationary player just waits.
 
-**Feel.** In the third-person driving view the chase camera pulls back a little and the field of view widens by up to 10° with speed. Both return to normal on foot or in first person. The body rolls and pitches slightly with cornering and acceleration. Only the body moves; the wheels and collision box stay put. Brake and reversing lights brighten on both the procedural and the detailed Model Y, and traffic shows brake lights when stopping. Impacts shake the camera in proportion to speed, and hard hits (about 18 MPH and up) show a notice. With `prefers-reduced-motion` set, the FOV change and the shake are off.
+**Feel.** In the third-person driving view the chase camera pulls back a little and the field of view widens by up to 10° with speed. Both return to normal on foot or in first person. The body rolls and pitches slightly with cornering and acceleration. Only the body moves; the wheels and collision box stay put. Brake and reversing lights brighten on the player SUV, and traffic shows brake lights when stopping. Impacts shake the camera in proportion to speed, and hard hits (about 18 MPH and up) show a notice. With `prefers-reduced-motion` set, the FOV change and the shake are off.
 
 **Hooks.** While driving, the current vehicle carries `vehicle.drive = {speed, acceleration, lateral, impact, collision, braking, reversing, auto}` (metres and seconds; `impact` is the speed at contact, `collision` names what was hit). It is `null` after stepping out. Ambient cars expose `speed`, `braking` and `waiting` (seconds stopped behind something).
 

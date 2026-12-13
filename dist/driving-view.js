@@ -1,5 +1,4 @@
-// Original canvas visualization inspired by Tesla's driving display. It uses
-// this game's mapped roads and live actors, not Tesla software or map tiles.
+// Canvas driving display and navigation map using the city's roads and live actors.
 import {speedValue} from './settings-core.js';
 const S=1/1.5;
 export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=null,speed=0,units='mph',assist=false,road='',compact=false}={}){

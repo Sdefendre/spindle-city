@@ -1,29 +1,15 @@
 import {hit,repairCost,service} from './vehicle-core.js';
-import {navOverlays} from './fsd-view.js';
+import {navOverlays} from './driving-view.js';
 
 const paints=[null,'#237995','#bc4435','#f4b843'];
 export function finish(car){
- const root=car.root,u=root.userData,health=car.health??100;
- const tint=m=>{
-  m.userData.factory??=m.color.clone();
-  if(car.paint)m.color.set(paints[car.paint]);else m.color.copy(m.userData.factory);
-  m.color.multiplyScalar(.22+.0078*health);
- };
- const lamp=m=>{
-  m.userData.lens??=m.color.clone();m.userData.glow??=m.emissive.clone();
-  if(health<40){m.color.set(0x221f23);m.emissive.set(0)}
-  else{m.color.copy(m.userData.lens);m.emissive.copy(m.userData.glow)}
- };
- if(u.paint){tint(u.paint);lamp(u.tail);return}
- // The starter's fallback panels and asynchronously decoded body have different materials.
- const seen=new Set();root.traverse(n=>{
-  if(!n.isMesh)return;
-  for(const m of [].concat(n.material)){
-   if(seen.has(m))continue;seen.add(m);
-   if(/^body(\.\d+)?$/i.test(m.name))tint(m);
-   if(/rear_lights|glass_lights/i.test(m.name)&&m.emissive)lamp(m);
-  }
- });
+ const {paint,tail}=car.root.userData,health=car.health??100;
+ paint.userData.factory??=paint.color.clone();
+ if(car.paint)paint.color.set(paints[car.paint]);else paint.color.copy(paint.userData.factory);
+ paint.color.multiplyScalar(.22+.0078*health);
+ tail.userData.lens??=tail.color.clone();tail.userData.glow??=tail.emissive.clone();
+ if(health<40){tail.color.set(0x221f23);tail.emissive.set(0)}
+ else{tail.color.copy(tail.userData.lens);tail.emissive.copy(tail.userData.glow)}
 }
 
 function smoke({T,scene,S}){
@@ -54,8 +40,6 @@ function smoke({T,scene,S}){
 
 export function createGarage(g){
  const {Geo,T,scene,S,player,toast}=g,emit=smoke(g);
- const starter=g.cars.find(c=>c.root.userData.assetReady);
- starter?.root.userData.assetReady.then(()=>{if(starter.health!=null)finish(starter)});
  const shop=Geo.nearestRoad(player.x-90,player.y-100,true,true);
  const ring=new T.Mesh(new T.RingGeometry(4.4,5,32),new T.MeshBasicMaterial({color:0x35d6a5,side:T.DoubleSide}));
  ring.rotation.x=-Math.PI/2;ring.position.set(shop.x*S,.19,shop.y*S);scene.add(ring);
