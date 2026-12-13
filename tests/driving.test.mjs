@@ -37,6 +37,31 @@ test('steering changes heading; positive steer input (D / stick right) turns rig
  const still=car();run(still,{steer:1},1);assert.equal(still.heading,0,'no yaw while stationary');
 });
 
+test('hard braking while turning breaks rear grip, recovers, and cannot slide at rest',()=>{
+ const turn=(brake,wet=0)=>{
+  const s=car({speed:21});run(s,{steer:1,brake,wet},.4);return s;
+ };
+ const dry=turn(0),slide=turn(1),wet=turn(0,1);
+ assert.ok(slide.slip>.2&&slide.slip<.55);
+ assert.ok(slide.heading<dry.heading&&slide.speed<dry.speed);
+ assert.ok(wet.slip>dry.slip&&Math.abs(wet.heading)<Math.abs(dry.heading));
+ run(slide,{},1.4);assert.ok(Math.abs(slide.slip)<.002);
+ const parked=car();run(parked,{steer:-1,brake:1},1);assert.equal(parked.slip,0);
+});
+test('slide remains bounded across frame rates and resets on swept collision',()=>{
+ const turn=rate=>{
+  const s=car({speed:23});
+  for(let n=0;n<rate;n++)stepDriving(s,{steer:-.8,brake:1},1/rate,null);
+  return s;
+ };
+ const a=turn(30),b=turn(120);
+ assert.ok(a.slip<-.18&&Math.abs(a.slip-b.slip)<.01);
+ assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<.15);
+ const s=car({speed:22,slip:.34});
+ const hit=run(s,{steer:1,brake:1},1,createCollisionWorld({buildings:[wall]}));
+ assert.equal(hit.collision,'building');assert.equal(s.slip,0);
+});
+
 test('stationary steps steer without sweeping the same footprint, then check the first move',()=>{
  const s=car();let checks=0;
  const world={hits(){checks++;return null}};

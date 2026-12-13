@@ -42,30 +42,40 @@ export function createCollisionWorld({buildings=[],props=[],blocked=null,allowsT
 export function stepDriving(state,input,dt,world,cars=[],ignore=null){
  const duration=clamp(Number.isFinite(dt)?dt:0,0,.1),steps=Math.max(1,Math.ceil(duration/.008)),h=duration/steps;
  const throttle=clamp(input.throttle||0,-1,1),brake=clamp(input.brake||0,0,1),maxSpeed=input.maxSpeed||27;
- const startSpeed=state.speed||0;let impact=0,collision=null,travel=0;
+ const grip=1-.2*clamp(input.wet||0,0,1);
+ const steer=clamp(input.steer||0,-1,1),startSpeed=state.speed||0;
+ let impact=0,collision=null,travel=0,yawRate=0;
  for(let i=0;i<steps;i++){
   const speed=state.speed||0,abs=Math.abs(speed),sign=Math.sign(speed);
   let acceleration=throttle>0?(input.power??5)*throttle*(1-.55*clamp(abs/maxSpeed,0,1)):throttle<0?3.1*throttle:0;
   if(input.boost&&throttle>0&&speed>=0&&!brake)acceleration*=1.65;
-  if(throttle*speed<-.08)acceleration=-sign*7*Math.abs(throttle);
-  acceleration-=sign*(.13+.0028*speed*speed+(Math.abs(throttle)<.02?1.15:0)+brake*8.5);
+  if(throttle*speed<-.08)acceleration=-sign*7*grip*Math.abs(throttle);
+  acceleration-=sign*(.13+.0028*speed*speed+(Math.abs(throttle)<.02?1.15:0)+brake*8.5*grip);
   let next=clamp(speed+acceleration*h,-6,maxSpeed);
   if(speed*next<0&&(brake>0||Math.abs(throttle)<.02||throttle*speed<0))next=0;
   if(Math.abs(next)<.035&&Math.abs(throttle)<.02)next=0;
-  const target=-(input.steer||0)*.55/(1+abs*.065),oldSteer=state.steer||0;
-  state.steer=oldSteer+(target-oldSteer)*(1-Math.exp(-7*h));
-  const heading=state.heading+next/2.89*Math.tan(state.steer)*h;
-  const distance=next*h,x=state.x+Math.sin(heading)*distance,z=state.z+Math.cos(heading)*distance;
+  const target=-steer*.58/(1+abs*.068),oldSteer=state.steer||0;
+  state.steer=oldSteer+(target-oldSteer)*(1-Math.exp(-10*h));
+  // Limit lateral acceleration at speed. A full brake with steering releases
+  // rear grip: the body rotates ahead of travel, not the swept collision box.
+  const fast=clamp((speed-5)/8,0,1),lock=clamp((brake-.75)*4,0,1)*fast;
+  const demand=next/2.89*Math.tan(state.steer),limit=16*grip/Math.max(1,abs);
+  yawRate=clamp(demand,-limit,limit)*(1+.58*lock);
+  const slide=steer*fast*(.05+(1-grip)*.35+.36*lock);
+  const slip=state.slip||0;
+  state.slip=abs<.3?0:slip+(slide-slip)*(1-Math.exp(-(lock?7:5)*grip*h));
+  const heading=state.heading+yawRate*h,path=heading+state.slip;
+  const distance=next*h,x=state.x+Math.sin(path)*distance,z=state.z+Math.cos(path)*distance;
   // Steering still changes at rest, but there is no new footprint to sweep.
   const hit=distance!==0&&world?.hits(x,z,heading,cars,ignore);
   if(hit){
    let lo=0,hi=1;for(let n=0;n<7;n++){const t=(lo+hi)/2;if(world.hits(state.x+(x-state.x)*t,state.z+(z-state.z)*t,state.heading+angleDelta(state.heading,heading)*t,cars,ignore))hi=t;else lo=t;}
    state.x+=(x-state.x)*lo;state.z+=(z-state.z)*lo;state.heading+=angleDelta(state.heading,heading)*lo;
-   impact=Math.max(impact,abs);collision=hit;state.speed=0;break;
+   impact=Math.max(impact,abs);collision=hit;state.speed=state.slip=0;break;
   }
   state.x=x;state.z=z;state.heading=heading;state.speed=next;travel+=Math.abs(distance);
  }
  state.acceleration=duration?(state.speed-startSpeed)/duration:0;
- state.lateral=(state.speed||0)**2/2.89*Math.tan(state.steer||0);
+ state.lateral=(state.speed||0)*yawRate;
  return {impact,collision,travel,acceleration:state.acceleration,lateral:state.lateral};
 }

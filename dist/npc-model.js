@@ -57,7 +57,13 @@ function cloneRig(source) {
   return clone;
 }
 
-function prepareModel(model, height) {
+// Three copies the color map to the depth material before every draw. Only
+// cutouts need its alpha. Don't upload a whole outfit just to cast a shadow.
+function prepareShadow(renderer, object, camera, shadowCamera, geometry, depth) {
+  if (!depth.alphaTest && !depth.alphaHash) depth.map = null;
+}
+
+export function prepareNPCModel(model, height, warmTexture) {
   const box = new T.Box3().setFromObject(model);
   const size = box.getSize(new T.Vector3());
   if (size.y > 0) model.scale.multiplyScalar(height / size.y);
@@ -65,10 +71,15 @@ function prepareModel(model, height) {
   model.traverse((node) => {
     if (!node.isMesh) return;
     node.castShadow = true;
+    node.onBeforeShadow = prepareShadow;
     node.receiveShadow = true;
     node.frustumCulled = true;
     for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
-      if (material?.map) material.map.colorSpace = T.SRGBColorSpace;
+      if (material?.map) {
+        material.map.colorSpace = T.SRGBColorSpace;
+        warmTexture?.(material.map, !!(material.alphaTest || material.alphaHash));
+      }
+      if (material?.normalMap) warmTexture?.(material.normalMap, false);
     }
   });
 }
@@ -95,6 +106,7 @@ export function createNPC(scene, {
   detail = false,
   preferRigged = true,
   maxRigged = MAX_CONCURRENT_RIGGED_NPCS,
+  warmTexture,
   onLoad,
   onError,
 } = {}) {
@@ -134,7 +146,7 @@ export function createNPC(scene, {
     const source = gltf.scene || gltf.scenes?.[0];
     if (!source) throw new Error(`NPC model has no scene: ${variant}`);
     model = cloneRig(source);
-    prepareModel(model, config.height);
+    prepareNPCModel(model, config.height, warmTexture);
     root.add(model);
     for (const child of fallbackChildren) child.visible = false;
     mixer = new T.AnimationMixer(model);

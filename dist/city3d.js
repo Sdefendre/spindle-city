@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.js';
 import {addArchitecture} from './architecture.js';
+import {makeSky} from './sky.js';
 import {HDRLoader} from './vendor/HDRLoader.js';
 import {addStreetDetail} from './street-detail.js';
 export {T};
@@ -18,9 +19,13 @@ export function buildCity(canvas,geo=window.Geo){
  const texLoader=new T.TextureLoader();function surfaceTexture(name,color=true){let t=texLoader.load('assets/materials/'+name);if(color)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t}const asphaltTexture=surfaceTexture('asphalt-color.jpg'),cementTexture=surfaceTexture('sidewalk-color.jpg'),asphaltNormal=mobile?null:surfaceTexture('asphalt-normal.jpg',false),asphaltRough=mobile?null:surfaceTexture('asphalt-rough.jpg',false),sidewalkNormal=mobile?null:surfaceTexture('sidewalk-normal.jpg',false),sidewalkRough=mobile?null:surfaceTexture('sidewalk-rough.jpg',false);
  // A restrained ripple texture for the river and harbor; pavement is never used for water.
  const waterCanvas=document.createElement('canvas');waterCanvas.width=waterCanvas.height=256;const waterContext=waterCanvas.getContext('2d');waterContext.fillStyle='#d3e2e1';waterContext.fillRect(0,0,256,256);let waterSeed=901;for(let i=0;i<420;i++){waterSeed=(waterSeed*1664525+1013904223)>>>0;const x=waterSeed%256;waterSeed=(waterSeed*1664525+1013904223)>>>0;const y=waterSeed%256;waterContext.fillStyle=i%3?'rgba(89,129,137,.08)':'rgba(255,255,255,.18)';waterContext.fillRect(x,y,5+(waterSeed%20),1)}const waterTexture=new T.CanvasTexture(waterCanvas);waterTexture.colorSpace=T.SRGBColorSpace;waterTexture.wrapS=waterTexture.wrapT=T.RepeatWrapping;waterTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
- const skyCanvas=document.createElement('canvas');skyCanvas.width=2048;skyCanvas.height=1024;let sky=skyCanvas.getContext('2d'),gradient=sky.createLinearGradient(0,0,0,1024);gradient.addColorStop(0,'#4573a8');gradient.addColorStop(.34,'#93b6d4');gradient.addColorStop(.49,'#d4e1ec');gradient.addColorStop(.54,'#c5cfd4');gradient.addColorStop(1,'#737874');sky.fillStyle=gradient;sky.fillRect(0,0,2048,1024);let skyTexture=new T.CanvasTexture(skyCanvas);skyTexture.mapping=T.EquirectangularReflectionMapping;skyTexture.colorSpace=T.SRGBColorSpace;scene.background=skyTexture;scene.fog=new T.Fog('#c9d8e7',170,740);
- scene.environmentIntensity=.84;scene.backgroundIntensity=.94;
- const pmrem=new T.PMREMGenerator(renderer);new HDRLoader().load('assets/materials/daylight.hdr',hdr=>{hdr.mapping=T.EquirectangularReflectionMapping;scene.environment=pmrem.fromEquirectangular(hdr).texture;scene.background=hdr;scene.backgroundBlurriness=.006;skyTexture.dispose();pmrem.dispose()});
+ const sky=makeSky(scene);scene.environmentIntensity=.84;
+ const pmrem=new T.PMREMGenerator(renderer);
+ new HDRLoader().load('assets/materials/daylight.hdr',hdr=>{
+  hdr.mapping=T.EquirectangularReflectionMapping;
+  scene.environment=pmrem.fromEquirectangular(hdr).texture;
+  sky.panorama.value=hdr;pmrem.dispose();
+ });
  function tri(b,a,c,d,col,uv=[[0,0],[1,0],[0,1]]){b.p.push(...a,...c,...d);for(let i=0;i<3;i++){b.col.push(col.r,col.g,col.b);b.uv.push(...uv[i])}}
  function quad(b,a,c,d,e,col,u=1,v=1){tri(b,a,c,d,col,[[0,0],[u,0],[u,v]]);tri(b,a,d,e,col,[[0,0],[u,v],[0,v]])}
  // Road, sidewalk and park surfaces retain the source map coordinates.
@@ -32,7 +37,9 @@ export function buildCity(canvas,geo=window.Geo){
  for(const r of Geo.roads){strip(r.p,r.width+(r.drive?6:2),.045,'#c3c0ad')}
  for(const r of Geo.roads){strip(r.p,r.width,r.drive?.07:.052,r.drive?'#555e61':'#cfc8b1');if(r.drive&&r.width>15){const twoWay=r.oneway!=='yes';for(let i=1;i<r.p.length;i++){let a=r.p[i-1],e=r.p[i],dx=e[0]-a[0],dz=e[1]-a[1],len=Math.hypot(dx,dz);if(len<12)continue;const trim=Math.min(r.width*0.65,len*0.26);const f0=trim/len,f1=(len-trim)/len;const ax=a[0]+dx*f0,az=a[1]+dz*f0,ex=a[0]+dx*f1,ez=a[1]+dz*f1;if(twoWay&&r.width>=16){let nx=-dz/len*.2,nz=dx/len*.2;for(const side of [-1,1])strip([[ax+nx*side,az+nz*side],[ex+nx*side,ez+nz*side]],.16,.08,'#d4b457')}else{for(let j=trim+2;j<len-trim-4;j+=18){let t=j/len,t2=Math.min(j+7,len-trim)/len;strip([[a[0]+dx*t,a[1]+dz*t],[a[0]+dx*t2,a[1]+dz*t2]],.22,.08,'#dad5c4')}}}}}
  for(const s of Geo.streams)if(s.tunnel==='no')strip(s.p,s.type==='river'?11:4,.03,'#4a8795');
+ let roadMaterial;
  const waterSurfaces=[];for(const b of surfaceBatches.values()){let isRoad=b.color==='#555e61',isCement=b.color==='#c3c0ad',isWater=b.color==='#4a8795',isMark=b.color==='#d4b457'||b.color==='#dad5c4';let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(b.p,3));let uv=[],scale=isWater?18:isRoad?3.8:2.8;for(let i=0;i<b.p.length;i+=3)uv.push(b.p[i]/scale,b.p[i+2]/scale);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();let m=material(isRoad?'#707373':isCement?'#c6c4bc':b.color,{map:isRoad?asphaltTexture:isCement?cementTexture:isWater?waterTexture:null,normalMap:isRoad?asphaltNormal:isCement?sidewalkNormal:null,normalScale:new T.Vector2(isRoad?.72:.38,isRoad?.72:.38),roughnessMap:isRoad?asphaltRough:isCement?sidewalkRough:null,side:T.DoubleSide,roughness:isWater?.14:isRoad?.86:.94,metalness:isWater?.38:0});
+  if(isRoad)roadMaterial=m;
   if(isRoad||isCement||isMark){
    m.onBeforeCompile=shader=>{
     shader.vertexShader=shader.vertexShader
@@ -69,7 +76,11 @@ float rNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
      .replace('#include <roughnessmap_fragment>',isRoad?`#include <roughnessmap_fragment>
  float rPatch=rNoise(vRoadPos.xz*0.11+1.7);
  float rMicro=rNoise(vRoadPos.xz*3.8);
- roughnessFactor=clamp(roughnessFactor*mix(0.76,1.08,rPatch)+(rMicro-0.5)*0.12,0.52,0.98);`:`#include <roughnessmap_fragment>`);
+ // Rain fills the shallow patches first, leaving rough aggregate between them.
+ float wet=clamp((.86-roughness)/.61,0.0,1.0);
+ float dry=clamp(roughnessFactor*mix(.76,1.08,rPatch)+(rMicro-.5)*.12,.52,.98);
+ roughnessFactor=mix(dry,mix(.105,.41,smoothstep(.24,.69,rPatch))+.04*rMicro,wet);
+ diffuseColor.rgb*=1.0-wet*(.22+.22*(1.0-rPatch));`:`#include <roughnessmap_fragment>`);
    };
   }
   if(isWater){m.onBeforeCompile=shader=>{shader.uniforms.waterTime={value:0};shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform float waterTime;').replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb *= 0.95 + 0.05*sin(vMapUv.x*5.0+waterTime)*sin(vMapUv.y*3.0-waterTime*0.6);');waterSurfaces.push(shader.uniforms.waterTime)}}let mesh=new T.Mesh(geo,m);mesh.receiveShadow=true;scene.add(mesh)}
@@ -109,7 +120,7 @@ float rNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  // Battleship Cove museum fleet (USS Massachusetts BB-59, USS Joseph P. Kennedy Jr., USS Lionfish) is built in fall-river-landmarks.js.
  const streetDetails=addStreetDetail(scene,Geo);
  function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener('resize',resize);
- return{renderer,scene,camera,sun,wallMeshes,landmark,landmarkObjects,box,material,buildingCount,special,waterSurfaces,lampHeadMat,updateStops:streetDetails.updateStops,propColliders:[...streetDetails.colliders,...treePts.map(p=>({x:p.x,z:p.z,radius:.18*p.s,kind:'tree'})),...poles.map(p=>({x:p.x,z:p.z,radius:.08,kind:'lamp post'}))]};
+ return{renderer,scene,camera,sun,sky,roadMaterial,glass:materials.glass,lamps:poles.map(p=>({x:p.x+p.ax*2.05,y:5.83,z:p.z+p.az*2.05})),wallMeshes,landmark,landmarkObjects,box,material,buildingCount,special,waterSurfaces,lampHeadMat,updateStops:streetDetails.updateStops,propColliders:[...streetDetails.colliders,...treePts.map(p=>({x:p.x,z:p.z,radius:.18*p.s,kind:'tree'})),...poles.map(p=>({x:p.x,z:p.z,radius:.08,kind:'lamp post'}))]};
 }
 // Shared traffic geometry keeps the richer silhouettes inexpensive across the city.
 const trafficParts=(()=>{

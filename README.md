@@ -36,6 +36,7 @@ This is a playable prototype, not a finished game. What is missing is listed in 
 | Pedestrians | Sidewalk crowds with recycling around the player, plus cannon-es knock-down physics and up to three rigged MakeHuman-derived models. |
 | Navigation | Minimap, full driving display, seven landmarks per city, discovery progress saved locally, highway access buttons, auto drive over a directed road graph. |
 | Courier jobs | Pick up at an orange beacon, deliver to a green one before the timer ends, get paid, keep the cash in local storage. |
+| Weather | Clear, overcast, evening rain and morning fog follow the game clock. Fully wet roads reduce braking force by 20%, including reverse-key braking. Leave extra stopping distance until the road dries. Force a front with `?weather=clear`, `overcast`, `rain` or `fog`. |
 | Time of day | A 20-minute game day, `N` skips three hours, night streetlights run as a deferred screen-space pass (`?lights=off` to compare). |
 | Input | Keyboard, touch (stick, pedals, gear, boost, run, interact) and W3C standard gamepads. |
 | Presentation | Quality presets (auto / high / balanced / mobile), contact AO, optics pass, filmic tonemapping, `C` for a HUD-free cinematic view. |
@@ -53,16 +54,20 @@ More screenshots and clips live in [`docs/evidence/`](docs/evidence/).
 | `↑` `↓` | walk forward and back | throttle and brake |
 | `←` `→` | turn the view | turn the view |
 | `Shift` | sprint | boost while the meter lasts |
-| `Space` | — | hard brake |
+| `Space` | — | hard brake; steer at speed to slide |
 | `E` | get into the nearby car, inspect a landmark | step out |
 | `V` | third person ↔ first person | chase camera ↔ cockpit |
+| `Q` (hold) | | look back |
 | `M` | open or close the map | open or close the map |
 | `F` | open the map to pick an auto-drive destination | start or cancel auto drive |
 | `G` | cycle the GPS target through the city's landmarks | same |
 | `N` | skip three hours | same |
 | `C` | hide or show the HUD (cinematic) | same |
-| `Esc` | close a panel, otherwise pause | same |
+| `Esc` | close a panel, otherwise pause and open Settings | same |
+| `F3` | measured FPS, frame time and active graphics tier (`?perf` at launch) | same |
 | Drag / wheel | look around / zoom the chase camera | same |
+
+Pause to change graphics, camera, speed units, reduced motion, HUD contrast and directional sound captions. Open Controls & audio (H) from Settings or while playing for the master, music and effects levels, station and current key bindings. Keyboard controls below the display settings can be reassigned; selecting a key in use swaps the two. Preferences stay on this device. Auto starts at High on desktop and Mobile on coarse pointers, then reduces the world budget or resolution under sustained load. Auto waits three active seconds after startup or a change, then requires six seconds of pressure credit. It compares erratic delivery with focused pause/map timing, protects steady 30 Hz unless idle was faster, and backs off after repeated drops. Desktop Auto keeps the same shader paths: at Mobile density it reduces shadows to 1024 px and skips bloom, ambient occlusion, screen-space lamps and optics, but retains HDR output unless disabled. Fixed presets disable adaptation. Fixed Mobile and touch Auto render directly without post-processing. This skips screen-space lamp pools and the anti-aliasing (AA) pass, so lamps still glow but street lighting is flatter and edges can look jagged. Desktop browsers can retain native canvas AA on the direct path.
 
 ### Touch
 
@@ -70,8 +75,9 @@ More screenshots and clips live in [`docs/evidence/`](docs/evidence/).
 | --- | --- |
 | Left stick | walk or steer |
 | Drag the scene | look around |
+| View button | tap to change view, hold to look back in a car |
 | `GO` (hold) | accelerate |
-| `BRAKE` (hold) | brake; stop first, then `D`/`R` to change direction |
+| `BRAKE` (hold) | brake; steer at speed to slide; stop first, then `D`/`R` to change direction |
 | `BOOST` (hold) | boost |
 | `RUN` (hold) | sprint on foot |
 | `DRIVE` | get in or step out |
@@ -85,7 +91,8 @@ The game accepts only the W3C `standard` mapping (Xbox and PlayStation layouts i
 | Left stick | walk or steer |
 | Right stick | look (the car camera stops auto-following for 1.5 s) |
 | RT / R2 | accelerate |
-| LT / L2 | brake; hold once stopped to reverse |
+| LB / L1 | hold to look back in a car |
+| LT / L2 | brake; squeeze fully and steer at speed to slide; hold once stopped to reverse |
 | A / ✕ | interact, enter or exit the car, confirm in menus |
 | B / ○ | close or back |
 | X / □ · Y / △ | camera view · map |

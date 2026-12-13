@@ -29,6 +29,14 @@ test('stick drift stays zero; deflection is radially rescaled and clamped',()=>{
  assert.deepEqual(readPad(s,[pad({axes:[.16,0,0,0]})]).move,{x:0,y:0});
 });
 
+test('left bumper looks back while held but respects the neutral gate',()=>{
+ const s=primed(),controller=pad();controller.buttons[4]={pressed:true,value:1};
+ for(let i=0;i<3;i++)assert.equal(readPad(s,[controller]).lookBack,true);
+ requireNeutral(s);assert.equal(readPad(s,[controller]).lookBack,false);
+ assert.equal(readPad(s,[pad()]).lookBack,false);
+ assert.equal(readPad(s,[controller]).lookBack,true);
+});
+
 test('buttons fire once per press while held',()=>{
  const s=primed();
  assert.equal(readPad(s,[pad({held:{confirm:true,pause:true}})]).pressed.confirm,true);
