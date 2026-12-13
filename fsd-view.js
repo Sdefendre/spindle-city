@@ -1,7 +1,8 @@
 // Original canvas visualization inspired by Tesla's driving display. It uses
 // this game's mapped roads and live actors, not Tesla software or map tiles.
+import {speedValue} from './settings-core.js';
 const S=1/1.5;
-export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=null,speed=0,assist=false,road='',compact=false}={}){
+export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=null,speed=0,units='mph',assist=false,road='',compact=false}={}){
  c.clearRect(0,0,w,h);const bg=c.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#f7f8f9');bg.addColorStop(1,'#dce0e4');c.fillStyle=bg;c.fillRect(0,0,w,h);
  if(!player||!Geo)return;
  const sin=Math.sin(player.heading),cos=Math.cos(player.heading),cx=w*.5,base=h*.79;
@@ -30,8 +31,8 @@ export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=nul
  for(const {car,p} of actors)drawCar(p,car.heading,false,!!car.police);
  for(const person of people){const p=ego(person);if(p.forward<0||p.forward>65||Math.abs(p.right)>25)continue;const q=project(p);c.fillStyle='#5f6873';c.beginPath();c.arc(q.x,q.y-q.scale*1.55,q.scale*.15,0,7);c.fill();c.fillRect(q.x-q.scale*.13,q.y-q.scale*1.4,q.scale*.26,q.scale*.8);}
  drawCar({right:0,forward:0},player.heading,true);
- c.fillStyle='#171a20';c.font=`500 ${Math.round(h*(compact?.18:.14))}px -apple-system,Arial`;c.fillText(String(Math.round(Math.abs(speed)*2.237)),w*.045,h*.17);
- c.fillStyle='#676d75';c.font=`500 ${Math.max(10,h*.029)}px -apple-system,Arial`;c.fillText('MPH',w*.05,h*.215);
+ c.fillStyle='#171a20';c.font=`500 ${Math.round(h*(compact?.18:.14))}px -apple-system,Arial`;c.fillText(String(speedValue(speed,units)),w*.045,h*.17);
+ c.fillStyle='#676d75';c.font=`500 ${Math.max(10,h*.029)}px -apple-system,Arial`;c.fillText(units.toUpperCase(),w*.05,h*.215);
  c.fillStyle='#636a74';c.font=`600 ${Math.max(11,h*.031)}px -apple-system,Arial`;c.fillText(Math.abs(speed)<.05?'P':speed<0?'R':'D',w*.05,h*.285);
  c.fillStyle=assist?'#147bf3':'#737a83';c.font=`600 ${Math.max(10,h*.025)}px -apple-system,Arial`;c.textAlign='right';c.fillText(assist?'AUTO DRIVE':'MANUAL',w*.95,h*.075);c.textAlign='left';
  c.fillStyle='#575f68';c.font=`500 ${Math.max(10,h*.025)}px -apple-system,Arial`;c.textAlign='center';c.fillText(road||'City Drive',w*.5,h*.95);c.textAlign='left';

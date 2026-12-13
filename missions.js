@@ -139,7 +139,7 @@ export function initMissions(g,extras){
     const next=out.unlocked.map(id=>defs.find(x=>x.id===id)?.title).filter(Boolean);
     showBanner('pass',d.title,lines.join(' · '),d.passText+(next.length?` New mission unlocked: ${next.join(', ')}.`:''));chime([523,659,784,1047],'triangle',.09);finish();
    }else if(e.type==='failed'){
-    const d=def;showBanner('fail',d.title,REASONS[e.reason]||'Mission failed',isTouch?'Tap Retry to try again.':'Press E (or A on a controller) to retry.');chime([392,330,262],'sawtooth',.04);
+    const d=def;showBanner('fail',d.title,REASONS[e.reason]||'Mission failed',isTouch?'Tap Retry to try again.':'Press '+g.settings.key('e')+' (or A on a controller) to retry.');chime([392,330,262],'sawtooth',.04);
     finish();retry={def:d,reason:e.reason,until:missionTime+20000};
    }
   }
@@ -158,12 +158,12 @@ export function initMissions(g,extras){
     setText(el.hint,info.hint||hint);setText(el.dialog,now<dialogUntil?'“'+def.intro+'”':'');el.btn.hidden=true;
   }else if(retry&&now<retry.until&&(!retry.def.activity||g.vehicle&&!g.vehicle.destroyed)){
    hud.className='failed';hud.hidden=false;setText(el.kicker,'MISSION FAILED');setText(el.title,retry.def.title);setText(el.intro,'');setText(el.obj,REASONS[retry.reason]||'');
-   for(const k of ['dist','time','count','hint','dialog'])setText(el[k],'');el.btn.hidden=false;el.btn.innerHTML=isTouch?'Retry':'Retry <kbd>E</kbd>';
+   for(const k of ['dist','time','count','hint','dialog'])setText(el[k],'');el.btn.hidden=false;el.btn.innerHTML=isTouch?'Retry':'Retry <kbd>'+g.settings.key('e')+'</kbd>';
   }else if(near){
    const best=progress.best[near.id];
    hud.className='';hud.hidden=false;setText(el.kicker,`${near.kind.toUpperCase()} · ${progress.rewarded[near.id]?'REPLAY':'$'+near.reward}`);setText(el.title,near.title);setText(el.intro,near.intro);
    setText(el.obj,'');for(const k of ['dist','time','count','dialog'])setText(el[k],'');setText(el.hint,best?'Best time '+formatTime(best):'');
-   el.btn.hidden=false;el.btn.innerHTML=isTouch?'Start mission':'Start mission <kbd>E</kbd>';
+   el.btn.hidden=false;el.btn.innerHTML=isTouch?'Start mission':'Start mission <kbd>'+g.settings.key('e')+'</kbd>';
   }else hud.hidden=true;
  }
 
@@ -187,7 +187,7 @@ export function initMissions(g,extras){
    const d=Math.hypot(m.grp.position.x-g.player.x*S,m.grp.position.z-g.player.y*S),fade=Math.min(1,Math.max(0,(d-6)/22));
    m.mat.opacity=(.2+.18*pulse)*fade;const s=1+.12*pulse;m.ring.scale.set(s,s,1)}
   // interaction prompt (the game's own prompt pill)
-  if(near||retry&&(!retry.def.activity||g.vehicle&&!g.vehicle.destroyed)){const p=$('prompt');if(p){const txt=retry?(isTouch?'Tap Retry':'E · Retry '+retry.def.title):(isTouch?'Tap Start mission':'E · Start mission: '+near.title);if(p.textContent!==txt)p.textContent=txt;if(p.style.display!=='block')p.style.display='block'}}
+  if(near||retry&&(!retry.def.activity||g.vehicle&&!g.vehicle.destroyed)){const p=$('prompt');if(p){const txt=retry?(isTouch?'Tap Retry':g.settings.key('e')+' · Retry '+retry.def.title):(isTouch?'Tap Start mission':g.settings.key('e')+' · Start mission: '+near.title);if(p.textContent!==txt)p.textContent=txt;if(p.style.display!=='block')p.style.display='block'}}
   renderHud(now);
  }
 

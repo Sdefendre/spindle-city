@@ -119,7 +119,7 @@ float archNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(
 
  // Realistic Street View architectural glass: dark interior depth with blinds/curtains & Fresnel reflection
  function makeGlassMaterial(){
-  const g=new T.MeshPhysicalMaterial({color:'#162028',metalness:.10,roughness:.04,envMapIntensity:2.3,vertexColors:true,side:T.DoubleSide,clearcoat:1,clearcoatRoughness:.03});
+  const g=new T.MeshPhysicalMaterial({color:'#162028',emissive:'#ffffff',emissiveIntensity:0,metalness:.10,roughness:.04,envMapIntensity:2.3,vertexColors:true,side:T.DoubleSide,clearcoat:1,clearcoatRoughness:.03});
   g.onBeforeCompile=shader=>{
    shader.vertexShader=shader.vertexShader
     .replace('#include <common>','#include <common>\nvarying vec3 vGlassWorld;\nvarying vec3 vGlassNrm;')
@@ -164,6 +164,11 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  reflSky=mix(reflSky,vec3(0.76,0.78,0.80),smoothstep(0.52,0.84,clouds)*0.55);
  vec3 reflStreet=vec3(0.06,0.065,0.07)*(0.65+0.35*gNoise(vec2(horiz*0.6,reflDir.y*6.0)));
  vec3 envRefl=mix(reflStreet,reflSky,smoothstep(-0.14,0.14,reflDir.y));
+ // Stable occupancy per room; blinds and curtains catch the interior light.
+ float occupied=step(.64-.22*groundFloor,rnd);
+ vec3 bulb=mix(vec3(.98,.46,.16),vec3(.64,.79,1.0),step(.83,rnd2));
+ float shade=(1.0-inBlinds*(1.0-.52*slat))*(1.0-.68*curtainMask);
+ totalEmissiveRadiance*=bulb*occupied*shade*(.22+.48*rnd2+.42*shopGlow);
  float paneTint=0.90+0.14*rnd;
  diffuseColor.rgb=mix(interior,envRefl*vec3(0.88,0.95,1.0),clamp(fresnel*0.58+0.06,0.0,0.68))*paneTint;`);
   };
