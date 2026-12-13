@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js';
-import {drawDrivingDisplay,drawNavigation} from './fsd-view.js';
+import {drawDrivingDisplay,drawNavigation} from './driving-view.js';
 export function makeCockpit(scene,camera){
  const root=new T.Group();root.visible=false;camera.add(root);scene.add(camera);
  const dark=new T.MeshStandardMaterial({color:'#17191c',roughness:.72}),trim=new T.MeshStandardMaterial({color:'#58514a',roughness:.7}),light=new T.MeshStandardMaterial({color:'#bebcb7',roughness:.7});
