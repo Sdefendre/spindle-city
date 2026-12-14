@@ -15,12 +15,14 @@
 <div id="cityOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cityHeading"><section class="cityPanel"><small>SEPARATE DESTINATIONS</small><h2 id="cityHeading">Choose a city.</h2><p>Fall River and New Bedford are separate real-map play spaces. Selecting one reloads the destination; no continuous route is represented.</p><div id="cityChoices"></div><button id="closeCities">Stay in this city</button></section></div>
 <div id="pauseOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle"><section class="pausePanel">
 <div class="settings-head"><div><small>PAUSED / <span id="saveStatus">Saved on this device</span></small><h2 id="settingsTitle">Settings</h2></div><button id="done">Resume</button></div>
+<p>Auto lowers quality during slow frames. Mobile skips post-processing. C hides the HUD. Hold the view button to look back. Steer under hard braking to slide. Discoveries are saved separately for each city.</p>
+<div id="settingsControls">
 <div id="renderStatus" role="status"></div>
 <div id="pauseTravel"></div><button id="pauseHelp">Controls &amp; audio · H</button>
 <div id="settingsGrid"></div>
-<p>Auto lowers quality during slow frames. Mobile skips post-processing. C hides the HUD. Hold the view button to look back. Steer under hard braking to slide. Discoveries are saved separately for each city.</p>
 <section class="pad-help"><h3>KEYBOARD</h3><p>Choosing a key already in use swaps the two controls.</p><div id="keyGrid"></div><button id="resetKeys" type="button">Reset keyboard to defaults</button></section>
-<button id="cinemaButton">Cinematic · hide HUD</button><p>Press C or tap the touchscreen to restore the HUD. On iPhone: Safari → Share → Add to Home Screen. Landscape gives you a wider road view.</p><section class="pad-help" aria-labelledby="padHelpTitle"><h3 id="padHelpTitle">CONTROLLER</h3><p id="padStatus" role="status" aria-live="polite">No controller detected · connect one and press a button</p><p>D-pad to navigate · A / ✕ confirm · B / ○ back · Menu / Options resume</p></section><button id="resume">Resume driving</button></section></div>
+<button id="cinemaButton">Cinematic · hide HUD</button><p>Press C or tap the touchscreen to restore the HUD. On iPhone: Safari → Share → Add to Home Screen. Landscape gives you a wider road view.</p><section class="pad-help" aria-labelledby="padHelpTitle"><h3 id="padHelpTitle">CONTROLLER</h3><p id="padStatus" role="status" aria-live="polite">No controller detected · connect one and press a button</p><p>D-pad to navigate · A / ✕ confirm · B / ○ back · Menu / Options resume</p></section><button id="resume">Resume driving</button>
+</div></section></div>
 <dialog id="helpPanel" aria-labelledby="helpTitle">
  <div class="help-title"><h2 id="helpTitle">Controls &amp; audio</h2><button id="closeHelp" autofocus>Close</button></div>
  <table aria-label="Game controls">

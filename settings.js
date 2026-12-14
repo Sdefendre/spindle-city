@@ -104,8 +104,11 @@ export function initSettings(city,presentation,driveFeel,coarse){
   },
   pause(open){
    // A programmatically focused select can bring up a native picker on touch.
-   if(open){panel.firstElementChild.scrollTop=0;(coarse?$('done'):controls.quality).focus({preventScroll:true})}
-   else document.activeElement?.blur();
+   if(open){
+    panel.firstElementChild.scrollTop=0;
+    $('settingsControls').scrollTop=0;
+    (coarse?$('done'):controls.quality).focus({preventScroll:true});
+   }else document.activeElement?.blur();
   },
   frame(delta,active,idle){
    if(!showPerf&&prefs.quality!=='auto')return;
