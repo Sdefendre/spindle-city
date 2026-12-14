@@ -1,7 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {LEGACY_PREFIX} from '../dist/preferences.js';
 import {fields,bindKey,restoreBindings,mappedKey,keyName,soundCaption,loadSettings,saveSettings,renderOptions,frameMeter,autoMeter,speedValue} from '../dist/settings-core.js';
+
+test('Settings help precedes the scrolling controls, including Resume driving',()=>{
+ const html=readFileSync(new URL('../dist/index.html',import.meta.url),'utf8');
+ const panel=html.slice(html.indexOf('id="pauseOverlay"'),html.indexOf('id="helpPanel"'));
+ const [intro,controls]=panel.split('id="settingsControls"');
+ assert.ok(controls,'the settings controls need a separate scroll region');
+ assert.match(intro,/id="settingsTitle"[\s\S]*Discoveries are saved separately for each city\./);
+ assert.match(controls,/id="settingsGrid"[\s\S]*id="keyGrid"[\s\S]*id="resume"/);
+});
 
 test('FOV steps in order without changing the default',()=>{
  assert.deepEqual(fields.fov[1],[...fields.fov[1]].sort((a,b)=>a-b));

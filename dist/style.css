@@ -102,10 +102,19 @@ body:not(.driving) .clock>small{font-size:14px;letter-spacing:.5px}
 
 .pausePanel,.cityPanel{width:min(540px,100%);background:#fff;border:1px solid rgba(23,26,32,0.08);padding:30px;border-radius:14px;max-height:94dvh;overflow:auto;box-shadow:0 24px 60px rgba(15,23,36,0.28)}
 .pausePanel h2,.cityPanel h2{font-size:36px;margin:16px 0}
-.pausePanel>p,.cityPanel>p{font-size:12px;color:var(--muted);line-height:1.6}
-.pausePanel>button{background:var(--blue);border-color:transparent;color:#fff;width:100%;margin-top:22px;padding:13px}
+.pausePanel>p,#settingsControls>p,.cityPanel>p{font-size:12px;color:var(--muted);line-height:1.6}
+.pausePanel button{min-height:44px}
+#settingsControls>button{border-color:transparent;width:100%;padding:13px}
+#resume{background:var(--blue);color:#fff;margin-top:22px}
 #pauseOverlay{z-index:20}
-#pauseOverlay .pausePanel{padding:clamp(16px,4vw,26px);max-height:100%;overscroll-behavior:contain;scroll-padding:12px}
+/* Keep the explanation above the scrolling controls. On very short screens
+   the panel can also scroll so the controls always have room for two targets. */
+#pauseOverlay .pausePanel{
+ --gutter:clamp(16px,4vw,26px);padding:var(--gutter) 0 0;max-height:100%;overscroll-behavior:contain;
+ display:grid;grid-template-rows:auto auto minmax(88px,1fr);grid-template-columns:minmax(0,1fr);
+}
+.settings-head,.pausePanel>p{margin-inline:var(--gutter)}
+#settingsControls{overflow:auto;scroll-padding:12px;padding:0 var(--gutter) var(--gutter);border-top:1px solid var(--line)}
 .settings-head{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .settings-head small{font-size:10px;letter-spacing:.6px;color:var(--muted)}
 .settings-head h2{font-size:30px;margin:4px 0 0}
