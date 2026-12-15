@@ -209,13 +209,13 @@ Then open the printed URL (for example <http://localhost:3000> or <http://localh
 node --test tests/*.mjs
 ```
 
-The suite covers the driving model and its collisions, the map-unit wrapper, traffic stopping and resuming, pedestrian knock-down state, and the gamepad mapping. It uses only `node:test` and `node:assert`, so there is nothing to install. Node 22 is the target; `node --test` with no arguments discovers the same files.
+Run the suite with Node.js 22. It uses Node’s built-in test runner without an install step. Coverage includes driving and collisions, traffic, pedestrians, controller input, missions and wanted levels, audio and radio, weather and the sky, photo mode, and settings.
 
-CI runs a syntax check over every shipped module and then the tests on every pull request and on `main` (`.github/workflows/ci.yml`).
+[CI](.github/workflows/ci.yml) syntax-checks the shipped modules and test files before running the unit suite on pull requests and pushes to `main`.
 
 ## Roadmap
 
-The short version: the open-source polish is this PR; missions, police and a wanted level come first; then perf and settings, smarter traffic, vehicle damage and variety; then audio, weather, photo mode and side activities.
+The current game includes starter missions, police pursuit, audio and radio, weather, photo mode, and side activities. Use the roadmap for the remaining work and acceptance criteria.
 
 The full, honest list with acceptance criteria lives in [ROADMAP.md](ROADMAP.md) and as GitHub issues labelled [`roadmap`](https://github.com/Sdefendre/spindle-city/issues?q=is%3Aissue+label%3Aroadmap). Issues marked `good first issue` are genuinely small and self-contained.
 
