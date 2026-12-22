@@ -1,4 +1,4 @@
-import {terrainSampler,updateTerrainPanel} from './terrain.js';
+import {terrainSampler,updateTerrainPanel} from './navigation-terrain.js';
 import {createGarage,finish} from './garage.js';
 import {speedLimit} from './vehicle-core.js';
 import {makeCivilian} from './fleet.js';
@@ -27,7 +27,7 @@ import {createPedestrianPhysics} from './pedestrian-physics.js';
 const isMobile=matchMedia('(pointer:coarse)').matches;
 const $=id=>document.getElementById(id),canvas=$('game'),config=window.activeCity,Geo=window.Geo;let city;
 // Optional local data. Never hold up startup or disable navigation if unavailable.
-fetch('assets/elevation.json').then(r=>r.ok?r.json():null).then(grids=>{
+fetch('assets/navigation-elevation.json').then(r=>r.ok?r.json():null).then(grids=>{
  Geo.elevation=terrainSampler(grids?.[config.id],Geo.W,Geo.H);
 }).catch(()=>{Geo.elevation=null});
 try{city=buildCity(canvas,Geo)}catch(e){$('play').disabled=true;$('play').textContent='3D graphics unavailable';$('loadStatus').textContent='This view needs WebGL 2. Open the game in a current browser with hardware acceleration enabled.';throw e}

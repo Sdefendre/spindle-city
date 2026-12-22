@@ -1,5 +1,5 @@
 // Canvas driving display and navigation map using the city's roads and live actors.
-import {reliefLayer} from './terrain.js';
+import {reliefLayer} from './navigation-terrain.js';
 import {speedValue} from './settings-core.js';
 const S=1/1.5;
 export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=null,speed=0,units='mph',assist=false,road='',compact=false}={}){

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {terrainSampler,routeProfile,updateTerrainPanel} from '../dist/terrain.js';
+import {terrainSampler,routeProfile,updateTerrainPanel} from '../dist/navigation-terrain.js';
 
 test('northwest origin, bilinear interpolation, edge clamping and unavailable grids',()=>{
  const g={cols:2,rows:2,values:[0,10,20,30]};
@@ -16,7 +16,7 @@ test('northwest origin, bilinear interpolation, edge clamping and unavailable gr
 });
 
 test('both city grids match their declared coverage and elevation ranges',()=>{
- const grids=JSON.parse(readFileSync(new URL('../dist/assets/elevation.json',import.meta.url)));
+ const grids=JSON.parse(readFileSync(new URL('../dist/assets/navigation-elevation.json',import.meta.url)));
  for(const name of ['fall-river','new-bedford']){
   const g=grids[name], h=terrainSampler(g,100,100);
   assert.equal(h(0,0),g.values[0]);
