@@ -60,3 +60,7 @@ under the project's [MIT license](LICENSE). No sampled music or third-party trac
 Landmark buildings and the Braga Bridge are original, reference-inspired geometry built on the mapped
 footprints and road geometry. Reference links and the limits of each reconstruction are listed in
 `dist/assets/visual-sources.json`. They are interpretations, not surveyed or photogrammetric replicas.
+
+### Terrain
+
+The Fall River and New Bedford grids in `dist/assets/navigation-elevation.json` are sampled from the U.S. Geological Survey [3D Elevation Program](https://www.usgs.gov/3d-elevation-program) via the Elevation Point Query Service (public domain). Values in metres are interpolated for shaded relief and route profiles. The grid describes terrain, not bridge decks or surveyed road grades.
