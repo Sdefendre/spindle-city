@@ -1,4 +1,5 @@
 // Canvas driving display and navigation map using the city's roads and live actors.
+import {reliefLayer} from './terrain.js';
 import {speedValue} from './settings-core.js';
 const S=1/1.5;
 export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=null,speed=0,units='mph',assist=false,road='',compact=false}={}){
@@ -6,7 +7,15 @@ export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=nul
  if(!player||!Geo)return;
  const sin=Math.sin(player.heading),cos=Math.cos(player.heading),cx=w*.5,base=h*.79;
  const ego=p=>{const dx=(p.x-player.x)*S,dz=((p.y??p.z)-player.y)*S;return{right:-dx*cos+dz*sin,forward:dx*sin+dz*cos}};
- const project=(p,height=0)=>{const scale=w*.055/(1+Math.max(-8,p.forward)*.032);return{x:cx+p.right*scale,y:base-p.forward*scale*.58-height*scale,scale}};
+ // Project all actors and road corners relative to the same terrain under the car.
+ const baseHeight=Geo.elevation?.(player.x,player.y) ?? 0;
+ const project=(p,height=0)=>{
+  if(Geo.elevation){
+   const x=player.x+(p.forward*sin-p.right*cos)/S;
+   const y=player.y+(p.forward*cos+p.right*sin)/S;
+   height+=Geo.elevation(x,y)-baseHeight;
+  }
+  const scale=w*.055/(1+Math.max(-8,p.forward)*.032);return{x:cx+p.right*scale,y:base-p.forward*scale*.58-height*scale,scale}};
  const line=(points,color,width,dash=[])=>{if(points.length<2)return;c.beginPath();for(let i=0;i<points.length;i++){const p=project(points[i]);i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y)}c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dash);c.stroke();c.setLineDash([])};
  const nearby=Geo.roads.filter(r=>r.drive&&player.x>r.box.x-190&&player.x<r.box.r+190&&player.y>r.box.y-190&&player.y<r.box.b+190);
  for(const r of nearby)for(let i=1;i<r.p.length;i++){
@@ -43,6 +52,10 @@ export const navOverlays=new Set();
 export function drawNavigation(c,w,h,{player,Geo,places=[],found=new Set(),route=null,full=false,police=[]}={}){
  c.fillStyle='#e8ebed';c.fillRect(0,0,w,h);if(!Geo||!player)return;
  const range=full?Math.max(Geo.W,Geo.H*w/h):520,scale=w/range,ox=full?(w-Geo.W*scale)/2:w/2-player.x*scale,oy=full?(h-Geo.H*scale)/2:h/2-player.y*scale;
+ if(full && Geo.elevation){
+  Geo.relief ??= reliefLayer(Geo);
+  c.drawImage(Geo.relief,ox,oy,Geo.W*scale,Geo.H*scale);
+ }
  const poly=(points,fill,stroke=null,width=1)=>{c.beginPath();points.forEach((p,i)=>i?c.lineTo(ox+p[0]*scale,oy+p[1]*scale):c.moveTo(ox+p[0]*scale,oy+p[1]*scale));if(fill){c.closePath();c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}};
  for(const water of Geo.waterAll)poly(water.p,'#c0d8eb');for(const park of Geo.areas)poly(park.p,'#d4e2d0');
  for(const r of Geo.roads){if(ox+r.box.r*scale<0||ox+r.box.x*scale>w||oy+r.box.b*scale<0||oy+r.box.y*scale>h)continue;poly(r.p,null,'#ccd1d5',Math.max(1,r.width*scale+2));poly(r.p,null,'#fff',Math.max(.7,r.width*scale));}

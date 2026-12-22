@@ -241,3 +241,7 @@ Map data © OpenStreetMap contributors, available under the [Open Database Licen
 [MIT](LICENSE) © Steve Defendre. Third-party assets keep their own licenses, listed above.
 
 Long-form development history, including what was validated in each graphics pass and what was not, is in [docs/DEVELOPMENT_NOTES.md](docs/DEVELOPMENT_NOTES.md).
+
+### Terrain and navigation
+
+Open the map with **M** and select **Street map** to see shaded relief and your estimated elevation. Choose a destination while driving to preview the terrain profile from your position to the destination. The profile uses feet with mph and metres with km/h. The driving visualization also projects streets and traffic relative to the ground under the car. Elevation is approximate and does not change vehicle handling or collisions. Both cities use local USGS grids and fall back to a flat map if the data is unavailable.
