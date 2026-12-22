@@ -281,3 +281,9 @@ body:not(.playing) #driveHud{display:none}
 
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#terrainPanel:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;background:#163c38;color:#e2f5ed;padding:8px 14px;border-radius:10px;margin-top:8px;font-size:12px;font-variant-numeric:tabular-nums}
+#terrainPanel strong{display:block;font-size:18px;color:white}
+#terrainPanel svg{flex:1;min-width:0;height:36px;overflow:hidden;fill:#367968;stroke:#95efce;stroke-width:2}
+#terrainPanel path{vector-effect:non-scaling-stroke}
+#terrainPanel span{white-space:nowrap}

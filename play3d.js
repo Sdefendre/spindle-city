@@ -1,3 +1,4 @@
+import {terrainSampler,updateTerrainPanel} from './navigation-terrain.js';
 import {createGarage,finish} from './garage.js';
 import {speedLimit} from './vehicle-core.js';
 import {makeCivilian} from './fleet.js';
@@ -25,6 +26,10 @@ import {readPreference,writePreference} from './preferences.js';
 import {createPedestrianPhysics} from './pedestrian-physics.js';
 const isMobile=matchMedia('(pointer:coarse)').matches;
 const $=id=>document.getElementById(id),canvas=$('game'),config=window.activeCity,Geo=window.Geo;let city;
+// Optional local data. Never hold up startup or disable navigation if unavailable.
+fetch('assets/navigation-elevation.json').then(r=>r.ok?r.json():null).then(grids=>{
+ Geo.elevation=terrainSampler(grids?.[config.id],Geo.W,Geo.H);
+}).catch(()=>{Geo.elevation=null});
 try{city=buildCity(canvas,Geo)}catch(e){$('play').disabled=true;$('play').textContent='3D graphics unavailable';$('loadStatus').textContent='This view needs WebGL 2. Open the game in a current browser with hardware acceleration enabled.';throw e}
 // Keep the original Fall River save key so existing discoveries survive; every
 // additional destination gets its own independent local progress record.
@@ -140,13 +145,23 @@ $('play').onclick=()=>{started=true;inputFocused=true;document.body.classList.ad
 function refreshSound(){$('sound').textContent=!soundOn?'Sound off':audioEngine.ready?'Sound on':'Enable sound';$('sound').setAttribute('aria-pressed',String(soundOn&&audioEngine.ready))}
 $('sound').onclick=async()=>{if(soundOn&&!audioEngine.ready){await audioEngine.unlock()}else soundOn=!soundOn;audioEngine.setMuted(!soundOn);if(soundOn)await audioEngine.unlock();writePreference('sound',soundOn?'on':'off');refreshSound()};refreshSound();
 for(const event of ['pointerdown','keydown','touchend'])document.addEventListener(event,()=>{if(started&&soundOn&&!audioEngine.ready)audioEngine.unlock().then(refreshSound)},{passive:true});
-$('mapViewToggle').onclick=()=>{mapStreet=!mapStreet;$('mapViewToggle').textContent=mapStreet?'Driving visualization':'Street map';drawMap($('bigmap').getContext('2d'),800,650,true)};
+$('mapViewToggle').onclick=()=>{mapStreet=!mapStreet;
+ const title=mapStreet?'Street map':'Driving visualization';
+ document.querySelector('.maphead h2').textContent=title;
+ $('bigmap').setAttribute('aria-label',title);
+ $('mapViewToggle').textContent=mapStreet?'Driving visualization':'Street map';drawMap($('bigmap').getContext('2d'),800,650,true)};
 $('autoDestination').onchange=()=>{mapPreview=vehicle?planRoadRoute(Geo,player,places[Number($('autoDestination').value)]):null;drawMap($('bigmap').getContext('2d'),800,650,true)};
 function bindPedal(id,set){const el=$(id);el.onpointerdown=e=>{if(activeOverlay())return;el.setPointerCapture(e.pointerId);set(1);if(soundOn)audioEngine.unlock().then(refreshSound)};el.onpointerup=el.onpointercancel=el.onlostpointercapture=()=>set(0)}
 bindPedal('boostTouch',v=>touchBoost=v);bindPedal('accelerateTouch',v=>touchThrottle=v);bindPedal('brakeTouch',v=>touchBrake=v);$('gearTouch').onclick=()=>{if(!vehicle)return;if(Math.abs(vehicle.velocity||0)>.3){toast('Stop before changing direction');return}touchReverse=!touchReverse;$('gearTouch').textContent=touchReverse?'R':'D'};
 let stickPointer=null;const stick=$('joystick');function stickMove(e){if(stickPointer!==e.pointerId)return;let r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,d=Math.hypot(x,y);if(d>36){x=x/d*36;y=y/d*36}joy={x:x/36,y:y/36};stick.firstChild.style.transform=`translate(${x}px,${y}px)`}stick.onpointerdown=e=>{stickPointer=e.pointerId;stick.setPointerCapture(stickPointer);stickMove(e)};stick.onpointermove=stickMove;stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=()=>{stickPointer=null;joy={x:0,y:0};stick.firstChild.style.transform=''};$('runTouch').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);touchRun=true};$('runTouch').onpointerup=$('runTouch').onpointercancel=$('runTouch').onlostpointercapture=()=>touchRun=false;$('interactTouch').onclick=interact;
 function displayState(){return{units:settings.prefs.units,player,cars:cars.filter(c=>c!==vehicle),people:crowd.pedestrians.filter(p=>!p.knocked&&p.c.root.visible),Geo,places,found,route:autoRoute||mapPreview,speed:vehicle?.velocity||0,assist:!!autoRoute,road:$('district').textContent,police:cars.filter(c=>c.police)}}
-function drawMap(c,w,h,big=false){const state=displayState();if(big&&!mapStreet)drawDrivingDisplay(c,w,h,state);else drawNavigation(c,w,h,{...state,full:big})}
+function drawMap(c,w,h,big=false){const state=displayState();
+ if(big){
+  const panel=$('terrainPanel');
+  panel.hidden=!mapStreet||!Geo.elevation;
+  if(!panel.hidden)updateTerrainPanel(panel,Geo,player,state.route,state.units);
+ }
+ if(big&&!mapStreet)drawDrivingDisplay(c,w,h,state);else drawNavigation(c,w,h,{...state,full:big})}
 function update(dt){phase+=dt;elapsed+=dt;for(let u of city.waterSurfaces||[])u.value=elapsed;let forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joy.y,side=(keys.d?1:0)-(keys.a?1:0)+joy.x;if(vehicle)forward=mergeAxis(forward,touchThrottle*(touchReverse?-1:1));const pf=padFrame;padLookHold=Math.max(0,padLookHold-dt);if(pf.driveInput){side=mergeAxis(side,pf.move.x);forward=mergeAxis(forward,vehicle?pf.throttle-pf.reverse:-pf.move.y)}const padBrake=vehicle?Math.max(pf.brake,touchBrake,keys[' ']?1:0):0;const boostRequested=!!vehicle&&!vehicle.destroyed&&(pf.move.y<-.78||keys.shift||touchBoost>0)&&padBrake<.05&&forward>=0&&(vehicle.velocity||0)>-.1;let boosting=false;if(vehicle){vehicle.boostCharge??=1;if(!boostRequested)vehicle.boostLock=false;if(boostRequested&&!vehicle.boostLock&&vehicle.boostCharge>0){boosting=true;vehicle.boostCharge=Math.max(0,vehicle.boostCharge-dt/2.8);if(!vehicle.boostCharge)vehicle.boostLock=true;forward=1}else vehicle.boostCharge=Math.min(1,vehicle.boostCharge+dt/9);}const turn=(keys.arrowleft?1:0)-(keys.arrowright?1:0);yaw+=turn*dt*1.6;let moving=false,running=!!keys.shift||touchRun||pf.sprint;
  if(vehicle){let v=vehicle;const before=v.velocity||0;
   if(autoRoute&&(Math.abs(forward)>.05||Math.abs(side)>.05||padBrake>.02||pf.driveInput))cancelAuto('Auto drive cancelled · manual control');
