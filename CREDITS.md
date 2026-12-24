@@ -68,3 +68,7 @@ The Fall River and New Bedford grids in `dist/assets/navigation-elevation.json` 
 ### Waterfront and footsteps
 
 Original effects generated with OpenAI Sound for Spindle City. The stereo waterfront recording was trimmed and crossfaded for looping. Four individual sneaker steps were cut from one performance. All five files were level-adjusted and exported as 24 kHz PCM WAV.
+
+### Electric SUV
+
+The traction motor, regenerative braking and reverse warning loops were generated with OpenAI Sound, trimmed, crossfaded and level-adjusted for 24 kHz mono playback.
