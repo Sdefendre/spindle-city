@@ -1,7 +1,7 @@
-// The three starter missions, written as data. buildMissions() turns them into concrete
-// objectives for the current city using its mapped landmarks (places) and a road
-// route planner, so every start point and target sits on a reachable road.
-// Pure: the caller passes places, a snap-to-road function and a route planner.
+// The three starter missions plus an optional city-flavored fourth mission, written as data.
+// buildMissions() turns them into concrete objectives for the current city using its mapped
+// landmarks (places) and a road route planner, so every start point and target sits on a
+// reachable road. Pure: the caller passes places, a snap-to-road function and a route planner.
 
 export const STARTERS=[
  {id:'morning-edition',title:'Morning Edition',kind:'Timed delivery',reward:250,unlocked:true,unlocks:['harbor-lights'],
@@ -15,7 +15,33 @@ export const STARTERS=[
  {id:'field-notes',title:'Field Notes',kind:'On-foot scouting',reward:300,unlocks:[],
   intro:'The city guide needs fresh notes. Walk to two landmarks, hold still for a clean shot, then find a ride.',
   passText:'Notes filed. The guide goes to print next week.',
-  places:{'fall-river':['Lizzie Borden House','Fall River City Hall'],'new-bedford':["Seamen's Bethel",'New Bedford Whaling Museum','Custom House Square Park']}}
+  places:{'fall-river':['Lizzie Borden House','Fall River City Hall'],'new-bedford':["Seamen's Bethel",'New Bedford Whaling Museum','Custom House Square Park']}},
+ {id:'heritage-relay',title:'Heritage Relay',kind:'Mixed dispatch',reward:450,unlocked:true,unlocks:[],optional:true,
+  intro:'Run a waterfront leg, log a landmark on foot, then deliver a local archive bundle across town.',
+  passText:'Every stop logged and the archive delivered on time.',
+  places:{'fall-river':['Bicentennial Park','Fall River Heritage State Park','Lizzie Borden House','Kennedy Park'],'new-bedford':['New Bedford Whaling Museum','Custom House Square Park','New Bedford City Hall','New Bedford Fishing Heritage Center']},
+  flavor:{
+   'fall-river':{
+    title:'Spindle to Bay',
+    intro:'Check the Davol Street waterfront, step out to log Heritage State Park, then haul Second Street archives south to the bay.',
+    passText:'Archives logged above Mount Hope Bay. Fall River’s riverfront to South End, all in one run.',
+    checkpoints:p=>`Follow the Davol Street waterfront to ${p.name}`,
+    survey:p=>`Step out and log the waterfront at ${p.name}`,
+    reboard:'Back in a car for the archive pickup',
+    pickup:p=>`Pull up and stop for the archive bundle at ${p.name}`,
+    drop:p=>`Stop to deliver the bundle at ${p.name}`
+   },
+   'new-bedford':{
+    title:'Salt & Cobbles',
+    intro:'Trace the cobbled district from Johnny Cake Hill, log the square on foot, then run harbor charts to the working fleet.',
+    passText:'Charts filed with the fleet on Bethel Street. From whaling cobbles to working harbor.',
+    checkpoints:p=>`Follow the historic district gates to ${p.name}`,
+    survey:p=>`Step out and survey the cobblestones at ${p.name}`,
+    reboard:'Back in a car for the harbor chart pickup',
+    pickup:p=>`Pull up and stop for the chart bundle at ${p.name}`,
+    drop:p=>`Stop to deliver the bundle at ${p.name}`
+   }
+  }}
 ];
 
 const M=1.5; // map units per metre
@@ -57,8 +83,10 @@ const APPROACH=120;
 export function buildMissions(cityId,places,snap,plan){
  const at=p=>({...snap(p),name:p.name}),out=[];
  for(const s of STARTERS){
+  const flavor=s.flavor?.[cityId];
+  if(s.optional&&!flavor)continue;
   const need=s.places[cityId]?.length||3,ps=pickPlaces(places,s.places[cityId],need);if(ps.length<2)continue;
-  const base={id:s.id,title:s.title,kind:s.kind,reward:s.reward,unlocked:!!s.unlocked,unlocks:s.unlocks,intro:s.intro,passText:s.passText};
+  const base={id:s.id,title:flavor?.title||s.title,kind:s.kind,reward:s.reward,unlocked:!!s.unlocked,unlocks:s.unlocks,intro:flavor?.intro||s.intro,passText:flavor?.passText||s.passText,...(s.optional?{optional:true}:{})};
   if(s.id==='morning-edition'){
    const [start,pick,drop]=ps.map(at);if(!drop)continue;
    const leg=plan(pick,drop),units=leg?.distance??Math.hypot(drop.x-pick.x,drop.y-pick.y)*1.4;
@@ -84,6 +112,23 @@ export function buildMissions(cityId,places,snap,plan){
    out.push({...base,start,objectives:[
     ...spots.map(p=>({type:'goto',target:p,radius:16,mode:'foot',hold:1.5,text:`Photograph ${p.name} on foot`})),
     {type:'enterVehicle',text:'Find a ride: get into any car'}
+   ]});
+  }else if(s.id==='heritage-relay'){
+   const [start,survey,pick,drop]=ps.map(at);if(!drop)continue;
+   const leg1=plan(start,survey),leg3=plan(pick,drop);
+   if(!leg1?.points?.length||leg1.points.length<2||!leg3?.points?.length||leg3.points.length<2)continue;
+   const points=sampleRoute(leg1.distance>APPROACH*3?trimRoute(leg1.points,APPROACH):leg1.points,200,6);
+   if(!points.length)continue;
+   const surveySpot={...points.at(-1),name:survey.name};
+   const leg2=plan(surveySpot,pick);if(!leg2?.points?.length||leg2.points.length<2)continue;
+   if(leg3.distance>APPROACH*3){const end=trimRoute(leg3.points,APPROACH).at(-1);Object.assign(drop,{x:end.x,y:end.y})}
+   if(Math.hypot(surveySpot.x-start.x,surveySpot.y-start.y)<=30||Math.hypot(drop.x-pick.x,drop.y-pick.y)<=30)continue;
+   out.push({...base,start,objectives:[
+    {type:'enterVehicle',text:`Get in a car at ${start.name}`},
+    {type:'checkpoints',points,radius:24,text:flavor.checkpoints(survey),timeLimit:checkpointTime(leg1.distance),failOnExitVehicle:8},
+    {type:'goto',target:surveySpot,radius:20,mode:'foot',hold:1.5,text:flavor.survey(survey)},
+    {type:'enterVehicle',text:flavor.reboard},
+    {type:'deliver',pickup:pick,drop,radius:20,mode:'vehicle',stop:true,pickupText:flavor.pickup(pick),dropText:flavor.drop(drop),timeLimit:deliveryTime(leg3.distance),failOnExitVehicle:12}
    ]});
   }
  }

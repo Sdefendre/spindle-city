@@ -18,7 +18,7 @@ The Fall River play space is branded **Spindle City** and New Bedford is **Harbo
 
 This is a playable prototype, not a finished game. What is missing is listed in the [roadmap](ROADMAP.md) rather than implied away:
 
-- Signal timing is procedural, not live municipal data. Ambient traffic uses directed lanes and yields at junctions. Auto drive follows a road graph but does not model signal phases or turn restrictions.
+- Signal timing is procedural, not live municipal data. Ambient traffic uses directed lanes and yields at junctions. Auto drive previews distance and estimated time, shows upcoming turns and slows before bends. For landmarks off the road network it shows the remaining distance from a nearby road stop. It follows a road graph but does not model signal phases or turn restrictions.
 - Vehicle damage lasts for the current session. Cash, mission progress and time-trial records are saved locally per city.
 - Buildings are exterior-only; there are no interiors.
 - No frame rate or device performance is claimed anywhere in this repo. Measure it yourself with `?lights=off` and the quality presets.
@@ -59,6 +59,7 @@ More screenshots and clips live in [`docs/evidence/`](docs/evidence/).
 | `V` | third person ↔ first person | chase camera ↔ cockpit |
 | `Q` (hold) | | look back |
 | `M` | open or close the map | open or close the map |
+| `P` | enter photo mode | use G for grid, F to cycle filters, H to hide controls and Esc to exit |
 | `F` | open the map to pick an auto-drive destination | start or cancel auto drive |
 | `G` | cycle the GPS target through the city's landmarks | same |
 | `N` | skip three hours | same |
@@ -169,11 +170,15 @@ Step out and enter a civilian compact, pickup, cargo van or sports coupe for dif
 
 ## Missions and waypoints
 
-Three original starter missions run in both cities, each starting at a gold beacon on the road beside a mapped landmark (`places`). Drive or walk into one and press **E**, **A** on a controller, or tap **Start mission**. Only the first is open at the start; passing one unlocks the next.
+Three starter missions and an optional relay run in both cities, each starting at a gold beacon on the road beside a mapped landmark (`places`). Drive or walk into one and press **E**, **A** on a controller, or tap **Start mission**. Only the first is open at the start; passing one unlocks the next.
 
 - **Morning Edition** (timed delivery): collect a bundle at one landmark and deliver it across downtown. The clock starts at pickup, and leaving the car for more than 12 s fails it.
 - **Harbor Lights** (checkpoint drive): drive a timed run of up to ten checkpoints along a planned waterfront road route.
 - **Field Notes** (on-foot scouting): walk to landmarks, hold still for 1.5 s to take each photo, then get into any car.
+
+- **Spindle to Bay** in Fall River and **Salt & Cobbles** in New Bedford combine a checkpoint drive, an on-foot survey and a timed delivery.
+
+Street jobs track personal bests separately in each city. Improving a record pays the difference in pace bonuses. Auto drive cancels a street job. Existing top-five trial times carry over.
 
 Rules live in `dist/mission-core.js`. It is pure and has no DOM, so `tests/missions.test.mjs` covers it: objective progression, the timer and abandon fail paths, the reward being paid once, unlocks, and the save round trip. The starter missions are data in `dist/mission-data.js`. Their timers come from route length: deliveries allow 6.5 m/s plus 30 s, checkpoint runs 8.5 m/s plus 25 s, against an 18 m/s city top speed. `dist/missions.js` adds the world markers, the objective HUD (hidden in C cinematic mode), pass/fail banners with retry, and synthesized sound cues.
 

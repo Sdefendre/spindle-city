@@ -36,3 +36,41 @@
  .photo-flight{bottom:max(16px,env(safe-area-inset-bottom))}
  .photo-tools{max-width:calc(100% - var(--edge-l) - var(--edge-r) - 136px)}
 }
+
+#photoMode .photo-grid{
+ position:absolute;inset:0;pointer-events:none;user-select:none;touch-action:none;
+ opacity:0;visibility:hidden;transition:opacity .16s ease,visibility .16s ease;
+}
+#photoMode.show-grid:not(.clean) .photo-grid{opacity:1;visibility:visible}
+#photoMode .photo-grid-v,#photoMode .photo-grid-h{position:absolute;background:#ffffff6b}
+#photoMode .photo-grid-v{top:0;bottom:0;width:1px;box-shadow:1px 0 2px #0813267a}
+#photoMode .photo-grid-h{left:0;right:0;height:1px;box-shadow:0 1px 2px #0813267a}
+#photoMode .photo-grid-dot{
+ position:absolute;width:5px;height:5px;border-radius:50%;
+ background:#ffffffb3;box-shadow:0 0 3px #08132699;transform:translate(-2px,-2px);
+}
+#photoMode .photo-heading{max-width:calc(100% - var(--edge-l) - var(--edge-r));flex-wrap:wrap;justify-content:center}
+#photoMode #photoGridToggle{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;white-space:nowrap;touch-action:manipulation}
+#photoMode #photoGridToggle svg{width:14px;height:14px;flex:none;display:block}
+#photoMode #photoFilters{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x}
+#photoMode #photoFilters::-webkit-scrollbar{display:none}
+#photoMode #photoFilters button{flex:1 0 auto;min-width:52px;padding:4px 7px;white-space:nowrap;touch-action:manipulation}
+#photoMode .photo-sr{
+ position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+ overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;
+}
+#photoMode button:focus-visible,#photoMode input:focus-visible{outline:2px solid #9ff0d8;outline-offset:2px}
+#photoMode #photoFilters button:focus-visible{outline-offset:-2px}
+#photoStage:focus-visible{box-shadow:inset 0 0 0 2px #9ff0d888}
+@media(pointer:coarse),(max-width:600px){
+ #photoMode #photoFilters button{min-width:56px;padding:4px 8px;font-size:11px}
+}
+@media(prefers-contrast:more){
+ #photoMode .photo-grid-v,#photoMode .photo-grid-h{background:#ffffffb8}
+ #photoMode .photo-grid-dot{background:#fff}
+}
+@media(prefers-reduced-motion:reduce){
+ #photoMode .photo-grid{transition:none}
+}
+
+#photoMode button[aria-pressed=true]{background:#9ff0d8;color:#102137;opacity:1;transition:none}
