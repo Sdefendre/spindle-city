@@ -125,6 +125,13 @@ export function canSpotPlayer(observer,player,{hasLos=true,visibility=1,playerSp
  return dist<=Math.max(closeRange,baseRange*vis*stealth);
 }
 
+// The swept collision has already stopped the car when offenses are checked.
+export function collisionApproach(car,hit,direction){
+ if(!hit)return 1;
+ const dx=hit.x-car.x,dy=hit.y-car.y,distance=Math.hypot(dx,dy);
+ return distance>1e-3?(dx*Math.sin(car.heading)+dy*Math.cos(car.heading))*direction/distance:1;
+}
+
 /**
  * Fair vehicle collision classifier: distinguishes intentional ramming from
  * low-speed scrapes or getting boxed in by police.

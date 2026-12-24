@@ -471,14 +471,7 @@ body.cinematic #wantedHud{display:none!important}
    const hit=v.hitVehicle,isPolice=!!hit?.police;
    const cooldown=isPolice?clock-lastPoliceHit>2.4:clock-lastHit>1.4;
    if(cooldown){
-    let approachDot=1;
-    if(hit){
-     const dx=hit.x-v.x,dy=hit.y-v.y,dl=Math.hypot(dx,dy);
-     if(dl>1e-3){
-      const travelSign=(v.velocity||0)<-.2?-1:1;
-      approachDot=(dx*Math.sin(v.heading)*travelSign+dy*Math.cos(v.heading)*travelSign)/dl;
-     }
-    }
+    const approachDot=W.collisionApproach(v,hit,d.impactDirection);
     const judged=W.evaluateCollisionOffense({impact:d.impact,isPolice,approachDot,stars:state.stars});
     if(judged){
      if(isPolice)lastPoliceHit=clock;else lastHit=clock;

@@ -189,7 +189,7 @@ function update(dt){phase+=dt;elapsed+=dt;let forward=(keys.w||keys.arrowup?1:0)
    const roadMax=(currentRoadType==='motorway'||currentRoadType==='motorway_link'||currentRoadType==='trunk')?27:18,cap=speedLimit(v,roadMax,boosting,dt);
    const brake=padBrake>.02?padBrake:0,throttle=brake?0:forward,r=playerDriving.step(v,{throttle,steer:side,brake,maxSpeed:cap,boost:boosting,wet:city.wet},dt,cars);
    player.x=v.x;player.y=v.y;moving=r.travel>.0001;
-   v.drive={speed:v.velocity,acceleration:r.acceleration,lateral:r.lateral,impact:r.impact,collision:r.collision,braking:brake>0||throttle<0&&v.velocity>.05||throttle>0&&v.velocity<-.05,reversing:v.velocity<-.05,auto:false};
+   v.drive={speed:v.velocity,acceleration:r.acceleration,lateral:r.lateral,impact:r.impact,impactDirection:r.impactDirection,collision:r.collision,braking:brake>0||throttle<0&&v.velocity>.05||throttle>0&&v.velocity<-.05,reversing:v.velocity<-.05,auto:false};
    if(r.impact>SHAKE_HIT){driveFeel.impact(r.impact);audioEngine.event('impact',r.impact)}
    if(r.impact>=HARD_HIT&&elapsed-lastHardHit>1.5){lastHardHit=elapsed;toast('Hard hit · '+(r.collision==='boundary'?'blocked':r.collision||'obstacle')+' · '+settings.speed(r.impact))}
   }

@@ -70,7 +70,7 @@ export function stepDriving(state,input,dt,world,cars=[],ignore=null){
  const brakePower=clamp(inp.braking??1,.7,1.3),regen=clamp(inp.regen??1.15,.3,1.6);
  const dynKey=inp.vehicle&&typeof inp.vehicle==='object'?inp.vehicle:state;
  const d=getDynamics(dynKey,state,!!inp.reset);
- let impact=0,collision=null,travel=0,yawRate=0;
+ let impact=0,impactDirection=0,collision=null,travel=0,yawRate=0;
  for(let i=0;i<steps;i++){
   const speed=state.speed||0,abs=Math.abs(speed),sign=Math.sign(speed);
   const opposing=rawThrottle*speed<0&&abs>.01;
@@ -153,7 +153,7 @@ export function stepDriving(state,input,dt,world,cars=[],ignore=null){
   if(hit){
    let lo=0,hi=1;for(let n=0;n<7;n++){const t=(lo+hi)/2;if(world.hits(state.x+(x-state.x)*t,state.z+(z-state.z)*t,state.heading+angleDelta(state.heading,heading)*t,cars,ignore))hi=t;else lo=t;}
    state.x+=(x-state.x)*lo;state.z+=(z-state.z)*lo;state.heading+=angleDelta(state.heading,heading)*lo;
-   impact=Math.max(impact,abs);collision=hit;state.speed=state.slip=0;
+   impact=Math.max(impact,abs);impactDirection=Math.sign(distance);collision=hit;state.speed=state.slip=0;
    d.throttle=d.brake=d.oppose=d.reverseHold=d.holdDir=0;break;
   }
   state.x=x;state.z=z;state.heading=heading;state.speed=next;travel+=Math.abs(distance);
@@ -161,5 +161,5 @@ export function stepDriving(state,input,dt,world,cars=[],ignore=null){
  d.lastX=state.x;d.lastZ=state.z;d.lastSpeed=state.speed;
  state.acceleration=duration?(state.speed-startSpeed)/duration:0;
  state.lateral=(state.speed||0)*yawRate;
- return {impact,collision,travel,acceleration:state.acceleration,lateral:state.lateral};
+ return {impact,impactDirection,collision,travel,acceleration:state.acceleration,lateral:state.lateral};
 }

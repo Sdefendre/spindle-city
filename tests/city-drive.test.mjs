@@ -50,3 +50,16 @@ test('traffic slows before a turn and can cruise on a straight road',()=>{
  assert.ok(approach>cornerSpeed(c));assert.equal(cornerSpeed(c),6.2);
  c.path=[east,east];assert.equal(cornerSpeed(c),Infinity);
 });
+
+import {createPlayerDriving} from '../dist/player-car.js';
+import {collisionApproach,evaluateCollisionOffense} from '../dist/wanted-core.js';
+test('a reversing car hits a cruiser behind it even though its final velocity is zero',()=>{
+ const driving=createPlayerDriving({buildings:[],roads:[],blocked:()=>false},{});
+ const car={x:0,y:0,heading:0,velocity:-6},cruiser={x:0,y:-7.16,heading:0,police:true};
+ const hit=driving.step(car,{throttle:-1},1/60,[car,cruiser]);
+ assert.equal(car.velocity,0);assert.equal(car.hitVehicle,cruiser);assert.equal(hit.impact,6);
+ const approachDot=collisionApproach(car,car.hitVehicle,hit.impactDirection);
+ assert.equal(approachDot,1);
+ assert.equal(evaluateCollisionOffense({...hit,isPolice:true,approachDot}).type,'police');
+ assert.equal(evaluateCollisionOffense({...hit,isPolice:true,approachDot:-approachDot}),null);
+});
