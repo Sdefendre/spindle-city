@@ -26,6 +26,7 @@ export function initSettings(city,presentation,driveFeel,coarse){
  function apply(adapting=false){
   const options=renderOptions(prefs,coarse,drops,devicePixelRatio||1);
   tier=options.tier;spotlight=options.spotlight;
+  city.scene.userData.streetTier=tier;
   presentation.setQuality(options,city.sun);
   $('renderStatus').textContent=`${title(tier)} · ${options.far} m · Shadows ${options.shadows?'on':'off'}`;
   if(adapting)return;

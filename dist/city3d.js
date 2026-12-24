@@ -1,3 +1,4 @@
+import {addStreetAssets,lampPosition} from './street-assets.js';
 import {streetTrees,streetLamps} from './streetscape.js';
 import * as T from './vendor/three.module.js';
 import {addArchitecture} from './architecture.js';
@@ -16,8 +17,9 @@ export function buildCity(canvas,geo=window.Geo){
  scene.add(new T.HemisphereLight('#bfd8f4','#5c5953',.76));const sun=new T.DirectionalLight('#fff8eb',3.65);sun.position.set(820,90,2120);sun.castShadow=true;sun.shadow.mapSize.set(mobile?1024:4096,mobile?1024:4096);sun.shadow.camera.left=-56;sun.shadow.camera.right=56;sun.shadow.camera.top=56;sun.shadow.camera.bottom=-56;sun.shadow.camera.near=1;sun.shadow.camera.far=240;sun.shadow.bias=-.00018;sun.shadow.normalBias=.08;scene.add(sun,sun.target);
  const gCan=document.createElement('canvas');gCan.width=gCan.height=256;const gCtx=gCan.getContext('2d');gCtx.fillStyle='#5c6c4d';gCtx.fillRect(0,0,256,256);let gSeed=515;for(let i=0;i<5000;i++){gSeed=(gSeed*1664525+1013904223)>>>0;const x=gSeed>>>24;gSeed=(gSeed*1664525+1013904223)>>>0;const y=gSeed>>>24;const v=(gSeed>>16)&31;gCtx.fillStyle=i%3?`rgba(${72+v},${92+v},${58+v},0.34)`:`rgba(${104+v},${108+v},${84+v},0.22)`;gCtx.fillRect(x,y,3,3);}const groundTex=new T.CanvasTexture(gCan);groundTex.colorSpace=T.SRGBColorSpace;groundTex.wrapS=groundTex.wrapT=T.RepeatWrapping;groundTex.repeat.set(220,220);const parkTex=groundTex.clone();parkTex.repeat.set(1,1);groundTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
  const ground=new T.Mesh(new T.PlaneGeometry(Geo.W*S+1000,Geo.H*S+1000),material('#9aa28a',{map:groundTex,roughness:.96}));ground.rotation.x=-Math.PI/2;ground.position.set(Geo.W*S/2,-.08,Geo.H*S/2);ground.receiveShadow=true;scene.add(ground);
- const {wallMeshes,buildingCount,special,materials}=addArchitecture(scene,renderer,Geo);
- const texLoader=new T.TextureLoader();function surfaceTexture(name,color=true){let t=texLoader.load('assets/materials/'+name);if(color)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t}const asphaltTexture=surfaceTexture('asphalt-color.jpg'),cementTexture=surfaceTexture('sidewalk-color.jpg'),asphaltNormal=mobile?null:surfaceTexture('asphalt-normal.jpg',false),asphaltRough=mobile?null:surfaceTexture('asphalt-rough.jpg',false),sidewalkNormal=mobile?null:surfaceTexture('sidewalk-normal.jpg',false),sidewalkRough=mobile?null:surfaceTexture('sidewalk-rough.jpg',false);
+ const sites={entry:[],mill:[],apartment:[],cover:[],lamp:[]};
+ const {wallMeshes,buildingCount,special,materials}=addArchitecture(scene,renderer,Geo,sites);
+ const texLoader=new T.TextureLoader();function surfaceTexture(name,color=true){let t=texLoader.load('assets/materials/'+name);if(color)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t}const worn=surfaceTexture('worn.jpg'),asphaltTexture=surfaceTexture('asphalt-color.jpg'),cementTexture=surfaceTexture('sidewalk-color.jpg'),asphaltNormal=mobile?null:surfaceTexture('asphalt-normal.jpg',false),asphaltRough=mobile?null:surfaceTexture('asphalt-rough.jpg',false),sidewalkNormal=mobile?null:surfaceTexture('sidewalk-normal.jpg',false),sidewalkRough=mobile?null:surfaceTexture('sidewalk-rough.jpg',false);
  // A restrained ripple texture for the river and harbor; pavement is never used for water.
  const waterCanvas=document.createElement('canvas');waterCanvas.width=waterCanvas.height=256;const waterContext=waterCanvas.getContext('2d');waterContext.fillStyle='#d3e2e1';waterContext.fillRect(0,0,256,256);let waterSeed=901;for(let i=0;i<420;i++){waterSeed=(waterSeed*1664525+1013904223)>>>0;const x=waterSeed>>>24;waterSeed=(waterSeed*1664525+1013904223)>>>0;const y=waterSeed>>>24;waterContext.fillStyle=i%3?'rgba(89,129,137,.08)':'rgba(255,255,255,.18)';waterContext.fillRect(x,y,5+(waterSeed%20),1)}const waterTexture=new T.CanvasTexture(waterCanvas);waterTexture.colorSpace=T.SRGBColorSpace;waterTexture.wrapS=waterTexture.wrapT=T.RepeatWrapping;waterTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
  const sky=makeSky(scene);scene.environmentIntensity=.84;
@@ -46,10 +48,11 @@ export function buildCity(canvas,geo=window.Geo){
    m.customProgramCacheKey=()=>b.color;
    m.onBeforeCompile=shader=>{
     if(isRoad){
+     shader.uniforms.worn={value:worn};
      shader.uniforms.vehiclePose={value:vehicleLight.pose};
      shader.uniforms.vehicleBeam={value:vehicleLight.beam};
      shader.fragmentShader=shader.fragmentShader
-      .replace('#include <common>','#include <common>\nuniform vec4 vehiclePose; uniform vec2 vehicleBeam;')
+      .replace('#include <common>','#include <common>\nuniform sampler2D worn; uniform vec4 vehiclePose; uniform vec2 vehicleBeam;')
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
        // On lower tiers, approximate the dipped beams on the asphalt alone.
        vec2 delta=vRoadPos.xz-vehiclePose.xy;
@@ -78,10 +81,10 @@ float rNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  // Blend rotated dual-scale asphalt to eliminate visible tiling + add real road wear patches.
  vec2 rotUv=mat2(0.8,-0.6,0.6,0.8)*vMapUv*0.33+vec2(0.41,0.17);
  vec3 aNear=texture2D(map,vMapUv).rgb;
- vec3 aFar=texture2D(map,rotUv).rgb;
+ vec3 aFar=texture2D(worn,rotUv*1.6).rgb;
  float patchMask=rNoise(vRoadPos.xz*0.085);
  float wear=rNoise(vRoadPos.xz*0.28+3.2)*0.6+rNoise(vRoadPos.xz*0.95)*0.4;
- vec3 asphalt=mix(aNear,aFar,0.42);
+ vec3 asphalt=mix(aNear,aFar,0.22+0.36*patchMask);
  // Sun-bleached aggregate vs darker repaired asphalt patches.
  asphalt*=mix(0.84,1.14,patchMask)*mix(0.92,1.06,wear);
  diffuseColor.rgb*=asphalt;
@@ -113,7 +116,13 @@ float rNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  // Small repeated details are instanced rather than individual draw calls.
  let seed=913;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};const check=document.createElement('canvas').getContext('2d');
  // Realistic MA-style cobra-head streetlamps spaced along named streets (checked clear of buildings)
- const poles=[];for(let i=0;i<Geo.roads.length;i++){let r=Geo.roads[i];if(!r.drive||!r.name||r.type==='service'||i%2)continue;const segLen=Math.hypot(r.p.at(-1)[0]-r.p[0][0],r.p.at(-1)[1]-r.p[0][1]);const count=Math.min(4,Math.max(1,Math.floor(segLen/58)));for(let k=0;k<count;k++){let p=Geo.routePoint(r,18+k*56);if(p.x<20||p.y<20||p.x>Geo.W-20||p.y>Geo.H-20)continue;let side=(k%2===0)?1:-1,off=(r.width/2+1.8)*S;const px=p.x*S-Math.sin(p.angle)*off*side,pz=p.y*S+Math.cos(p.angle)*off*side;if(Geo.blocked(px/S,pz/S))continue;poles.push({x:px,z:pz,ax:Math.sin(p.angle)*side,az:-Math.cos(p.angle)*side})}}
+ const poles=[];for(let i=0;i<Geo.roads.length;i++){let r=Geo.roads[i];if(!r.drive||!r.name||r.type==='service'||i%2)continue;const segLen=Math.hypot(r.p.at(-1)[0]-r.p[0][0],r.p.at(-1)[1]-r.p[0][1]);const count=Math.min(4,Math.max(1,Math.floor(segLen/58)));for(let k=0;k<count;k++){let p=Geo.routePoint(r,18+k*56);if(p.x<20||p.y<20||p.x>Geo.W-20||p.y>Geo.H-20)continue;let side=(k%2===0)?1:-1,off=(r.width/2+1.8)*S;const px=p.x*S-Math.sin(p.angle)*off*side,pz=p.y*S+Math.cos(p.angle)*off*side;if(Geo.blocked(px/S,pz/S))continue;
+   if(k===0&&segLen>42&&r.width>9&&!r.type.includes('motorway')){
+    sites.cover.push({x:p.x*S-Math.sin(p.angle)*1.35,z:p.y*S+Math.cos(p.angle)*1.35});
+   }
+   poles.push({historic:/^(South Main|North Main|Purchase|Union|William|Water|Pleasant|Bedford|Spring) Street$/i.test(r.name)||i%10===0,x:px,z:pz,ax:Math.sin(p.angle)*side,az:-Math.cos(p.angle)*side})
+  }
+ }
  const treePts=[];
  const treeClear=(mx,my)=>{const rad=3.2;if(Geo.blocked(mx,my)||Geo.blocked(mx+rad,my)||Geo.blocked(mx-rad,my)||Geo.blocked(mx,my+rad)||Geo.blocked(mx,my-rad))return false;const wx=mx*S,wz=my*S;for(let k=0;k<poles.length;k++){if(Math.hypot(wx-poles[k].x,wz-poles[k].z)<5.5)return false;}return true};
  for(const area of Geo.areas){let box=area.box,attempts=Math.min(130,Math.floor((box.r-box.x)*(box.b-box.y)/1800));for(let i=0;i<attempts;i++){let x=box.x+rand()*(box.r-box.x),z=box.y+rand()*(box.b-box.y);if(x<0||z<0||x>Geo.W||z>Geo.H||!check.isPointInPath(area.path,x,z)||!treeClear(x,z))continue;let near=Geo.nearestRoad(x,z);if(near.distance<near.r.width/2+6)continue;treePts.push({x:x*S,z:z*S,s:.78+rand()*.72})}}
@@ -123,6 +132,13 @@ float rNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  streetTrees(instance,treePts,texLoader);
  const lampHeadMat=material('#fff0ce',{emissive:'#ffcf7a',emissiveIntensity:.28});
  streetLamps(instance,poles,lampHeadMat);
+ sites.tree=treePts;
+ sites.lamp=poles.filter(p=>p.historic);
+ const lamps=poles.map(p=>{
+  p.emitter=lampPosition(p);
+  return p.emitter;
+ });
+ addStreetAssets(scene,mobile,sites,lampHeadMat);
  function sign(text,x,y,z,width=4){let ca=document.createElement('canvas');ca.width=512;ca.height=96;let co=ca.getContext('2d');co.fillStyle='#203c35';co.fillRect(0,0,512,96);co.strokeStyle='#e0e7cc';co.lineWidth=5;co.strokeRect(5,5,502,86);co.fillStyle='#f0f2dc';co.font='600 30px sans-serif';co.textAlign='center';co.fillText(text,256,59,480);let tex=new T.CanvasTexture(ca);tex.colorSpace=T.SRGBColorSpace;let sprite=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:true}));sprite.scale.set(width,width*96/512,1);sprite.position.set(x,y,z);scene.add(sprite);return sprite}
  const named=new Set();for(const r of Geo.roads){if(!r.name||named.has(r.name)||r.type==='service'||!r.drive)continue;let p=Geo.routePoint(r,8);if(p.x<100||p.y<100||p.x>Geo.W-100||p.y>Geo.H-100)continue;named.add(r.name);let off=(r.width/2+1)*S;sign(r.name,p.x*S-Math.sin(p.angle)*off,2.9,p.y*S+Math.cos(p.angle)*off,3)}
  const landmarkObjects=[];function landmark(name,x,z){let ring=new T.Mesh(new T.TorusGeometry(1,.06,6,40),material('#c4f678',{emissive:'#99cc55',emissiveIntensity:.3}));ring.rotation.x=Math.PI/2;ring.position.set(x,.15,z);scene.add(ring);let marker=new T.Mesh(new T.OctahedronGeometry(.28),material('#d7ec9e',{emissive:'#99bb55',emissiveIntensity:.4}));marker.position.set(x,2.7,z);scene.add(marker);let label=sign(name,x,3.5,z,2.5);label.visible=false;landmarkObjects.push({ring,marker,label});return marker}
@@ -130,7 +146,7 @@ float rNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  // Battleship Cove museum fleet (USS Massachusetts BB-59, USS Joseph P. Kennedy Jr., USS Lionfish) is built in fall-river-landmarks.js.
  const streetDetails=addStreetDetail(scene,Geo,asphaltTexture);
  function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener('resize',resize);
- return{renderer,scene,camera,sun,contactShadowMat,sky,roadMaterial,glass:materials.glass,lamps:poles.map(p=>({x:p.x+p.ax*2.05,y:5.83,z:p.z+p.az*2.05})),wallMeshes,landmark,landmarkObjects,box,material,buildingCount,special,vehicleLight,lampHeadMat,updateStops:streetDetails.updateStops,propColliders:[...streetDetails.colliders,...treePts.map(p=>({x:p.x,z:p.z,radius:.18*p.s,kind:'tree'})),...poles.map(p=>({x:p.x,z:p.z,radius:.08,kind:'lamp post'}))]};
+ return{renderer,scene,camera,sun,contactShadowMat,sky,roadMaterial,glass:materials.glass,lamps,wallMeshes,landmark,landmarkObjects,box,material,buildingCount,special,vehicleLight,lampHeadMat,updateStops:streetDetails.updateStops,propColliders:[...streetDetails.colliders,...treePts.map(p=>({x:p.x,z:p.z,radius:.18*p.s,kind:'tree'})),...poles.map(p=>({x:p.x,z:p.z,radius:.08,kind:'lamp post'}))]};
 }
 // Shared traffic geometry keeps the richer silhouettes inexpensive across the city.
 const trafficParts=(()=>{

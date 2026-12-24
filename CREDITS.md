@@ -80,3 +80,19 @@ Storefront names are fictional.
 The four vehicle GLBs are adaptations of community models by 763468712,
 Ameer Studio, Abdul.Hannan and The Exceptionist. These assets remain under
 CC BY 4.0. See [model links, licenses and changes](dist/assets/models/ev/CREDITS.txt).
+
+### Street assets for Fall River and New Bedford
+
+The following [Poly Haven CC0 assets](https://polyhaven.com/license) are served locally.
+The façade pieces follow mapped footprints and approximate regional styles. They are
+not scans of these cities. Meshes were simplified with meshoptimizer, with reduced
+JPEG color maps and game materials in `dist/assets/models/street/`.
+
+| Original | Artist | Adaptation |
+| --- | --- | --- |
+| [Modular Factory Facade](https://polyhaven.com/a/modular_factory_facade) | James Ray Cock | Double window frames fitted over mill glazing in mill.glb |
+| [Modular Urban Apartments Facade](https://polyhaven.com/a/modular_urban_apartments_facade) | James Ray Cock | Upper windows and shop entries in apartment.glb and entry.glb |
+| [Tree Small 02](https://polyhaven.com/a/tree_small_02) | Rico Cilliers | Reduced branch, leaf and trunk meshes with enlarged leaf clusters in tree.glb |
+| [Street Lamp 01](https://polyhaven.com/a/street_lamp_01) | Josh Dean | Cast iron lamp with shared day/night emitter in lamp.glb |
+| [Water Manhole Cover](https://polyhaven.com/a/water_manhole_cover) | Raunox | Recessed frame and lid in cover.glb |
+| [Worn Asphalt](https://polyhaven.com/a/worn_asphalt) | Amal Kumar | Recompressed 1K color map in materials/worn.jpg blended with Asphalt 02 on mapped roads |
