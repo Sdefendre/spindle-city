@@ -71,7 +71,7 @@ function makeSidingTexture(renderer){
  return tex;
 }
 
-export function addArchitecture(scene,renderer,geo=window.Geo){
+export function addArchitecture(scene,renderer,geo=window.Geo,sites=null){
  const Geo=geo;
  const loader=new T.TextureLoader();
  function tex(file,color=true){
@@ -402,6 +402,10 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
        if(!isHouse&&floor===0&&!mill){
         let width=Math.min(3.3,e.len/num-.38);
         const store=isCommercial&&width>1&&(index+j)%4!==0?(index*7+j*3+Math.floor(j/3))%4:-1;
+        if(sites&&store<0&&isCommercial&&!academy&&!hall&&!customHouse&&width>=2.5){
+         const [x,,z]=pt(e,t,0,.30);
+         sites.entry.push({x,z,y:.045,angle:Math.atan2(e.nx,e.nz),w:width/2.62,h:1.12});
+        }
         planeWindow(outs,e,t,.65,width,2.45,windowTone,false,false,false,trimCol,store);
         if(academy||(isCommercial&&e.len>5.5&&(index+j)%3!==0)){
          const aCol=academy?C('#2d5944'):awningCol;
@@ -412,6 +416,12 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
         const isArched=mill||(academy&&floor>0);
         const hasMuntins=mill;
         const hasShutters=borden||(isHouse&&!isTripleDecker&&index%3===0);
+        if(sites&&!isHouse&&!academy&&!hall&&!justice&&!customHouse&&wh>1.45&&floor<4){
+         // Orient the imported frames along the outward footprint normal.
+         const [x,,z]=pt(e,t,y,mill?.255:.215);
+         const height=wh/(mill?1.74:2);
+         sites[mill?'mill':'apartment'].push({x,z,y:y-height*(mill?.59:.30),angle:Math.atan2(e.nx,e.nz),w:ww/(mill?2.41:2.08),h:height});
+        }
         planeWindow(outs,e,t,y,ww,wh,windowTone,isArched,hasShutters,hasMuntins,trimCol);
        }
       }

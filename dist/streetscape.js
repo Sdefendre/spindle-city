@@ -13,7 +13,7 @@ export function canopyGeometry(){
 
 export function streetTrees(instance,trees,loader){
  const bark=new T.MeshStandardMaterial({color:'#584639',roughness:.96});
- instance(new T.CylinderGeometry(.105,.185,2.5,8),bark,trees,(o,p)=>{
+ const trunks=instance(new T.CylinderGeometry(.105,.185,2.5,8),bark,trees,(o,p)=>{
   o.position.set(p.x,1.25*p.s,p.z);o.scale.setScalar(p.s);
  });
  const leaves=loader.load('assets/materials/maple.png');
@@ -24,6 +24,7 @@ export function streetTrees(instance,trees,loader){
   o.rotation.y=p.x+p.z;
   o.scale.set(p.s,p.s*(1+.08*Math.sin(p.x)),p.s);
  });
+ bindFallback(trees,[trunks,mesh]);
  trees.forEach((p,i)=>mesh.setColorAt(i,new T.Color().setHSL(.2+.04*Math.cos(p.z),.24,.72+.1*Math.sin(p.x))));
 }
 
@@ -46,7 +47,21 @@ export function streetLamps(instance,poles,lens){
  function place(o,p){
   o.position.set(p.x,0,p.z);o.rotation.y=Math.atan2(p.ax,p.az);
  }
- instance(lampGeometry(),metal,poles,place);
+ const masts=instance(lampGeometry(),metal,poles,place);
  const light=new T.SphereGeometry(1,8,4).scale(.19,.052,.335).translate(0,5.85,2.05);
- instance(light,lens,poles,place);
+ const bulbs=instance(light,lens,poles,place);
+ bindFallback(poles,[masts,bulbs]);
+}
+
+function bindFallback(points,meshes){
+ const hidden=new T.Matrix4().makeScale(.0001,.0001,.0001);
+ points.forEach((p,i)=>{
+  let original;
+  p.hide=()=>{
+   original??=meshes.map(m=>{const a=new T.Matrix4();m.getMatrixAt(i,a);return a});
+   hidden.setPosition(p.x,-1,p.z);
+   for(const m of meshes){m.setMatrixAt(i,hidden);m.instanceMatrix.needsUpdate=true}
+  };
+  p.restore=()=>meshes.forEach((m,j)=>{m.setMatrixAt(i,original[j]);m.instanceMatrix.needsUpdate=true});
+ });
 }
