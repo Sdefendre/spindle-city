@@ -28,9 +28,9 @@ export function routeCue({points,index},player,units){
 export function assistedMotion({points,index},player,speed,dt){
  const next=points[index];
  const dx=next.x-player.x,dy=next.y-player.y,length=Math.hypot(dx,dy);
- let target=7,d=length/1.5,ux=dx/length,uy=dy/length;
+ let target=10,d=length/1.5,ux=dx/length,uy=dy/length;
  let lookX=dx,lookY=dy;
- for(let i=index;d<12&&i<points.length;i++){
+ for(let i=index;d<22&&i<points.length;i++){
   const a=points[i],b=points[i+1];
   if(!b){target=Math.min(target,Math.sqrt(5*d));break}
   const x=b.x-a.x,y=b.y-a.y,len=Math.hypot(x,y);
@@ -45,4 +45,37 @@ export function assistedMotion({points,index},player,speed,dt){
  const step=Math.min(length,velocity*dt*1.5);
  const heading=lookX*dx+lookY*dy>0?Math.atan2(lookX,lookY):Math.atan2(dx,dy);
  return {x:dx/length*step,y:dy/length*step,heading,velocity,braking:velocity<speed-.001};
+}
+
+// Rejoin the same route just past a pole or a stopped vehicle. Only accept
+// short, swept, on-road paths. Leave the original route intact if boxed in.
+export function bypassObstacle(route,player,blocked,roadAt){
+ const {points,index}=route;
+ const clear=(a,b)=>{
+  const n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/.45);
+  for(let i=1;i<=n;i++)if(blocked(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,.85))return false;
+  return true;
+ };
+ let a=player,d=0;
+ for(let i=index;i<points.length&&d<24;i++){
+  const b=points[i],length=Math.hypot(b.x-a.x,b.y-a.y);
+  if(!length)continue;
+  for(let l=Math.max(0,7-d);l<=length&&l+d<=24;l+=3){
+   const target={x:a.x+(b.x-a.x)*l/length,y:a.y+(b.y-a.y)*l/length};
+   if(blocked(target.x,target.y,.85))continue;
+   const dx=target.x-player.x,dy=target.y-player.y,len=Math.hypot(dx,dy);
+   if(len<4)continue;
+   for(const offset of [2.5,-2.5,4,-4,5.5,-5.5,7,-7]){
+    const shift={x:-dy*offset/len,y:dx*offset/len};
+    const enter={x:player.x+shift.x,y:player.y+shift.y};
+    const leave={x:target.x+shift.x,y:target.y+shift.y};
+    if(!clear(player,enter)||!clear(enter,leave)||!clear(leave,target))continue;
+    if(![enter,leave].every(p=>{const road=roadAt(p.x,p.y,true);return road.r&&road.distance<=road.r.width/2-1.275}))continue;
+    points.splice(index,i-index,enter,leave,target);
+    return true;
+   }
+  }
+  d+=length;a=b;
+ }
+ return false;
 }
