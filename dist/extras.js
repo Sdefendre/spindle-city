@@ -37,7 +37,7 @@ export function initExtras(g){
 
  // ---- Upgrade Taunton River / Mount Hope Bay water mesh with animated coastal water shader
  const waterUniforms={
-  uTime:{value:0},
+  uTime:{value:0},uRain:{value:0},
   uSunDir:{value:new T.Vector3(-0.5,0.6,-0.6).normalize()},
   uSunColor:{value:new T.Color('#fff2d6')},
   uSkyColor:{value:new T.Color('#8ab8df')},
@@ -65,6 +65,7 @@ export function initExtras(g){
    fragmentShader:`
     varying vec3 vWorldPos;
     uniform float uTime,uFogNear,uFogFar,uDay;
+    uniform float uRain;
     uniform vec3 uSunDir,uSunColor,uSkyColor,uHorizonColor,uFogColor;
 
     float wHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
@@ -103,6 +104,14 @@ export function initExtras(g){
      float slopeScale=0.14*detailFade;
      vec3 N=normalize(vec3((h0-hx)/eps*slopeScale,1.0,(h0-hz)/eps*slopeScale));
 
+     if(uRain>0.01&&dist<65.0){
+      vec2 cell=p*1.8;
+      float phase=fract(t*1.75+wHash(floor(cell)));
+      vec2 offset=fract(cell)-.5;
+      float ring=length(offset)-phase*.46;
+      float ripple=sin(ring*74.)*(1.-smoothstep(.0,.09,abs(ring)))*(1.-phase);
+      N=normalize(N+vec3(offset.x,0.,offset.y)*ripple*uRain*(1.-smoothstep(18.,65.,dist)));
+     }
      float NdotV=max(dot(N,V),0.001);
      float fresnel=0.025+0.975*pow(1.0-NdotV,4.6);
 
@@ -147,12 +156,9 @@ export function initExtras(g){
 
   scene.traverse(obj=>{
    if(!obj.isMesh||!obj.material||Array.isArray(obj.material))return;
-   const m=obj.material;
-   if(m.isMeshStandardMaterial&&m.metalness>0.3&&m.roughness<0.2&&m.color){
-    if(m.color.b>m.color.r&&m.color.g>m.color.r){
-     obj.material=waterMat;
-     obj.receiveShadow=false;
-    }
+   if(obj.material.userData.coastalWater){
+    obj.material=waterMat;
+    obj.receiveShadow=false;
    }
   });
  }
@@ -243,6 +249,7 @@ export function initExtras(g){
    waterUniforms.uFogFar.value=scene.fog.far;
   }
   waterUniforms.uDay.value=day;
+  waterUniforms.uRain.value=weather.rain;
 
   g.presentation.setNight?.(night);
   g.presentation.setAtmosphere?.({
@@ -261,6 +268,10 @@ export function initExtras(g){
   // Keep the desktop Auto shader's light count fixed even at lower tiers.
   lamp.visible=g.settings.spotlight;
   lamp.intensity=g.quality==='high'&&v&&beam>.01?1850*beam:0;
+  const {pose,beam:roadBeam}=g.city.vehicleLight;
+  if(v)pose.set(v.x*S,v.y*S,Math.sin(v.heading),Math.cos(v.heading));
+  roadBeam.set(v&&!v.destroyed&&!lamp.intensity?beam:0,
+   v&&!v.destroyed?wet*beam*(v.drive?.braking?1:.27):0);
   if(v&&lamp.intensity){
    const fx=Math.sin(v.heading),fz=Math.cos(v.heading),gh=gy(v.x*S,v.y*S);
    lamp.position.set(v.x*S+fx*2.4,.92+gh,v.y*S+fz*2.4);

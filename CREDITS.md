@@ -13,9 +13,8 @@ extracts. The maps are game approximations, not a navigation tool.
 
 ## Player vehicle
 
-The white electric SUV is an original procedural design built in `dist/vehicles.js` with Three.js.
-The exterior, cockpit (`dist/cockpit.js`) and traffic vehicles use original geometry under the
-project's MIT license. No third-party car model is loaded.
+The four player EVs use [attributed CC BY 4.0 community models](dist/assets/models/ev/CREDITS.txt).
+The cockpit (`dist/cockpit.js`) and traffic vehicles retain their original MIT-licensed geometry.
 
 ## Textures and environment
 
@@ -72,3 +71,12 @@ Original effects generated with OpenAI Sound for Spindle City. The stereo waterf
 ### Electric SUV
 
 The traction motor, regenerative braking and reverse warning loops were generated with OpenAI Sound, trimmed, crossfaded and level-adjusted for 24 kHz mono playback.
+
+### City materials and electric vehicles
+
+The storefront atlas and maple canopy were baked in Blender 4.5 LTS.
+Storefront names are fictional.
+
+The four vehicle GLBs are adaptations of community models by 763468712,
+Ameer Studio, Abdul.Hannan and The Exceptionist. These assets remain under
+CC BY 4.0. See [model links, licenses and changes](dist/assets/models/ev/CREDITS.txt).

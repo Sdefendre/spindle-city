@@ -8,11 +8,11 @@
 
 ![Spindle City at night: a brick street lit by streetlights, HUD hidden](docs/evidence/night-lights/after/desktop.png)
 
-Spindle City is a static Three.js game set on real OpenStreetMap streets in Fall River and New Bedford, Massachusetts. Walk the sidewalks, get into a white electric SUV, drive the mapped roads, follow a GPS route, run courier jobs and watch the city go from daylight to streetlights. There is no build step, no bundler and no server: `dist/` is the source, and any static file host can serve it.
+Spindle City is a static Three.js game set on real OpenStreetMap streets in Fall River and New Bedford, Massachusetts. Walk the sidewalks, choose one of four EVs, drive the mapped roads, follow a GPS route, run courier jobs and watch the city go from daylight to streetlights. There is no build step, no bundler and no server: `dist/` is the source, and any static file host can serve it.
 
 The Fall River play space is branded **Spindle City** and New Bedford is **Harbor City**. Both are original game worlds assembled from public map data, not ports or recreations of an existing game.
 
-![The original electric SUV stopped on South Main Street in Fall River](docs/player-suv.jpg)
+![Model Y, Model 3, Model X and Cybertruck](docs/evidence/realism/lineup.jpg)
 
 ## Honest status
 
@@ -135,7 +135,7 @@ Everything runs client-side. There is no backend, no account and no telemetry.
 | `npc-model.js` | Up to three rigged MakeHuman-derived pedestrians. |
 | `pedestrians.js` | Sidewalk crowd routing, recycling and visibility. |
 | `pedestrian-physics.js` | cannon-es ragdoll-style knock-down physics for pedestrians. |
-| `vehicles.js` | The procedural white electric SUV mesh and runtime materials. |
+| `vehicles.js`, `ev-selector.js` | Player EV loading, wheel animation, runtime materials and selection. |
 | `cockpit.js` | First-person dashboard, steering wheel and centre display. |
 | `preferences.js` | Sound and graphics preferences, including migration from earlier saves. |
 | `driving-view.js` | Canvas minimap and driving display with roads, actors and the active route. |
@@ -227,7 +227,8 @@ Full details, including per-file sources, are in [CREDITS.md](CREDITS.md), `dist
 | --- | --- | --- |
 | Map geometry, roads, buildings, water, parks | © OpenStreetMap contributors | ODbL 1.0 |
 | Brick, asphalt, concrete and sidewalk textures; sunset HDR | Poly Haven | CC0 |
-| Electric SUV and cockpit | Original procedural Three.js geometry | MIT |
+| EV exterior models | [Sketchfab community artists](dist/assets/models/ev/CREDITS.txt) | CC BY 4.0 |
+| Cockpit | Original Three.js geometry | MIT |
 | Player and pedestrian characters | MakeHuman-derived assets, exported with Ara 3D Gen | CC0 |
 | Character animation | CMU Graphics Lab Motion Capture Database | Free to use with acknowledgement |
 | Three.js r180, GLTFLoader, HDRLoader, RGBELoader | three.js authors | MIT |
@@ -245,3 +246,33 @@ Long-form development history, including what was validated in each graphics pas
 ### Terrain and navigation
 
 Open the map with **M** and select **Street map** to see shaded relief and your estimated elevation. Choose a destination while driving to preview the terrain profile from your position to the destination. The profile uses feet with mph and metres with km/h. The driving visualization also projects streets and traffic relative to the ground under the car. Elevation is approximate and does not change vehicle handling or collisions. Both cities use local USGS grids and fall back to a flat map if the data is unavailable.
+
+### Choosing an electric vehicle
+
+Choose Model Y, Model 3, Model X or Cybertruck on the welcome screen. During
+a drive, use the model dropdown beside the speedometer to swap your personal
+EV. The selection persists across cities on this device when browser storage
+is available. Damage, paint and driving state stay with your existing car.
+The four imported bodies share one gameplay footprint, cockpit and EV handling
+model. Civilian cars keep their own controls and characteristics.
+
+### Rebuilding the Blender assets
+
+The game serves prebuilt assets. Blender is needed only for editing them.
+On Apple Silicon, use a separate Python 3.11 environment from the repo root.
+
+```sh
+uv venv --python 3.11 ~/.local/share/spindle-bpy
+uv pip install --python ~/.local/share/spindle-bpy/bin/python bpy==4.5.18 numpy==1.26.4
+~/.local/share/spindle-bpy/bin/python scripts/bake-storefronts.py
+~/.local/share/spindle-bpy/bin/python scripts/bake-canopy.py
+for model in y three x truck; do
+  ~/.local/share/spindle-bpy/bin/python scripts/build-ev.py outputs/ev-originals "$model"
+done
+```
+
+The first two scripts use Cycles for storefront and foliage textures. For
+vehicles, supply the credited source GLBs named by their Sketchfab UID in
+the originals folder. The converter exports scaled, simplified meshes to
+`dist/assets/models/ev/`. The game loads the selected model on demand.
+See [vehicle sources and changes](dist/assets/models/ev/CREDITS.txt).

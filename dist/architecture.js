@@ -1,3 +1,4 @@
+import {shopMaterial,fasciaPanel} from './shopfronts.js';
 import * as T from './vendor/three.module.js';
 const S=1/1.5;
 
@@ -81,6 +82,7 @@ export function addArchitecture(scene,renderer,geo=window.Geo){
   return t;
  }
  const brick=tex('brick-color.jpg'),normal=tex('brick-normal.jpg',false),concrete=tex('concrete-color.jpg'),sidewalkNorm=tex('sidewalk-normal.jpg',false);
+ const stores=tex('storefronts.jpg');
  const roofTex=makeRoofTexture(renderer);
  const graniteTex=makeGraniteTexture(renderer);
  const sidingTex=makeSidingTexture(renderer);
@@ -121,11 +123,14 @@ float archNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(
  function makeGlassMaterial(){
   const g=new T.MeshPhysicalMaterial({color:'#162028',emissive:'#ffffff',emissiveIntensity:0,metalness:.10,roughness:.04,envMapIntensity:2.3,vertexColors:true,side:T.DoubleSide,clearcoat:1,clearcoatRoughness:.03});
   g.onBeforeCompile=shader=>{
+   shader.uniforms.stores={value:stores};
    shader.vertexShader=shader.vertexShader
-    .replace('#include <common>','#include <common>\nvarying vec3 vGlassWorld;\nvarying vec3 vGlassNrm;')
-    .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvGlassWorld=(modelMatrix*vec4(transformed,1.0)).xyz;\nvGlassNrm=normalize(mat3(modelMatrix)*objectNormal);');
+    .replace('#include <common>','#include <common>\nvarying vec2 vStore;\nvarying vec3 vGlassWorld;\nvarying vec3 vGlassNrm;')
+    .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvStore=uv;vGlassWorld=(modelMatrix*vec4(transformed,1.0)).xyz;\nvGlassNrm=normalize(mat3(modelMatrix)*objectNormal);');
    shader.fragmentShader=shader.fragmentShader
     .replace('#include <common>',`#include <common>
+uniform sampler2D stores;
+varying vec2 vStore;
 varying vec3 vGlassWorld;
 varying vec3 vGlassNrm;
 float gHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -169,6 +174,20 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  vec3 bulb=mix(vec3(.98,.46,.16),vec3(.64,.79,1.0),step(.83,rnd2));
  float shade=(1.0-inBlinds*(1.0-.52*slat))*(1.0-.68*curtainMask);
  totalEmissiveRadiance*=bulb*occupied*shade*(.22+.48*rnd2+.42*shopGlow);
+ // The lower shop panes carry a negative U. Clamp each view to its own
+ // baked room and move the rear wall relative to the fixed window frames.
+ if(vStore.x<0.0){
+  vec2 packedUV=-vStore;
+  vec2 room=floor(packedUV);
+  vec2 pane=fract(packedUV);
+  vec2 drift=vec2(dot(viewDir,vec3(-wn.z,0.0,wn.x)),viewDir.y);
+  vec2 st=clamp(.5+(pane-.5)*.78-.13*drift,.035,.965);
+  vec3 shop=texture2D(stores,(room+st)*.5).rgb;
+  float bars=1.0-smoothstep(.006,.014,min(abs(pane.x-.5),abs(pane.y-.82)));
+  float light=.30+.21*gHash(floor(vGlassWorld.xz*.15));
+  interior=mix(shop*light,vec3(.014),bars);
+  totalEmissiveRadiance*=shop*(1.0-bars)*2.2;
+ }
  float paneTint=0.90+0.14*rnd;
  diffuseColor.rgb=mix(interior,envRefl*vec3(0.88,0.95,1.0),clamp(fresnel*0.58+0.06,0.0,0.68))*paneTint;`);
   };
@@ -181,6 +200,7 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
   stone:addWeathering(new T.MeshStandardMaterial({map:concrete,normalMap:sidewalkNorm,normalScale:new T.Vector2(.28,.28),color:'#ebe8e1',vertexColors:true,roughness:.91,side:T.DoubleSide}),.22,.15,true),
   trim:addWeathering(new T.MeshStandardMaterial({map:concrete,bumpMap:concrete,bumpScale:.032,color:'#eceae3',vertexColors:true,roughness:.87,side:T.DoubleSide}),.16,.11,true),
   glass:makeGlassMaterial(),
+  lettering:shopMaterial(),
   roof:addWeathering(new T.MeshStandardMaterial({map:roofTex,bumpMap:roofTex,bumpScale:.06,color:'#d8d8d4',vertexColors:true,roughness:.93,side:T.DoubleSide}),.08,.18,false),
   siding:addWeathering(new T.MeshStandardMaterial({map:sidingTex,bumpMap:sidingTex,bumpScale:.035,vertexColors:true,color:'#ecebe6',roughness:.84,side:T.DoubleSide}),.20,.14,false),
  };
@@ -213,12 +233,19 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
   quad(out,b00,b10,f10,f00,col,w,dd);
  }
 
- function planeWindow(outs,e,t,y,w,h,col,arched=false,shutters=false,muntins=false,trimCol=stone){
+ function planeWindow(outs,e,t,y,w,h,col,arched=false,shutters=false,muntins=false,trimCol=stone,store=-1){
   let l=t-w/2,r=t+w/2,off=.075,frame=.11;let points=[];
   if(arched){let base=Math.max(.2,h-w/2);points=[[l,y],[r,y],[r,y+base]];for(let a=0;a<=Math.PI+.001;a+=Math.PI/8)points.push([t+Math.cos(a)*w/2,y+base+Math.sin(a)*w/2]);points.push([l,y])}
   else points=[[l,y],[r,y],[r,y+h],[l,y+h]];
   if(!arched&&w>.25&&h>.25){let reveal=C('#32383c');quad(outs.trim,pt(e,l-.09,y-.07,.052),pt(e,r+.09,y-.07,.052),pt(e,r+.09,y+h+.07,.052),pt(e,l-.09,y+h+.07,.052),reveal)}
-  let ps=points.map(v=>new T.Vector2(v[0],v[1]));for(let f of T.ShapeUtils.triangulateShape(ps,[]))tri(outs.glass,...f.map(i=>pt(e,ps[i].x,ps[i].y,off)),col);
+  const ps=points.map(v=>new T.Vector2(v[0],v[1]));
+  for(const f of T.ShapeUtils.triangulateShape(ps,[])){
+   const uv=store<0?undefined:f.map(i=>[
+    -(store%2+.01+.98*(ps[i].x-l)/w),
+    -(Math.floor(store/2)+.01+.98*(ps[i].y-y)/h)
+   ]);
+   tri(outs.glass,...f.map(i=>pt(e,ps[i].x,ps[i].y,off)),col,uv);
+  }
   for(let i=0;i<points.length-1;i++){let a=points[i],z=points[i+1],dx=z[0]-a[0],dy=z[1]-a[1],len=Math.hypot(dx,dy)||1,nx=-dy/len*frame,ny=dx/len*frame;quad(outs.trim,pt(e,a[0],a[1],.12),pt(e,z[0],z[1],.12),pt(e,z[0]+nx,z[1]+ny,.12),pt(e,a[0]+nx,a[1]+ny,.12),trimCol)}
   quad(outs.trim,pt(e,l-.12,y-.13,.15),pt(e,r+.12,y-.13,.15),pt(e,r+.12,y,.15),pt(e,l-.12,y,.15),trimCol);
   quad(outs.trim,pt(e,l-.12,y,.05),pt(e,r+.12,y,.05),pt(e,r+.12,y,.23),pt(e,l-.12,y,.23),trimCol);
@@ -345,6 +372,17 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
       band(outs.trim,e,3.85,.22,trimCol,.16);
       if(isCommercial){
        band(outs.trim,e,3.30,.52,signCol,.12);
+       if(e.len>5.6&&!src.name&&!academy&&!customHouse){
+        const panels=Math.max(1,Math.floor(e.len/11));
+        const signs=b('district','lettering'),ink=C('#ffffff');
+        for(let i=0;i<panels;i++){
+         const {left,right,lo,hi}=fasciaPanel(e,e.len*(i+.5)/panels,index+i);
+         const a=pt(e,left,3.32,.135),d=pt(e,left,3.8,.135);
+         const c=pt(e,right,3.8,.135),base=pt(e,right,3.32,.135);
+         tri(signs,a,base,c,ink,[[0,lo],[1,lo],[1,hi]]);
+         tri(signs,a,c,d,ink,[[0,lo],[1,hi],[0,hi]]);
+        }
+       }
        band(outs.trim,e,h-.70,.16,trimCol,.22);
       }
      }
@@ -363,7 +401,8 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
        let t=(j+.5)*e.len/num,windowTone=(index*19+floor*7+j*3)%13===0?C('#c8ad78'):(index+floor+j)%5===0?C('#6f98aa'):C('#8eabb8');
        if(!isHouse&&floor===0&&!mill){
         let width=Math.min(3.3,e.len/num-.38);
-        planeWindow(outs,e,t,.65,width,2.45,windowTone,false,false,false,trimCol);
+        const store=isCommercial&&width>1&&(index+j)%4!==0?(index*7+j*3+Math.floor(j/3))%4:-1;
+        planeWindow(outs,e,t,.65,width,2.45,windowTone,false,false,false,trimCol,store);
         if(academy||(isCommercial&&e.len>5.5&&(index+j)%3!==0)){
          const aCol=academy?C('#2d5944'):awningCol;
          quad(outs.trim,pt(e,t-width/2,3.25,.05),pt(e,t+width/2,3.25,.05),pt(e,t+width/2,2.75,1.22),pt(e,t-width/2,2.75,1.22),aCol);
@@ -533,7 +572,7 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
   m.castShadow=['brick','granite','stone','siding','roof'].includes(out.type);
   m.receiveShadow=true;
   scene.add(m);
-  if(out.type!=='glass')wallMeshes.push(m);
+  if(out.type!=='glass'&&out.type!=='lettering')wallMeshes.push(m);
  }
 
  const addInst=(items,m)=>{

@@ -287,3 +287,12 @@ body:not(.playing) #driveHud{display:none}
 #terrainPanel svg{flex:1;min-width:0;height:36px;overflow:hidden;fill:#367968;stroke:#95efce;stroke-width:2}
 #terrainPanel path{vector-effect:non-scaling-stroke}
 #terrainPanel span{white-space:nowrap}
+
+.ev-choice{display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;width:min(280px,100%);margin-top:16px;padding:0 12px 0 16px;color:#233143;font-size:13px;font-weight:650;background:#fffffff0;border:1px solid #c6cbd1;border-radius:12px}
+.ev-choice select,#driveEV{pointer-events:auto;cursor:pointer;font:inherit;color:inherit;border:0;background:transparent;padding:0 4px;min-height:44px}
+.ev-choice select{width:65%;text-align:right}
+#driveEV{display:block;width:100%;min-height:38px;color:#a7f1dc;margin-top:2px;border-top:1px solid #ffffff30;color-scheme:dark}
+#driveEV[hidden]{display:none}
+#driveEV option{background:#152332;color:white}
+#start{overflow-y:auto;align-items:safe center}
+@media(max-height:530px){.ev-choice{margin-top:6px}.ev-choice select{min-height:34px}}
