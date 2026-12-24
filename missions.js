@@ -18,7 +18,7 @@ export function initMissions(g,extras){
  const {Geo,scene,T,toast,S,places,config}=g,$=id=>document.getElementById(id);
  const isTouch=matchMedia('(pointer:coarse)').matches,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
  const snap=p=>{const r=Geo.nearestRoad(p.x,p.y,true);return r&&Number.isFinite(r.distance)&&r.distance<120&&!Geo.blocked(r.x,r.y)?{x:r.x,y:r.y}:Geo.safePoint(p.x,p.y)};
- const defs=buildMissions(config.id,places,snap,(a,b)=>planRoadRoute(Geo,a,b));
+ const defs=buildMissions(config.id,places,snap,(a,b,options)=>planRoadRoute(Geo,a,b,options));
  const KEY=saveKey(config.id);
  let progress;try{progress=parseProgress(localStorage.getItem(KEY),defs)}catch{progress=createProgress(defs)}
  const save=()=>{try{localStorage.setItem(KEY,serializeProgress(progress))}catch{}};
