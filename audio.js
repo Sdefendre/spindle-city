@@ -10,6 +10,23 @@ export function drivingSound(speed,throttle,lateral,electric,rough){
  return {rev,level:(electric&&v<.1&&!load?0:.022)+load*.052+v*.0005,slip,
   tyreHz:(rough?880:480)+v*(electric?48:58)};
 }
+// Wheel speed sets pitch. Opposite pedal input slows the car until it
+// actually changes direction, including when pulling out of reverse.
+export function evSound(speed,throttle,brake,acceleration){
+ const v=Math.abs(speed),motion=clamp(v/1.4,0,1);
+ const opposing=throttle*speed<0;
+ const stop=clamp(Math.max(brake,opposing?Math.abs(throttle):0),0,1);
+ const load=stop?0:clamp(Math.abs(throttle),0,1);
+ const lift=load<.02?clamp(-Math.sign(speed)*acceleration/5,0,.32):0;
+ const regen=motion*Math.max(stop,lift);
+ return {
+  traction:motion*(.035+.15*load)*(1-regen),
+  regen:regen*.19,
+  backing:speed<0?.21*clamp(v/.45,0,1):0,
+  rate:.43+Math.min(v,36)*.039,
+  warningRate:.9+Math.min(v,6)*.035
+ };
+}
 export function cityBed(hour,type){
  const busy=type==='motorway'||type==='trunk'||type==='primary';
  return {night:hour<6||hour>=18,busy};
@@ -44,8 +61,9 @@ export function createDrivingAudio(notify=()=>{},water=[]){
  function tune(dir){setMix({station:nextStation(mix.station,dir)});announce()}
  let nextCall=0,ctx=null,master=null,muted=false,active=false,unlocked=false,nodes=null,lastStep=0,lastImpact=-1,buffers={};
  let step=0,shore=0,nextShore=0;
- const cutoff={traffic:1500,skid:2400,harbor:8000};
- const files={harbor:'harbor.wav',
+ const cutoff={traction:3400,regen:2900,backing:1700,traffic:1500,skid:2400,harbor:8000};
+ const files={traction:'ev-traction.wav',regen:'ev-regen.wav',backing:'ev-backing.wav',
+  harbor:'harbor.wav',
   step0:'step0.wav',step1:'step1.wav',step2:'step2.wav',step3:'step3.wav',
   open:'door-open.wav',close:'door-close.wav',skid:'tire-skid.wav',traffic:'traffic-pass.wav'};
  // Automation keeps ramping between frames. Only schedule a changed target.
@@ -96,7 +114,7 @@ export function createDrivingAudio(notify=()=>{},water=[]){
    return;
   }
   if(name==='impact'){if(ctx.currentTime-lastImpact<.3)return;lastImpact=ctx.currentTime;thump(clamp(strength/16,.08,.6));return;}const buffer=buffers[name];if(!buffer){thump(.09);return;}const source=ctx.createBufferSource(),g=ctx.createGain();source.buffer=buffer;g.gain.value=.28;source.connect(g).connect(sfx);source.start();}
- function update({speed=0,throttle=0,lateral=0,driving=false,walking=false,running=false,x=0,y=0,nearTraffic=0,inside=false,quality='high',hour=12,roadType='',rough=false,electric=false,dt=.016}={}){
+ function update({speed=0,throttle=0,brake=0,acceleration=0,lateral=0,driving=false,walking=false,running=false,x=0,y=0,nearTraffic=0,inside=false,quality='high',hour=12,roadType='',rough=false,electric=false,dt=.016}={}){
   if(inCar!==driving){inCar=driving;if(driving)announce()}
   if(!ctx||!nodes||!unlocked||ctx.state!=='running'||!active||muted||!mix.master)return;
   radio(driving&&mix.music?mix.station:0,quality);
@@ -112,9 +130,20 @@ export function createDrivingAudio(notify=()=>{},water=[]){
    }
    gain(nodes.harbor.g.gain,shore*(night?.13:.22)*(inside?.3:1),.45);
   }
-  gain(nodes.motor.g.gain,driving?level*cabin:0);gain(nodes.motor.source.frequency,rev,.12);
-  gain(nodes.motor2.g.gain,driving?level*(electric?.34:.55)*cabin:0);gain(nodes.motor2.source.frequency,rev*(electric?2.01:3.02),.13);
-  gain(nodes.reverse.g.gain,driving&&speed<-.2?.025:0);
+  const ev=driving&&electric?evSound(speed,throttle,brake,acceleration):null;
+  for(const key of ['traction','regen','backing']){
+   const node=nodes[key];if(!node)continue;
+   gain(node.g.gain,ev?ev[key]*cabin:0,.065);
+   if(!ev)continue;
+   gain(node.source.playbackRate,key==='backing'?ev.warningRate:ev.rate,.09);
+   gain(node.filter.frequency,cutoff[key]*(inside?.52:1));
+  }
+  // Keep the original motor as a quiet fundamental, or full fallback offline.
+  const sampled=ev&&nodes.traction&&nodes.regen;
+  const motor=driving?level*cabin*(sampled?.12*clamp(v,0,1):1):0;
+  gain(nodes.motor.g.gain,motor);gain(nodes.motor.source.frequency,rev,.12);
+  gain(nodes.motor2.g.gain,motor*(electric?.34:.55));gain(nodes.motor2.source.frequency,rev*(electric?2.01:3.02),.13);
+  gain(nodes.reverse.g.gain,driving&&speed<-.2&&!(ev&&nodes.backing)?.025:0);
   gain(nodes.squeal.g.gain,driving?slip*(nodes.skid?.014:.04)*cabin:0,.04);
   gain(nodes.squeal.source.frequency,780+v*8+slip*265,.03);
   if(nodes.skid){
