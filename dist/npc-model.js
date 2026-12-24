@@ -2,13 +2,15 @@ import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {makeCharacter} from './character.js';
 
-// Ara 3D Gen / MakeHuman CC0 assets.  See assets/models/npcs/LICENSE.txt.
-// Keep this modest: each animated GLB is 3.6–5.0 MiB, so callers should use
-// at most this many simultaneously visible rigged pedestrians and let the
-// built-in procedural character cover the remainder.
+// Standalone callers default to three Ara rigs. The city combines those
+// with smaller tevy models. See CREDITS.md for sources and conversions.
 export const MAX_CONCURRENT_RIGGED_NPCS = 3;
 
 export const NPC_VARIANTS = Object.freeze({
+  casualWalker: {src:'assets/models/npcs/casual-walker.glb',height:1.82},
+  hiker: {src:'assets/models/npcs/hiker.glb',height:1.75},
+  dogWalker: {src:'assets/models/npcs/dog-walker.glb',height:1.83},
+  roadWorker: {src:'assets/models/npcs/road-worker.glb',height:1.87},
   womanCasual: Object.freeze({
     label: 'Woman in casual clothes',
     src: new URL('./assets/models/npcs/npc_woman_casual.glb', import.meta.url).href,
@@ -170,12 +172,11 @@ export function createNPC(scene, {
     variant,
     get isRigged() { return rigged; },
     update(time, walking = false, running = false) {
-      fallback.update(time, walking, running);
-      if (!mixer) return;
+      if (!mixer) return fallback.update(time, walking, running);
       const delta = lastTime === null ? 0 : Math.min(0.05, Math.max(0, time - lastTime));
       lastTime = time;
       chooseAction(walking);
-      mixer.update(delta);
+      mixer.update(delta*(running?1.65:1));
     },
     dispose() {
       if (disposed) return;
@@ -189,4 +190,47 @@ export function createNPC(scene, {
 
 export function getNPCModelStats() {
   return {reservedRigSlots, cachedVariants: [...sourceLoads.keys()]};
+}
+
+// Keep a bounded pool of independent skeletons. A small distance bias avoids
+// swapping two people's outfits every time they pass one another.
+export function assignWalkers(slots,people,player,limit){
+ const owners=new Set(slots.map(s=>s.person));
+ const rank=p=>Math.hypot(p.x-player.x,p.y-player.y)-(owners.has(p)?24:0);
+ const wanted=new Set(people.filter(p=>!p.knocked&&p.c.root.visible)
+  .sort((a,b)=>rank(a)-rank(b)).slice(0,limit));
+ for(const slot of slots){
+  if(!slot.person)continue;
+  if(wanted.delete(slot.person))continue;
+  slot.rig.root.visible=false;
+  slot.person.c=slot.original;
+  slot.person=null;
+  slot.original=null;
+ }
+ for(const slot of slots){
+  if(slot.person||!wanted.size||!slot.rig.isRigged)continue;
+  const person=wanted.values().next().value;
+  wanted.delete(person);
+  slot.person=person;
+  slot.original=person.c;
+  slot.original.root.visible=false;
+  person.c=slot.rig;
+  person.c.root.scale.setScalar(person.scale);
+ }
+}
+
+export function walkerPool(scene,mobile,warmTexture){
+ const variants=['casualWalker','hiker','dogWalker','roadWorker','womanCasual','manJacket','manWorkwear'];
+ const slots=variants.slice(0,mobile?4:7).map(variant=>{
+  const rig=createNPC(scene,{variant,warmTexture,maxRigged:variants.length});
+  rig.root.visible=false;
+  return {rig};
+ });
+ let elapsed=1;
+ return (people,player,dt,tier)=>{
+  elapsed+=dt;
+  if(elapsed<.5)return;
+  elapsed=0;
+  assignWalkers(slots,people,player,mobile||tier==='mobile'?4:tier==='balanced'?6:7);
+ };
 }

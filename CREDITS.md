@@ -14,7 +14,24 @@ extracts. The maps are game approximations, not a navigation tool.
 ## Player vehicle
 
 The four player EVs use [attributed CC BY 4.0 community models](dist/assets/models/ev/CREDITS.txt).
-The cockpit (`dist/cockpit.js`) and traffic vehicles retain their original MIT-licensed geometry.
+The cockpit, police cars and fallback vehicles retain their original MIT-licensed geometry.
+
+## Civilian traffic and walkers
+
+Mint's [CC0 vehicle library](https://mint.gg/free-realistic-3d-car-models) supplies the models in
+`dist/assets/models/traffic/`. The game uses simplified meshes, reduced color textures, fitted
+dimensions, paint tinting and brake lighting. Each car is a single rigid mesh including its wheels.
+
+- [Blue hatchback](https://mint.gg/free-3d-models/blue-hatchback-car) and [silver sedan](https://mint.gg/free-3d-models/silver-sedan-car)
+- [Blue pickup](https://mint.gg/free-3d-models/blue-pickup-truck) and [single cab pickup](https://mint.gg/free-3d-models/single-cab-pickup-truck)
+- [Plumber work van](https://mint.gg/free-3d-models/plumber-work-van) and [compact cargo van](https://mint.gg/free-3d-models/compact-cargo-van)
+- [Red sports car](https://mint.gg/free-3d-models/red-sports-car) and [blue sports car](https://mint.gg/free-3d-models/blue-sports-car)
+
+The additional [Casual Walker](https://tevy.dev/models/casual-walker),
+[Dog Walker](https://tevy.dev/models/dog-walker), [Road Worker](https://tevy.dev/models/road-worker)
+and [Hiker](https://tevy.dev/models/hiker) in `dist/assets/models/npcs/` are by tevy, CC0 1.0.
+Version 1 LOD1 meshes were decompressed for the bundled loader with reduced textures and
+only the supplied idle and walk clips retained.
 
 ## Textures and environment
 
@@ -24,7 +41,7 @@ and files are listed in `dist/assets/visual-sources.json`.
 
 ## Characters
 
-Player and pedestrian characters are derived from [MakeHuman](http://www.makehumancommunity.org)
+The player and the three original rigged pedestrians are derived from [MakeHuman](http://www.makehumancommunity.org)
 assets, released under **CC0 1.0** in September 2020 by Data Collection AB, Joel Palmius and Jonas
 Hauquier, and exported with Ara 3D Gen.
 
