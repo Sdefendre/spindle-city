@@ -45,3 +45,45 @@ test('landmark approach stops on a reachable street while precise missions rejec
  assert.deepEqual(route.points.at(-1),{x:120,y:0});
  assert.equal(route.walk,60);
 });
+
+import {bypassObstacle} from '../dist/route-guide.js';
+
+test('landmark navigation routes around a building and preserves the shared directed graph',()=>{
+ const roads=[[[0,0],[10,0],[40,0],[50,0]],[[10,0],[10,20],[40,20],[40,0]]]
+  .map(p=>({p,width:10,drive:true,oneway:'yes',type:'residential'}));
+ const geo={roads,nearestRoad:()=>({r:roads[0],distance:0}),blocked:(x,y)=>x>18&&x<32&&y<5};
+ const start={x:2,y:0},end={x:48,y:0};
+ const route=planRoadRoute(geo,start,end,{approach:true});
+ assert.equal(route.distance,86);
+ assert.equal(route.points.at(-1).x,48);
+ assert.equal(planRoadRoute(geo,start,end).distance,46);
+});
+
+test('a waterfront stop ends on dry ground before the first blocked segment',()=>{
+ const road={p:[[0,0],[40,0],[100,0]],width:10,drive:true,type:'residential'};
+ const geo={roads:[road],nearestRoad:()=>({r:road,distance:0}),blocked:x=>x>=30};
+ const route=planRoadRoute(geo,{x:0,y:0},{x:95,y:0},{approach:true});
+ const stop=route.points.at(-1);
+ assert.ok(stop.x>20&&stop.x<29);
+ assert.equal(route.distance,stop.x);
+ assert.equal(route.walk,(95-stop.x)/1.5);
+});
+
+test('local bypass rejoins beyond a post and refuses a full road closure',()=>{
+ const player={x:0,y:0},end={x:35,y:0},route={points:[player,end],index:1};
+ const roadAt=(x,y)=>({r:{width:12},distance:Math.abs(y)});
+ assert.equal(bypassObstacle(route,player,x=>x>=2&&x<=5,roadAt),false);
+ assert.deepEqual(route.points,[player,end]);
+ assert.equal(bypassObstacle(route,player,(x,y)=>Math.hypot(x-3,y)<2,roadAt),true);
+ assert.equal(route.points.at(-1),end);
+ assert.ok(route.points[1].y!==0);
+});
+
+test('a blocked first connection can be avoided via the opposite endpoint of a two-way road',()=>{
+ const roads=[[[0,0],[20,0],[100,0],[600,0]],[[0,0],[0,20],[20,20],[20,0]]]
+  .map(p=>({p,width:10,drive:true,type:'residential'}));
+ const geo={roads,nearestRoad:()=>({r:roads[0],distance:0}),blocked:(x,y)=>Math.hypot(x-10,y)<2};
+ const route=planRoadRoute(geo,{x:2,y:0},{x:590,y:0},{approach:true});
+ assert.deepEqual(route.points.slice(0,3),[{x:2,y:0},{x:0,y:0},{x:0,y:20}]);
+ assert.equal(route.distance,632);
+});
