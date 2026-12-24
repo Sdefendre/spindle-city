@@ -78,3 +78,12 @@ test('local bypass rejoins beyond a post and refuses a full road closure',()=>{
  assert.equal(route.points.at(-1),end);
  assert.ok(route.points[1].y!==0);
 });
+
+test('a blocked first connection can be avoided via the opposite endpoint of a two-way road',()=>{
+ const roads=[[[0,0],[20,0],[100,0],[600,0]],[[0,0],[0,20],[20,20],[20,0]]]
+  .map(p=>({p,width:10,drive:true,type:'residential'}));
+ const geo={roads,nearestRoad:()=>({r:roads[0],distance:0}),blocked:(x,y)=>Math.hypot(x-10,y)<2};
+ const route=planRoadRoute(geo,{x:2,y:0},{x:590,y:0},{approach:true});
+ assert.deepEqual(route.points.slice(0,3),[{x:2,y:0},{x:0,y:0},{x:0,y:20}]);
+ assert.equal(route.distance,632);
+});
