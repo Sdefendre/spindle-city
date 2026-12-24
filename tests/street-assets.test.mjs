@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {spatialIndex} from '../dist/street-assets.js';
+import {spatialIndex,swapFallbacks} from '../dist/street-assets.js';
 
 test('nearby street instances follow the camera across cells and respect tier caps',()=>{
  const points=[-200,-64,-1,0,2,63,65,128,180].map(x=>({x,z:x/2}));
@@ -22,5 +22,23 @@ test('local street assets are self-contained and stay within triangle budgets',(
   assert.ok([...model.images,...model.buffers].every(a=>!a.uri));
   const triangles=model.meshes.flatMap(m=>m.primitives).reduce((n,p)=>n+model.accessors[p.indices].count/3,0);
   assert.ok(triangles>0&&triangles<=limit,key);
+ }
+});
+
+test('historic lamps restore their distant meshes after cap, distance and tier changes',()=>{
+ const sites=[0,20,200].map(x=>({x,z:0,visible:true,
+  hide(){assert.equal(this.visible,true);this.visible=false},
+  restore(){assert.equal(this.visible,false);this.visible=true}
+ }));
+ const nearby=spatialIndex(sites);
+ let previous=new Set();
+ for(const [x,radius,cap,expected] of [
+  [0,142.8,1,[false,true,true]],
+  [0,210,3,[false,false,false]],
+  [200,142.8,1,[true,true,false]],
+  [500,210,3,[true,true,true]]
+ ]){
+  previous=swapFallbacks(previous,nearby(x,0,radius,cap));
+  assert.deepEqual(sites.map(s=>s.visible),expected);
  }
 });

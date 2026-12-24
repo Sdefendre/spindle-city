@@ -27,6 +27,14 @@ export function spatialIndex(points){
  };
 }
 
+// A fallback stays visible until its site actually receives a detail slot.
+export function swapFallbacks(previous,active){
+ const next=new Set(active);
+ for(const p of previous)if(!next.has(p))p.restore();
+ for(const p of next)if(!previous.has(p))p.hide();
+ return next;
+}
+
 export function addStreetAssets(scene,mobile,sites,lens,onLamps){
  const loader=new GLTFLoader(),updates=[];
  function load(key,limits,radius,place){
@@ -57,7 +65,7 @@ export function addStreetAssets(scene,mobile,sites,lens,onLamps){
     parts.push(mesh);
     scene.add(mesh);
    });
-   let lastX=Infinity,lastZ=Infinity,lastTier,previous=[];
+   let lastX=Infinity,lastZ=Infinity,lastTier,previous=key==='tree'||key==='lamp'?new Set():null;
    const obj=new T.Object3D();
    function update(x,z){
     const tier=mobile||scene.userData.streetTier==='mobile'?0:scene.userData.streetTier==='balanced'?1:2;
@@ -65,22 +73,19 @@ export function addStreetAssets(scene,mobile,sites,lens,onLamps){
     lastTier=tier;
     lastX=x;lastZ=z;
     const active=nearby(x,z,radius*[.68,.86,1][tier],limits[tier]);
-    for(const p of previous)p.restore?.();
+    if(previous)previous=swapFallbacks(previous,active);
     active.forEach((p,i)=>{
      place(obj,p);
      obj.updateMatrix();
      for(const mesh of parts)mesh.setMatrixAt(i,obj.matrix);
-     if(key==='tree')p.hide();
     });
     for(const mesh of parts){
      mesh.count=active.length;
      mesh.instanceMatrix.needsUpdate=true;
     }
-    if(key==='tree')previous=active;
    }
    if(key==='lamp'){
     // Keep emitter positions fixed even beyond the model draw distance.
-    for(const p of points)p.hide();
     onLamps();
    }
    updates.push(update);
