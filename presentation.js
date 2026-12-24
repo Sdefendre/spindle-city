@@ -335,7 +335,8 @@ void main(){
    renderer.render(passScene,passCamera);
   },
   setLamps(points){
-   allLamps=Array.isArray(points)?points.map(p=>({x:p.x,y:p.y??5.85,z:p.z})):[];
+   // Keep live emitter references as nearby fixtures switch models.
+   allLamps=Array.isArray(points)?points.map(p=>p.y==null?{...p,y:5.85}:p):[];
   },
   setNight(v){
    uniforms.night.value=Math.max(0,Math.min(1,Number(v)||0));
