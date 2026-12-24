@@ -52,7 +52,7 @@ async function loadShippedCities(){
    const Geo=buildCityGeo(window[cfg.mapKey]);
    const places=extractPlaces(Geo,cfg);
    const snap=p=>{const r=Geo.nearestRoad(p.x,p.y,true);return r&&Number.isFinite(r.distance)&&r.distance<120&&!Geo.blocked(r.x,r.y)?{x:r.x,y:r.y}:Geo.safePoint(p.x,p.y)};
-   const defs=buildMissions(cfg.id,places,snap,(a,b)=>planRoadRoute(Geo,a,b));
+   const defs=buildMissions(cfg.id,places,snap,(a,b,options)=>planRoadRoute(Geo,a,b,options));
    return {cfg,Geo,places,defs};
   });
   return shippedCities;
@@ -250,4 +250,20 @@ test('fourth mission degrades cleanly when routes or places are unavailable with
  const unknown=buildMissions('providence',places,snap,plan);
  assert.deepEqual(unknown.map(d=>d.id),['morning-edition','harbor-lights','field-notes']);
  assert.equal(STARTERS.length,4);
+});
+
+test('starter missions use dry checkpoints and allow onward navigation after waterfront finishes',async()=>{
+ for(const {cfg,Geo,defs} of await loadShippedCities()){
+  const [paper,race,notes]=defs;
+  const delivery=paper.objectives[1],gates=race.objectives[2].points;
+  for(const point of [delivery.pickup,delivery.drop,race.start,...gates]){
+   assert.equal(Geo.blocked(point.x,point.y),false,cfg.id+' '+JSON.stringify(point));
+  }
+  for(const [from,to] of [[delivery.drop,race.start],[gates.at(-1),notes.start]]){
+   const route=planRoadRoute(Geo,from,to,{approach:true});
+   assert.ok(route,cfg.id+' needs a way out from the waterfront');
+   const end=route.points.at(-1);
+   assert.ok(Math.hypot(to.x-end.x,to.y-end.y)<26);
+  }
+ }
 });
