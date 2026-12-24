@@ -1,4 +1,4 @@
-import {routeCue,formatDistance,assistedMotion} from './route-guide.js';
+import {routeCue,formatDistance,assistedMotion,bypassObstacle} from './route-guide.js';
 import {terrainSampler,updateTerrainPanel} from './navigation-terrain.js';
 import {createGarage,finish} from './garage.js';
 import {speedLimit} from './vehicle-core.js';
@@ -105,7 +105,7 @@ function interact(){if(!started||paused||mapOpen)return;if(interactHook?.())retu
 function setView(){firstPerson=!firstPerson;$('view').textContent=firstPerson?'Third person':'First person';$('mode').textContent=vehicle?'DRIVING':firstPerson?'FIRST PERSON':'ON FOOT';character.root.visible=!firstPerson&&!vehicle;cameraSnap=true;toast(firstPerson?'First-person view · drag to look around':'Third-person view · drag to orbit your character')}
 function previewDrive(){
  mapPreview=vehicle?planRoadRoute(Geo,player,places[Number($('autoDestination').value)],{approach:true}):null;
- const text=mapPreview?.points.length===1?'Already at the road stop.':mapPreview?formatDistance(mapPreview.distance/1.5,settings.prefs.units)+' · about '+Math.max(1,Math.round(mapPreview.distance/630))+' min':vehicle?'No mapped route from here.':'Enter a vehicle to preview a route.';
+ const text=mapPreview?.points.length===1?'Already at the road stop.':mapPreview?formatDistance(mapPreview.distance/1.5,settings.prefs.units)+' · about '+Math.max(1,Math.round(mapPreview.distance/810))+' min':vehicle?'No mapped route from here.':'Enter a vehicle to preview a route.';
  setText($('autoStatus'),text+(mapPreview?.walk?' · stop '+formatDistance(mapPreview.walk,settings.prefs.units)+' from landmark':''));
 }
 function toggleMap(){if(!started)return;mapOpen=!mapOpen;$('mapOverlay').classList.toggle('hidden',!mapOpen);keys={};joy={x:0,y:0};if(mapOpen){if(vehicle)vehicle.velocity=0;previewDrive();drawMap($('bigmap').getContext('2d'),800,650,true)}else{mapPreview=null}}
@@ -180,8 +180,9 @@ function update(dt){phase+=dt;elapsed+=dt;let forward=(keys.w||keys.arrowup?1:0)
     v.velocity=moving?motion.velocity:0;
     if(!moving&&dt>0){
      autoRoute.blockedTime+=dt;
-     if(autoRoute.blockedTime>2.5)cancelAuto('Auto drive stopped · road is blocked');
-    }else autoRoute.blockedTime=0;
+     if(autoRoute.blockedTime>.75&&!autoRoute.tried){autoRoute.tried=true;bypassObstacle(autoRoute,player,isBlocked,Geo.nearestRoad)}
+     if(autoRoute.blockedTime>3)cancelAuto('Auto drive stopped · road is blocked');
+    }else if(moving){autoRoute.blockedTime=0;autoRoute.tried=false}
    }
    v.drive={speed:v.velocity||0,acceleration:dt?((v.velocity||0)-before)/dt:0,lateral:0,impact:0,collision:null,braking:v.velocity<before-.001,reversing:false,auto:true};
   }else{
