@@ -1,3 +1,4 @@
+import {trafficModels,installTrafficModel} from './traffic-models.js';
 import {makeCar} from './city3d.js';
 import {classes} from './vehicle-core.js';
 import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
@@ -57,5 +58,10 @@ export function makeCivilian(city,index){
  const cache=shapes.get(model);
  batchParts(root,cache,root.userData);
  batchParts(cabin.parent,cache,root.userData);
+ if(city.renderer){
+  const options=trafficModels[model];
+  const variant=options[Math.floor(index/classes.length)%options.length];
+  root.userData.trafficReady=installTrafficModel(root,variant).catch(()=>null);
+ }
  return {root,spec,model,health:100};
 }

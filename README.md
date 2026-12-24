@@ -33,7 +33,7 @@ This is a playable prototype, not a finished game. What is missing is listed in 
 | Driving | Enter and exit the car, fixed-step bicycle model with swept-box collision, 27 m/s on highways and 18 m/s elsewhere, hard brake, reverse, boost with a recharge meter. |
 | Car feel | Speed-linked chase camera and FOV, body roll and pitch, brake and reverse lights, impact shake, all disabled under `prefers-reduced-motion`. |
 | Traffic | Cars turn, queue at signals, stop for walkers and honk when blocked. Walkers wait at curbs and run from speeding vehicles and pursuits. |
-| Pedestrians | Sidewalk crowds with recycling around the player, plus cannon-es knock-down physics and up to three rigged MakeHuman-derived models. |
+| Pedestrians | Sidewalk crowds with recycling around the player, plus cannon-es knock-down physics and up to seven nearby animated models from tevy and MakeHuman. |
 | Navigation | Minimap, full driving display, seven landmarks per city, discovery progress saved locally, highway access buttons, auto drive over a directed road graph. |
 | Courier jobs | Pick up at an orange beacon, deliver to a green one before the timer ends, get paid, keep the cash in local storage. |
 | Weather | Clear, overcast, evening rain and morning fog follow the game clock. Fully wet roads reduce braking force by 20%, including reverse-key braking. Leave extra stopping distance until the road dries. Force a front with `?weather=clear`, `overcast`, `rain` or `fog`. |
@@ -132,7 +132,8 @@ Everything runs client-side. There is no backend, no account and no telemetry.
 | `fall-river-landmarks.js` | Reference-inspired Braga Bridge geometry anchored to the mapped roads. |
 | `character.js` | Procedural articulated character rig, also used for light pedestrians. |
 | `character-model.js` | Replaces the player rig with the detailed GLB once it decodes. |
-| `npc-model.js` | Up to three rigged MakeHuman-derived pedestrians. |
+| `npc-model.js` | Animated pedestrian pool with distance-based reassignment. |
+| `traffic-models.js` | Eight locally hosted civilian vehicles with shared geometry and individual finishes. |
 | `pedestrians.js` | Sidewalk crowd routing, recycling and visibility. |
 | `pedestrian-physics.js` | cannon-es ragdoll-style knock-down physics for pedestrians. |
 | `vehicles.js`, `ev-selector.js` | Player EV loading, wheel animation, runtime materials and selection. |

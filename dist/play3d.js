@@ -10,7 +10,7 @@ import {makePresentation} from './presentation.js';
 import {makeDetailedCharacter} from './character-model.js';
 import {makeCockpit} from './cockpit.js';
 import {createPedestrians} from './pedestrians.js';
-import {createNPC} from './npc-model.js';
+import {walkerPool} from './npc-model.js';
 import {planRoadRoute} from './route-planner.js';
 import {addFallRiverLandmarks} from './fall-river-landmarks.js';
 import {createPadState,readPad,getPads,requireNeutral,mergeAxis} from './gamepad.js';
@@ -82,14 +82,9 @@ let evId=savedEV();
 try{await loadEV(evId)}catch{evId=evId==='y'?'three':'y';await loadEV(evId)}
 const initialEV=makePlayerSuv(city,settings.tier,evId);
 let carStart=Geo.nearestRoad(spawn.x+12,spawn.y+5,true),carHeading=Math.PI/2-carStart.angle,curb=Math.max(0,Math.min(3.6,(carStart.r?.width||0)*S/2-1.1))/S,carX=carStart.x-Math.cos(carHeading)*curb,carY=carStart.y+Math.sin(carHeading)*curb;if(Geo.blocked(carX,carY)){carX=carStart.x;carY=carStart.y}cars.push({root:initialEV,x:carX,y:carY,heading:carHeading,parked:true,speed:0,velocity:0,evId,model:initialEV.name});
-// Populate each city with varied local pedestrians; three nearby people use shared rigged models.
 const crowd=createPedestrians(scene,Geo,rand);crowd.update(0,0,player);
-const civilianModels=['womanCasual','manWorkwear','manJacket'];
-// Prepare the single touch rig before Play. Don't eagerly upload three full
-// desktop rigs just because they might enter the shadow frustum.
 function warmTexture(map,cutout){if(!started&&(isMobile||(cutout&&renderer.shadowMap.enabled)))renderer.initTexture(map)}
-crowd.nearest(player,isMobile?1:3).forEach((person,i)=>crowd.replaceCharacter(person,(world,p)=>createNPC(world,{variant:civilianModels[i],fallbackVariant:p.variant,warmTexture})));
-crowd.update(0,0,player);
+const updateWalkers=walkerPool(scene,isMobile,warmTexture);
 const pedestrianPhysics=createPedestrianPhysics(scene,Geo,{mobile:isMobile});
 const wallDistance=createWallProbe(city.wallMeshes),target=new T.Vector3(),desired=new T.Vector3(),direction=new T.Vector3();
 function save(){try{localStorage.setItem(KEY,JSON.stringify({found:[...found]}))}catch{}}
@@ -191,6 +186,7 @@ function update(dt){phase+=dt;elapsed+=dt;let forward=(keys.w||keys.arrowup?1:0)
  extrasContext.garage.update(phase);
  const tier=extrasContext.quality;fleet(player,tier,dt,vehicle,offscreen);signals(player,phase,tier);
  updateTraffic(Geo,cars,player,vehicle,dt,crowd.pedestrians,phase,honk);for(let c of cars){c.root.position.set(c.x*S,.08,c.y*S);c.root.rotation.y=c.heading}
+ updateWalkers(crowd.pedestrians,player,dt,tier);
  crowd.update(phase,dt,player,cars,vehicle,extrasContext.wanted?.state.stars,tier);const humanImpact=pedestrianPhysics.update(dt,vehicle,crowd.pedestrians,player);if(humanImpact){driveFeel.impact(humanImpact*.4);audioEngine.event('impact',humanImpact*.5)}
  const trafficNear=cars.filter(c=>c!==vehicle&&!c.parked).reduce((best,c)=>Math.min(best,Math.hypot((c.x-player.x)*S,(c.y-player.y)*S)),100);audioEngine.update({speed:vehicle?.velocity||0,throttle:forward,brake:padBrake>.02?padBrake:0,acceleration:vehicle?.drive?.acceleration||0,lateral:vehicle?.drive?.lateral||0,driving:!!vehicle,walking:!vehicle&&moving,running,x:player.x,y:player.y,nearTraffic:Math.max(0,1-trafficNear/35),inside:firstPerson&&!!vehicle,quality:extrasContext.quality,hour:extrasContext.extras?.state.hour,roadType:currentRoadType,rough:roughSurface,electric:!!vehicle?.evId,dt});
  nearest=null;for(const p of places){let d=Math.hypot(player.x-p.x,player.y-p.y);p.marker.rotation.y=phase;p.marker.position.y=2.7+Math.sin(phase*2)*.15;if(d<28){nearest=p;if(!found.has(p.name)){found.add(p.name);save();refresh();toast(found.size===places.length?'Every landmark discovered. Keep exploring!':p.name+' discovered · '+found.size+' / '+places.length)}}}

@@ -6,7 +6,9 @@ export function finish(car){
  const {paint,tail}=car.root.userData,health=car.health??100;
  paint.userData.factory??=paint.color.clone();
  if(car.paint)paint.color.set(paints[car.paint]);else paint.color.copy(paint.userData.factory);
- paint.color.multiplyScalar(.22+.0078*health);
+ const condition=.22+.0078*health;
+ paint.color.multiplyScalar(condition);
+ paint.userData.trafficFinish?.value.set(car.paint?1:0,condition);
  tail.userData.lens??=tail.color.clone();tail.userData.glow??=tail.emissive.clone();
  if(health<40){tail.color.set(0x221f23);tail.emissive.set(0)}
  else{tail.color.copy(tail.userData.lens);tail.emissive.copy(tail.userData.glow)}
