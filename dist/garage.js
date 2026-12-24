@@ -52,6 +52,9 @@ export function createGarage(g){
  hud.style.cssText='background:#101820da;color:white;border-radius:6px;padding:6px 9px;margin:0 0 7px auto;width:fit-content;font:700 11px system-ui';
  hud.innerHTML='<div></div><progress aria-label="Vehicle health" max="100" style="width:100px;height:7px"></progress>';
  document.querySelector('.clock').prepend(hud);
+ const selector=document.createElement('select');
+ selector.id='driveEV';selector.setAttribute('aria-label','Switch Tesla model');
+ hud.append(selector);
  const bar=hud.querySelector('progress'),button=document.createElement('button');button.type='button';button.id='garage';
  button.style.cssText='background:#087354;color:white;margin:6px 0;width:100%;min-height:44px';
  document.querySelector('.auto-route').after(button);
@@ -85,8 +88,9 @@ export function createGarage(g){
   if(v){
    const health=v.health??100;
    if(bar.value!==health||!hud.firstChild.textContent||hud.dataset.model!==v.model){
+    selector.hidden=!v.evId;
     hud.dataset.model=v.model;bar.value=health;bar.style.accentColor=health<=35?'#ff6851':'#41dfac';
-    hud.firstChild.textContent=health?`${v.spec?.name||'SUV'} · ${health}%`:'WRECKED';
+    hud.firstChild.textContent=health?`${v.evId?'EV':v.spec?.name||'SUV'} · ${health}%`:'WRECKED';
    }
   }
   clock=t;const inside=nearby();if(!inside)visit.cooled=false;

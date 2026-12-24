@@ -2,7 +2,7 @@ import * as T from './vendor/three.module.js';
 import {network,density} from './traffic-core.js';
 const S=1/1.5;
 
-export function addStreetDetail(scene,Geo=window.Geo){
+export function addStreetDetail(scene,Geo=window.Geo,aggregate=null){
  const batches=new Map(),colliders=[];
  function addBox(w,h,d,color,x,y,z,angle=0,extra={}){
   const key=color+(extra.emissive||'')+(extra.flat?'|f':'')+(extra.mark?'|m':'')+(extra.plane?'|plane:'+extra.tile:'');
@@ -10,7 +10,7 @@ export function addStreetDetail(scene,Geo=window.Geo){
    batches.set(key,{
     geometry:extra.plane?new T.PlaneGeometry().rotateX(-Math.PI/2):new T.BoxGeometry(1,1,1),
     material:new T.MeshStandardMaterial({
-     color,
+     color:extra.plane?'#b7b6ad':color,
      roughness:extra.roughness??(color==='#96948c'?.92:.82),
      metalness:extra.metalness??(color==='#404b4a'||color==='#687075'?.58:0),
      emissive:extra.emissive||'#000000',
@@ -149,6 +149,20 @@ export function addStreetDetail(scene,Geo=window.Geo){
 
  const o=new T.Object3D();
  for(const b of batches.values()){
+  if(aggregate&&b.geometry.isBufferGeometry&&b.geometry.type==='PlaneGeometry'){
+   // Anchor paint wear in road coordinates across adjacent stripes.
+   b.material.onBeforeCompile=shader=>{
+    shader.uniforms.aggregate={value:aggregate};
+    shader.vertexShader=shader.vertexShader
+     .replace('#include <common>','#include <common>\nvarying vec2 vStripe;')
+     .replace('#include <begin_vertex>','#include <begin_vertex>\nvStripe=(instanceMatrix*vec4(position,1.)).xz;');
+    shader.fragmentShader=shader.fragmentShader
+     .replace('#include <common>','#include <common>\nuniform sampler2D aggregate; varying vec2 vStripe;')
+     .replace('#include <color_fragment>',`#include <color_fragment>
+      float grain=texture2D(aggregate,vStripe*.37).g;
+      diffuseColor.rgb*=mix(.34,.96,smoothstep(.05,.32,grain));`);
+   };
+  }
   const mesh=new T.InstancedMesh(b.geometry,b.material,b.items.length);
   for(let i=0;i<b.items.length;i++){
    const p=b.items[i];

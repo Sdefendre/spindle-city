@@ -1,10 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../dist/vendor/three.module.js';
-import {makePlayerSuv} from '../dist/vehicles.js';
+import {loadEV,makePlayerSuv} from '../dist/vehicles.js';
 import {finish} from '../dist/garage.js';
 import {hit,repairCost,service} from '../dist/vehicle-core.js';
 import {createPhotoCamera} from '../dist/photo.js';
+import {readFile} from 'node:fs/promises';
+
+for(const id of ['y']){
+ const bytes=await readFile(new URL('../dist/assets/models/ev/'+id+'.glb',import.meta.url));
+ await loadEV(id,bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
+}
 
 function build(quality){
  const city={scene:new T.Scene(),contactShadowMat:new T.MeshBasicMaterial()};

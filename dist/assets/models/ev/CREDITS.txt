@@ -1,0 +1,25 @@
+Spindle City | Vehicle credits
+
+All four vehicle models are licensed under Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+Tesla Model Y 2021 by 763468712
+https://sketchfab.com/3d-models/tesla-model-y-2021-c0a86cac582d4b33aba0fb1b1912d970
+
+Tesla 2018 Model 3 by Ameer Studio
+https://sketchfab.com/3d-models/tesla-2018-model-3-5ef9b845aaf44203b6d04e2c677e444f
+
+Tesla Model X by Abdul.Hannan
+https://sketchfab.com/3d-models/tesla-model-x-6a5469a1b776431cb1e1e17a72a2c4f5
+
+The Tesla Cybertruck by The Exceptionist
+https://sketchfab.com/3d-models/the-tesla-cybertruck-fb9ac6229f6d4b2aae553b141668ba2f
+
+Sketchfab GLBs retrieved from the Objaverse archive.
+https://huggingface.co/datasets/allenai/objaverse
+
+Changes to each model include scaling, mesh simplification, grouping by
+finish, removal of interior or hidden detail where applicable, reuse of one
+wheel across the four hubs, and replacement of materials for game lighting,
+damage and paint. These are community models. This independent game is
+not sponsored or endorsed by Tesla or the artists.
