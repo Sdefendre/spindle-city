@@ -44,8 +44,8 @@ export function createDrivingAudio(notify=()=>{},water=[]){
  function tune(dir){setMix({station:nextStation(mix.station,dir)});announce()}
  let nextCall=0,ctx=null,master=null,muted=false,active=false,unlocked=false,nodes=null,lastStep=0,lastImpact=-1,buffers={};
  let step=0,shore=0,nextShore=0;
- const cutoff={traffic:1500,skid:2400,engine:4200,harbor:8000};
- const files={engine:'engine.wav',harbor:'harbor.wav',
+ const cutoff={traffic:1500,skid:2400,harbor:8000};
+ const files={harbor:'harbor.wav',
   step0:'step0.wav',step1:'step1.wav',step2:'step2.wav',step3:'step3.wav',
   open:'door-open.wav',close:'door-close.wav',skid:'tire-skid.wav',traffic:'traffic-pass.wav'};
  // Automation keeps ramping between frames. Only schedule a changed target.
@@ -112,15 +112,8 @@ export function createDrivingAudio(notify=()=>{},water=[]){
    }
    gain(nodes.harbor.g.gain,shore*(night?.13:.22)*(inside?.3:1),.45);
   }
-  const combustion=driving&&!electric&&nodes.engine;
-  if(nodes.engine){
-   gain(nodes.engine.g.gain,combustion?(.075+level*2.6)*cabin:0);
-   gain(nodes.engine.source.playbackRate,clamp(rev/79,.58,2.35),.14);
-   gain(nodes.engine.filter.frequency,inside?950:4200);
-  }
-  const motorLevel=driving?level*cabin*(combustion?.22:1):0;
-  gain(nodes.motor.g.gain,motorLevel);gain(nodes.motor.source.frequency,rev,.12);
-  gain(nodes.motor2.g.gain,motorLevel*(electric?.34:.55));gain(nodes.motor2.source.frequency,rev*(electric?2.01:3.02),.13);
+  gain(nodes.motor.g.gain,driving?level*cabin:0);gain(nodes.motor.source.frequency,rev,.12);
+  gain(nodes.motor2.g.gain,driving?level*(electric?.34:.55)*cabin:0);gain(nodes.motor2.source.frequency,rev*(electric?2.01:3.02),.13);
   gain(nodes.reverse.g.gain,driving&&speed<-.2?.025:0);
   gain(nodes.squeal.g.gain,driving?slip*(nodes.skid?.014:.04)*cabin:0,.04);
   gain(nodes.squeal.source.frequency,780+v*8+slip*265,.03);
@@ -152,14 +145,19 @@ export function createDrivingAudio(notify=()=>{},water=[]){
 export function shoreLevel(water,x,y){
  const radius=120;
  let best=radius*radius;
- for(const {p,box} of water){
+ for(const {p,box,coastPoints} of water){
   if(x<box.x-radius||x>box.r+radius||y<box.y-radius||y>box.b+radius)continue;
+  let inside=false;
   for(let i=0,j=p.length-1;i<p.length;j=i++){
    const dx=p[i][0]-p[j][0],dy=p[i][1]-p[j][1];
    const ax=x-p[j][0],ay=y-p[j][1];
+   // Use the full polygon for containment, but only mapped edges for distance.
+   if((p[i][1]>y)!==(p[j][1]>y)&&ax<dx*ay/dy)inside=!inside;
+   if(coastPoints!==undefined&&(i===0||i>=coastPoints))continue;
    const t=clamp((ax*dx+ay*dy)/(dx*dx+dy*dy||1),0,1);
    best=Math.min(best,(ax-t*dx)**2+(ay-t*dy)**2);
   }
+  if(inside)return 1;
  }
  return 1-Math.sqrt(best)/radius;
 }

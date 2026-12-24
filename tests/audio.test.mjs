@@ -84,3 +84,17 @@ test('shore mix follows nearest edge including closing and repeated vertices',()
  assert.equal(shoreLevel(water,421,300),0);
  assert.equal(shoreLevel([],0,0),0);
 });
+
+test('bridge spans retain water ambience beyond the shoreline fade radius',()=>{
+ const lake={box:{x:0,y:0,r:600,b:600},p:[[0,0],[600,0],[600,600],[0,600]]};
+ assert.equal(shoreLevel([lake],300,300),1);
+});
+
+test('coast fill edges do not create sound on dry land',()=>{
+ const coast={box:{x:-7000,y:0,r:600,b:600},coastPoints:2,
+  p:[[600,0],[600,600],[-7000,600],[-7000,0]]};
+ assert.equal(shoreLevel([coast],300,-1),0);
+ assert.equal(shoreLevel([coast],300,601),0);
+ assert.equal(shoreLevel([coast],300,300),1);
+ assert.equal(shoreLevel([coast],660,300),.5);
+});
