@@ -115,10 +115,13 @@ function setPaused(value){paused=value;$('pauseOverlay').classList.toggle('hidde
 function pause(){if(!started||mapOpen)return;setPaused(!paused)}
 function tune(dir){if(vehicle)audioEngine.tune(dir)}
 $('radioButton').onclick=()=>tune(1);
-const toggleCinema=bindCinematic(document.body,canvas,$('cinemaButton'),pause);
+const toggleCinema=bindCinematic(document.body,canvas,$('cinemaButton'),pause,$('cinematicExit'),resetTouch);
+function resetTouch(){
+ joy={x:0,y:0};touchRun=false;touchThrottle=touchBrake=touchBoost=0;
+ stickPointer=null;stick.firstChild.style.transform='';
+}
 function resetInput(){
- keys={};joy={x:0,y:0};touchRun=false;touchThrottle=touchBrake=touchBoost=0;drag=null;
- stickPointer=null;stick.firstChild.style.transform='';requireNeutral(padState);padFrame=readPad(createPadState(),[]);
+ keys={};resetTouch();drag=null;requireNeutral(padState);padFrame=readPad(createPadState(),[]);
 }
 dockTravel(pause);
 const help=bindHelp(audioEngine,resetInput);
