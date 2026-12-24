@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cityBed,drivingSound,createDrivingAudio} from '../dist/audio.js';
+import {shoreLevel,cityBed,drivingSound,createDrivingAudio} from '../dist/audio.js';
 
 test('unlock, mute, master and effects levels share one graph; interrupted audio waits for a gesture',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});
@@ -75,4 +75,26 @@ test('day, night and road class select the ambience',()=>{
  assert.deepEqual(cityBed(6,'residential'),{night:false,busy:false});
  assert.deepEqual(cityBed(18,'primary'),{night:true,busy:true});
  assert.ok(cityBed(0,'service').night);assert.ok(!cityBed(15,'trunk').night);
+});
+
+test('shore mix follows nearest edge including closing and repeated vertices',()=>{
+ const water=[{box:{x:0,y:0,r:300,b:300},p:[[0,0],[300,0],[300,0],[300,300],[0,300]]}];
+ assert.equal(shoreLevel(water,-60,150),.5);
+ assert.equal(shoreLevel(water,300,10),1);
+ assert.equal(shoreLevel(water,421,300),0);
+ assert.equal(shoreLevel([],0,0),0);
+});
+
+test('bridge spans retain water ambience beyond the shoreline fade radius',()=>{
+ const lake={box:{x:0,y:0,r:600,b:600},p:[[0,0],[600,0],[600,600],[0,600]]};
+ assert.equal(shoreLevel([lake],300,300),1);
+});
+
+test('coast fill edges do not create sound on dry land',()=>{
+ const coast={box:{x:-7000,y:0,r:600,b:600},coastPoints:2,
+  p:[[600,0],[600,600],[-7000,600],[-7000,0]]};
+ assert.equal(shoreLevel([coast],300,-1),0);
+ assert.equal(shoreLevel([coast],300,601),0);
+ assert.equal(shoreLevel([coast],300,300),1);
+ assert.equal(shoreLevel([coast],660,300),.5);
 });

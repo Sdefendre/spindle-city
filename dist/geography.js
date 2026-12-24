@@ -10,7 +10,7 @@ window.createGeography=(d=>{
  const roads=prepare(d.roads.filter(r=>widths[r.type]),false).map(r=>({...r,width:widths[r.type],drive:!['footway','path','cycleway','steps','pedestrian'].includes(r.type)})).sort((a,b)=>Number(a.layer)-Number(b.layer));
  const buildings=prepare(d.buildings,true),areas=prepare(d.areas,true),water=prepare(d.water,true),streams=prepare(d.streams,false);
  let coast=d.coast.map(p=>p.slice());while(coast.length>1){let joined=false;outer:for(let i=0;i<coast.length;i++)for(let j=i+1;j<coast.length;j++){let a=coast[i],b=coast[j];const eq=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<1;if(eq(a.at(-1),b[0]))a=a.concat(b.slice(1));else if(eq(b.at(-1),a[0]))a=b.concat(a.slice(1));else if(eq(a.at(-1),b.at(-1)))a=a.concat(b.reverse().slice(1));else if(eq(a[0],b[0]))a=b.reverse().concat(a.slice(1));else continue;coast[i]=a;coast.splice(j,1);joined=true;break outer}if(!joined)break}
- const coastWater=coast.map(p=>{let a=p.slice();if(a[0][1]>a.at(-1)[1])a.reverse();a.push([-7000,a.at(-1)[1]],[-7000,a[0][1]]);return{p:a,path:path(a,true),box:bounds(a)}});
+ const coastWater=coast.map(p=>{let a=p.slice();if(a[0][1]>a.at(-1)[1])a.reverse();a.push([-7000,a.at(-1)[1]],[-7000,a[0][1]]);return{p:a,coastPoints:p.length,path:path(a,true),box:bounds(a)}});
  const waterAll=[...water,...coastWater];const hit=document.createElement('canvas').getContext('2d');
  const buckets=new Map();for(const b of buildings){for(let x=Math.floor(b.box.x/128);x<=Math.floor(b.box.r/128);x++)for(let y=Math.floor(b.box.y/128);y<=Math.floor(b.box.b/128);y++){let k=x+','+y;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(b)}}
  const visible=(o,v)=>!v||o.box.r>v.x&&o.box.x<v.r&&o.box.b>v.y&&o.box.y<v.b;

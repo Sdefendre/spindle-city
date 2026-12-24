@@ -64,3 +64,7 @@ footprints and road geometry. Reference links and the limits of each reconstruct
 ### Terrain
 
 The Fall River and New Bedford grids in `dist/assets/navigation-elevation.json` are sampled from the U.S. Geological Survey [3D Elevation Program](https://www.usgs.gov/3d-elevation-program) via the Elevation Point Query Service (public domain). Values in metres are interpolated for shaded relief and route profiles. The grid describes terrain, not bridge decks or surveyed road grades.
+
+### Waterfront and footsteps
+
+Original effects generated with OpenAI Sound for Spindle City. The stereo waterfront recording was trimmed and crossfaded for looping. Four individual sneaker steps were cut from one performance. All five files were level-adjusted and exported as 24 kHz PCM WAV.
