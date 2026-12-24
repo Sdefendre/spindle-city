@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {shoreLevel,cityBed,drivingSound,createDrivingAudio} from '../dist/audio.js';
+import {evSound,shoreLevel,cityBed,drivingSound,createDrivingAudio} from '../dist/audio.js';
 
 test('unlock, mute, master and effects levels share one graph; interrupted audio waits for a gesture',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});
@@ -97,4 +97,24 @@ test('coast fill edges do not create sound on dry land',()=>{
  assert.equal(shoreLevel([coast],300,601),0);
  assert.equal(shoreLevel([coast],300,300),1);
  assert.equal(shoreLevel([coast],660,300),.5);
+});
+
+test('EV pitch follows wheel speed and load controls traction volume',()=>{
+ const coast=evSound(12,0,0,-1.5),power=evSound(12,1,0,4);
+ assert.ok(power.traction>coast.traction&&coast.regen>power.regen);
+ assert.equal(power.rate,coast.rate);
+ assert.ok(evSound(25,1,0,1).rate>power.rate);
+ assert.equal(power.backing,0);
+});
+test('EV brakes override power and reverse warning waits for backwards movement',()=>{
+ const pedal=evSound(10,1,1,-9),opposite=evSound(10,-1,0,-7);
+ assert.deepEqual(pedal,opposite);
+ assert.equal(pedal.traction,0);
+ assert.ok(pedal.regen>evSound(10,0,.5,-4).regen);
+ assert.equal(pedal.backing,0);
+ const reverse=evSound(-3,-1,0,-3);
+ assert.ok(reverse.backing>0&&reverse.traction>0);
+ assert.equal(reverse.regen,0);
+ assert.ok(evSound(-3,1,0,7).regen>0);
+ for(const key of ['traction','regen','backing'])assert.equal(evSound(0,-1,0,0)[key],0);
 });
