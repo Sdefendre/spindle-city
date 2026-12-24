@@ -169,6 +169,7 @@ select{width:100%;max-width:100%;padding:11px;border:1px solid var(--line);backg
 #reset,.city-link{background:transparent;border:0;color:var(--muted);font-size:9px;padding:8px 0;display:block}
 
 /* ---- Touch, Boost & Extras HUD ---- */
+#cinematicExit{display:none}
 #touch{display:none;justify-content:space-between;align-items:flex-end;gap:8px}
 #joystick{width:108px;height:108px;border:1px solid rgba(255,255,255,0.65);border-radius:50%;background:rgba(255,255,255,0.16);position:relative;pointer-events:auto;touch-action:none}
 #joystick i{position:absolute;width:44px;height:44px;left:31px;top:31px;background:rgba(255,255,255,0.72);border-radius:50%;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,0.22)}
@@ -201,6 +202,10 @@ body:not(.playing) #driveHud{display:none}
 }
 @media(pointer:coarse),(max-width:600px){
  #touch{display:flex}
+ body.playing.cinematic:not(.taking-photo) #cinematicExit{
+  display:block;position:fixed;z-index:6;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));
+  min-height:44px;padding:0 16px;border:1px solid #ffffff50;border-radius:22px;background:#101c2cc9;color:white;touch-action:manipulation
+ }
  #prompt{display:none!important}
  .minimap{width:114px}
  .minimap>div{font-size:8px;padding:6px 8px}

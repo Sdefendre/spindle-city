@@ -15,13 +15,17 @@ export function stopForSafety(photo,vehicle,cancelAuto,pause){
 }
 
 // Cinematic is a HUD preference, not a pause. Keep normal look and driving input.
-export function bindCinematic(body,canvas,button,resume){
+export function bindCinematic(body,canvas,button,resume,exit,resetTouch){
+ let tap=null;
  function toggle(){
+  if(body.classList.contains('taking-photo'))return;
+  tap=null;
   const hidden=body.classList.toggle('cinematic');
+  if(hidden)resetTouch();
   button.textContent=hidden?'Show HUD':'Cinematic · hide HUD';
  }
  button.onclick=()=>{toggle();resume()};
- let tap=null;
+ exit.onclick=()=>{if(body.classList.contains('cinematic'))toggle();exit.blur()};
  canvas.addEventListener('pointerdown',e=>{
   tap=e.pointerType!=='mouse'&&body.classList.contains('cinematic')?e:null;
  });

@@ -43,11 +43,18 @@ test('help restores levels, saves changes and consumes H without driving input',
 test('cinematic toggles both ways; a tap restores it but a look drag does not',()=>{
  const classes=new Set(),canvas=new EventTarget(),button={};let resumed=false;
  const body={classList:{toggle:k=>classes.delete(k)?false:!!classes.add(k),contains:k=>classes.has(k)}};
- const toggle=bindCinematic(body,canvas,button,()=>resumed=true);
+ let resets=0;
+ const exit={blur(){}};
+ const toggle=bindCinematic(body,canvas,button,()=>resumed=true,exit,()=>resets++);
  const send=(type,x,pointerType='touch')=>canvas.dispatchEvent(Object.assign(new Event(type),{pointerId:1,pointerType,clientX:x,clientY:50}));
  toggle();assert.ok(classes.has('cinematic'));
- toggle();assert.ok(!classes.has('cinematic'));
- button.onclick();assert.ok(resumed);
+ assert.equal(resets,1);
+ exit.onclick();assert.ok(!classes.has('cinematic'));
+ exit.onclick();assert.equal(resets,1,'a stale tap cannot enter cinematic mode');
+ classes.add('taking-photo');classes.add('cinematic');
+ exit.onclick();assert.ok(classes.has('cinematic'),'photo mode owns HUD visibility');
+ classes.clear();
+ button.onclick();assert.ok(resumed);assert.equal(resets,2);
  send('pointerdown',12,'mouse');send('pointerup',12,'mouse');send('click',12,'mouse');assert.ok(classes.has('cinematic'));
  send('pointerdown',12);send('pointerup',100);send('click',100);assert.ok(classes.has('cinematic'));
  send('pointerdown',12);send('pointerup',14);assert.ok(classes.has('cinematic'),'buttons must stay hidden until the tap click');
