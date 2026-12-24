@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {spatialIndex,swapFallbacks} from '../dist/street-assets.js';
+import {lampPosition,spatialIndex,swapFallbacks} from '../dist/street-assets.js';
 
 test('nearby street instances follow the camera across cells and respect tier caps',()=>{
  const points=[-200,-64,-1,0,2,63,65,128,180].map(x=>({x,z:x/2}));
@@ -41,4 +41,13 @@ test('historic lamps restore their distant meshes after cap, distance and tier c
   previous=swapFallbacks(previous,nearby(x,0,radius,cap));
   assert.deepEqual(sites.map(s=>s.visible),expected);
  }
+});
+
+test('lamp emitters follow the visible fixture without replacing shared references',()=>{
+ const site={x:10,z:5,ax:0,az:-1,hide(){},restore(){}};
+ const light=site.emitter=lampPosition(site);
+ const active=swapFallbacks(new Set(),[site]);
+ assert.deepEqual(light,{x:10,y:3.36,z:5});
+ swapFallbacks(active,[]);
+ assert.deepEqual(light,{x:10,y:5.83,z:2.95});
 });

@@ -27,15 +27,25 @@ export function spatialIndex(points){
  };
 }
 
+export function lampPosition(p,detailed=false){
+ return detailed?{x:p.x,y:3.36,z:p.z}:{x:p.x+p.ax*2.05,y:5.83,z:p.z+p.az*2.05};
+}
+
+function setDetail(p,detailed){
+ if(detailed)p.hide();
+ else p.restore();
+ if(p.emitter)Object.assign(p.emitter,lampPosition(p,detailed));
+}
+
 // A fallback stays visible until its site actually receives a detail slot.
 export function swapFallbacks(previous,active){
  const next=new Set(active);
- for(const p of previous)if(!next.has(p))p.restore();
- for(const p of next)if(!previous.has(p))p.hide();
+ for(const p of previous)if(!next.has(p))setDetail(p,false);
+ for(const p of next)if(!previous.has(p))setDetail(p,true);
  return next;
 }
 
-export function addStreetAssets(scene,mobile,sites,lens,onLamps){
+export function addStreetAssets(scene,mobile,sites,lens){
  const loader=new GLTFLoader(),updates=[];
  function load(key,limits,radius,place){
   const points=sites[key];
@@ -83,10 +93,6 @@ export function addStreetAssets(scene,mobile,sites,lens,onLamps){
      mesh.count=active.length;
      mesh.instanceMatrix.needsUpdate=true;
     }
-   }
-   if(key==='lamp'){
-    // Keep emitter positions fixed even beyond the model draw distance.
-    onLamps();
    }
    updates.push(update);
   },undefined,()=>console.warn('Optional street model unavailable',key));

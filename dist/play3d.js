@@ -37,7 +37,6 @@ try{city=buildCity(canvas,Geo)}catch(e){$('play').disabled=true;$('play').textCo
 const {renderer,scene,camera,sun}=city,character=makeDetailedCharacter(scene),mini=$('mini').getContext('2d'),S=1/1.5,KEY=config.id==='fall-river'?'spindle-city-real-map-v2':'spindle-city-real-map-v3:'+config.id;
 const presentation=makePresentation(renderer,scene,camera),cockpit=makeCockpit(scene,camera),playerDriving=createPlayerDriving(Geo,city),driveFeel=createDriveFeel(camera);let lastHardHit=-9;
 presentation.setLamps(city.lamps);
-city.streetLights.addEventListener('change',()=>presentation.setLamps(city.lamps));
 const audioEngine=createDrivingAudio(toast,Geo.waterAll),honk=()=>audioEngine.event('horn');let soundOn=readPreference('sound')==='on',mapStreet=false,mapPreview=null,touchThrottle=0,touchBrake=0,touchReverse=false,touchBoost=0,mapDrawTime=0;
 audioEngine.setMuted(!soundOn);
 const settings=initSettings(city,presentation,driveFeel,isMobile);

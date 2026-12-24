@@ -1,4 +1,4 @@
-import {addStreetAssets} from './street-assets.js';
+import {addStreetAssets,lampPosition} from './street-assets.js';
 import {streetTrees,streetLamps} from './streetscape.js';
 import * as T from './vendor/three.module.js';
 import {addArchitecture} from './architecture.js';
@@ -134,12 +134,11 @@ float rNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  streetLamps(instance,poles,lampHeadMat);
  sites.tree=treePts;
  sites.lamp=poles.filter(p=>p.historic);
- const lamps=poles.map(p=>({x:p.x+p.ax*2.05,y:5.83,z:p.z+p.az*2.05}));
- const streetLights=new T.EventDispatcher();
- addStreetAssets(scene,mobile,sites,lampHeadMat,()=>{
-  poles.forEach((p,i)=>{if(p.historic)lamps[i]={x:p.x,y:3.36,z:p.z}});
-  streetLights.dispatchEvent({type:'change'});
+ const lamps=poles.map(p=>{
+  p.emitter=lampPosition(p);
+  return p.emitter;
  });
+ addStreetAssets(scene,mobile,sites,lampHeadMat);
  function sign(text,x,y,z,width=4){let ca=document.createElement('canvas');ca.width=512;ca.height=96;let co=ca.getContext('2d');co.fillStyle='#203c35';co.fillRect(0,0,512,96);co.strokeStyle='#e0e7cc';co.lineWidth=5;co.strokeRect(5,5,502,86);co.fillStyle='#f0f2dc';co.font='600 30px sans-serif';co.textAlign='center';co.fillText(text,256,59,480);let tex=new T.CanvasTexture(ca);tex.colorSpace=T.SRGBColorSpace;let sprite=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:true}));sprite.scale.set(width,width*96/512,1);sprite.position.set(x,y,z);scene.add(sprite);return sprite}
  const named=new Set();for(const r of Geo.roads){if(!r.name||named.has(r.name)||r.type==='service'||!r.drive)continue;let p=Geo.routePoint(r,8);if(p.x<100||p.y<100||p.x>Geo.W-100||p.y>Geo.H-100)continue;named.add(r.name);let off=(r.width/2+1)*S;sign(r.name,p.x*S-Math.sin(p.angle)*off,2.9,p.y*S+Math.cos(p.angle)*off,3)}
  const landmarkObjects=[];function landmark(name,x,z){let ring=new T.Mesh(new T.TorusGeometry(1,.06,6,40),material('#c4f678',{emissive:'#99cc55',emissiveIntensity:.3}));ring.rotation.x=Math.PI/2;ring.position.set(x,.15,z);scene.add(ring);let marker=new T.Mesh(new T.OctahedronGeometry(.28),material('#d7ec9e',{emissive:'#99bb55',emissiveIntensity:.4}));marker.position.set(x,2.7,z);scene.add(marker);let label=sign(name,x,3.5,z,2.5);label.visible=false;landmarkObjects.push({ring,marker,label});return marker}
@@ -147,7 +146,7 @@ float rNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  // Battleship Cove museum fleet (USS Massachusetts BB-59, USS Joseph P. Kennedy Jr., USS Lionfish) is built in fall-river-landmarks.js.
  const streetDetails=addStreetDetail(scene,Geo,asphaltTexture);
  function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}addEventListener('resize',resize);
- return{renderer,scene,camera,sun,contactShadowMat,sky,roadMaterial,glass:materials.glass,lamps,streetLights,wallMeshes,landmark,landmarkObjects,box,material,buildingCount,special,vehicleLight,lampHeadMat,updateStops:streetDetails.updateStops,propColliders:[...streetDetails.colliders,...treePts.map(p=>({x:p.x,z:p.z,radius:.18*p.s,kind:'tree'})),...poles.map(p=>({x:p.x,z:p.z,radius:.08,kind:'lamp post'}))]};
+ return{renderer,scene,camera,sun,contactShadowMat,sky,roadMaterial,glass:materials.glass,lamps,wallMeshes,landmark,landmarkObjects,box,material,buildingCount,special,vehicleLight,lampHeadMat,updateStops:streetDetails.updateStops,propColliders:[...streetDetails.colliders,...treePts.map(p=>({x:p.x,z:p.z,radius:.18*p.s,kind:'tree'})),...poles.map(p=>({x:p.x,z:p.z,radius:.08,kind:'lamp post'}))]};
 }
 // Shared traffic geometry keeps the richer silhouettes inexpensive across the city.
 const trafficParts=(()=>{
