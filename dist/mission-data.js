@@ -89,15 +89,18 @@ export function buildMissions(cityId,places,snap,plan){
   const base={id:s.id,title:flavor?.title||s.title,kind:s.kind,reward:s.reward,unlocked:!!s.unlocked,unlocks:s.unlocks,intro:flavor?.intro||s.intro,passText:flavor?.passText||s.passText,...(s.optional?{optional:true}:{})};
   if(s.id==='morning-edition'){
    const [start,pick,drop]=ps.map(at);if(!drop)continue;
-   const leg=plan(pick,drop),units=leg?.distance??Math.hypot(drop.x-pick.x,drop.y-pick.y)*1.4;
+   const leg=plan(pick,ps[2],{approach:true}),units=leg?.distance??Math.hypot(drop.x-pick.x,drop.y-pick.y)*1.4;
+   if(leg?.points?.length)Object.assign(drop,{x:leg.points.at(-1).x,y:leg.points.at(-1).y});
    if(leg?.points?.length>1&&leg.distance>APPROACH*3){const end=trimRoute(leg.points,APPROACH).at(-1);Object.assign(drop,{x:end.x,y:end.y})}
    out.push({...base,start,objectives:[
     {type:'enterVehicle',text:'Get in a car'},
     {type:'deliver',pickup:pick,drop,radius:20,mode:'vehicle',pickupText:`Collect the bundle at ${pick.name}`,dropText:`Deliver to ${drop.name}`,timeLimit:deliveryTime(units),failOnExitVehicle:12}
    ]});
   }else if(s.id==='harbor-lights'){
-   const [start,...via]=ps.map(at);const pts=[];let units=0;let from=start;
-   for(const v of via){const leg=plan(from,v);if(!leg)continue;pts.push(...(pts.length?leg.points.slice(1):leg.points));units+=leg.distance;from=v}
+   const start=at(ps[0]),via=ps.slice(1);const pts=[];let units=0;let from=start;
+   for(const v of via){const leg=plan(from,v,{approach:true});if(!leg?.points?.length)continue;
+    pts.push(...(pts.length?leg.points.slice(1):leg.points));units+=leg.distance;
+    from=leg.points.at(-1);}
    if(pts.length<2)continue;
    const points=sampleRoute(units>APPROACH*3?trimRoute(pts,APPROACH):pts,170,10);
    out.push({...base,start,objectives:[
