@@ -3,7 +3,7 @@
 <div id="driveHud">
 <header><div class="brand"><span class="brandmark" data-city-short>FR</span><div><small>ELECTRIC. EVERYWHERE.</small><h1>SPINDLE CITY<span> DRIVE</span></h1></div></div><div class="top-actions"><button id="cityButton" title="Choose another city">Cities</button><button id="highwayButton" title="Jump to mapped highway access">Highway</button><button id="autoButton" title="Choose an auto-drive destination (F)">Auto drive</button><button id="view" title="Change camera view (V)">First person</button><button id="home" title="Return to downtown">⌂</button><button id="photoButton" title="Photo mode (P)">Photo <kbd>P</kbd></button><button id="radioButton" title="Next station (R)" aria-label="Next radio station">Radio <kbd>R</kbd></button><button id="sound" title="Toggle driving audio">Sound off</button><button id="helpButton" title="Controls and audio (H)">Help <kbd>H</kbd></button><button id="pause" title="Pause game" aria-label="Pause game">Ⅱ</button><button id="fullscreen" title="Full screen">⛶</button></div></header>
 <div class="hud-body">
- <div id="objectives"><section id="location"><span class="live-dot"></span><span id="district">WATERFRONT</span><small><span data-city-name>Fall River</span>, <span data-city-state>MASSACHUSETTS</span></small></section></div>
+ <div id="objectives"><section id="location"><span class="live-dot"></span><span id="district">WATERFRONT</span><small><span data-city-name>Fall River</span>, <span data-city-state>MASSACHUSETTS</span></small><span id="routeCue" hidden></span></section></div>
  <div id="bulletins"><output id="perfHud" aria-live="off" hidden></output><div id="soundCaption" role="status"></div><div id="toast" role="status"></div></div>
  <div id="cityStatus"><aside id="mission"><div class="progress-label"><span>Places</span><b id="count">0 / 7</b></div><div class="progress"><span id="progressBar"></span></div><button id="mapButton">Map <kbd>M</kbd></button></aside></div>
 </div>
@@ -58,7 +58,9 @@
 </dialog>
 <dialog id="photoMode" aria-label="Photo mode">
  <div id="photoStage" tabindex="0" aria-label="Drag to look, pinch or scroll to zoom. Tap to restore hidden controls."></div>
- <div class="photo-heading"><strong>Photo mode</strong><span id="photoStatus" role="status"></span><button id="photoHide" title="H or tap scene to restore">Hide HUD</button><button id="photoExit">Exit</button></div>
+ <div class="photo-grid" aria-hidden="true"><span class="photo-grid-v" style="left:33.333%"></span><span class="photo-grid-v" style="left:66.667%"></span><span class="photo-grid-h" style="top:33.333%"></span><span class="photo-grid-h" style="top:66.667%"></span></div>
+ <span id="photoAnnouncement" class="photo-sr" role="status"></span>
+ <div class="photo-heading"><strong>Photo mode</strong><span id="photoStatus" role="status"></span><button id="photoGridToggle" aria-pressed="false" title="Rule of thirds grid (G)" aria-keyshortcuts="g">Grid</button><button id="photoHide" aria-pressed="false" aria-keyshortcuts="h" title="H or tap scene to restore">Hide HUD</button><button id="photoExit">Exit</button></div>
  <div class="photo-flight" aria-label="Fly controls">
   <button data-fly="w" aria-label="Fly forward">↑</button><button data-fly="s" aria-label="Fly back">↓</button>
   <button data-fly="e" aria-label="Rise">+ </button><button data-fly="q" aria-label="Lower">−</button>
@@ -68,7 +70,7 @@
   <button id="photoMove" title="Switch orbit / fly (O)">Orbit</button>
   <label>FOV <input id="photoFov" type="range" min="25" max="95"><output id="photoDegrees" for="photoFov"></output></label>
   <button id="savePhoto">Save PNG</button>
-  <p class="photo-hint">Drag to look · Pinch or scroll to zoom · WASD fly · Q / E height</p>
+  <p class="photo-hint">Drag to look · Pinch or scroll to zoom · WASD fly · Q / E height · G grid</p>
  </div>
 </dialog>
 <script src="assets/city-map.js"></script><script src="cities.js"></script><script src="geography.js"></script><script type="module" src="entry3d.js"></script><script src="app.js" defer></script><a class="attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Map data © OpenStreetMap contributors · ODbL</a></body></html>

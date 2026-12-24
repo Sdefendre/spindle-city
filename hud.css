@@ -27,3 +27,5 @@
  #helpPanel table,#helpPanel p{font-size:11px}
  #helpPanel th,#helpPanel td{padding:5px 1px}
 }
+
+#routeCue {grid-column:1/-1;color:#96f5df;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;line-height:1.5}

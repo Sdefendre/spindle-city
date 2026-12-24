@@ -1,18 +1,22 @@
-// Tuned for the existing bicycle model: mass in kg, road speed in m/s.
+// Tuned for the bicycle model: mass in kg, road speed in m/s, wheelbase in m.
 export const classes=[
- {name:'Compact',mass:1120,power:4.9,steering:1.16,top:24},
- {name:'Pickup',mass:2090,power:4.3,steering:.91,top:25},
- {name:'Cargo van',mass:2360,power:3.7,steering:.82,top:22},
- {name:'Sports coupe',mass:1360,power:6.4,steering:1.07,top:32}
+ {name:'Compact',mass:1120,power:4.9,steering:1.16,top:24,wheelbase:2.56,grip:1,braking:1.05,response:1.12,regen:.65},
+ {name:'Pickup',mass:2090,power:4.3,steering:.91,top:25,wheelbase:3.24,grip:.93,braking:.92,response:.88,regen:.6},
+ {name:'Cargo van',mass:2360,power:3.7,steering:.82,top:22,wheelbase:3.42,grip:.88,braking:.85,response:.8,regen:.58},
+ {name:'Sports coupe',mass:1360,power:6.4,steering:1.07,top:32,wheelbase:2.66,grip:1.12,braking:1.14,response:1.16,regen:.72}
 ];
 export function speedLimit(car,roadMax,boosting,dt){
  const cap=roadMax*(car.spec?.top??27)/27+(boosting?6:0);
- return Math.max(cap,Math.abs(car.velocity||0)-3*dt);
+ const step=Number.isFinite(dt)&&dt>0?dt:0;
+ return Math.max(cap,Math.abs(car.velocity||0)-3*step);
 }
 export function driveInput(car,input){
- if(car.destroyed)return {throttle:0,brake:1,steer:0,boost:false};
- const s=car.spec;if(!s)return input;
- return {...input,power:s.power,steer:(input.steer||0)*s.steering};
+ if(!car)return input;
+ const reset=car.drive===null;
+ if(car.destroyed)return {throttle:0,brake:1,steer:0,boost:false,vehicle:car,reset};
+ const s=car.spec;
+ if(!s)return {...input,vehicle:car,reset,regen:car.evId?1.18:input?.regen};
+ return {...input,vehicle:car,reset,power:s.power,steering:s.steering,wheelbase:s.wheelbase,grip:s.grip,braking:s.braking,response:s.response,regen:s.regen};
 }
 export function hit(car,impulse){
  if(!Number.isFinite(impulse)||impulse<3||car.destroyed)return 0;
