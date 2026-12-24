@@ -53,16 +53,36 @@ export const looks=[
  {name:'Warm',css:'sepia(.35) saturate(1.4)',sepia:.35,saturation:1.4},
  {name:'Vivid',css:'saturate(1.65) contrast(1.08)',saturation:1.65,contrast:1.08},
  {name:'Vintage',css:'sepia(.72) contrast(.88)',sepia:.72,contrast:.88},
+ {name:'Portrait',css:'sepia(.18) saturate(1.12) contrast(.94) brightness(1.06)',sepia:.18,saturation:1.12,contrast:.94,brightness:1.06},
+ {name:'Chrome',css:'sepia(.12) hue-rotate(-10deg) saturate(1.32) contrast(1.16) brightness(.98)',sepia:.12,hue:-10,saturation:1.32,contrast:1.16,brightness:.98},
+ {name:'Cinema',css:'sepia(.08) hue-rotate(-16deg) saturate(.88) contrast(1.22) brightness(.94)',sepia:.08,hue:-16,saturation:.88,contrast:1.22,brightness:.94},
 ];
-export function tint(data,{sepia=0,saturation=1,contrast=1}){
+export function tint(data,{sepia=0,hue=0,saturation=1,contrast=1,brightness=1}){
+ const rad=hue*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad);
+ const h00=.213+c*.787-s*.213,h01=.715-c*.715-s*.715,h02=.072-c*.072+s*.928;
+ const h10=.213-c*.213+s*.143,h11=.715+c*.285+s*.140,h12=.072-c*.072-s*.283;
+ const h20=.213-c*.213-s*.787,h21=.715-c*.715+s*.715,h22=.072+c*.928+s*.072;
  for(let i=0;i<data.length;i+=4){
   let r=data[i],g=data[i+1],b=data[i+2];
-  const sr=.393*r+.769*g+.189*b,sg=.349*r+.686*g+.168*b,sb=.272*r+.534*g+.131*b;
-  r=Math.min(255,r+(sr-r)*sepia);g=Math.min(255,g+(sg-g)*sepia);b=Math.min(255,b+(sb-b)*sepia);
-  const y=.2126*r+.7152*g+.0722*b;
-  data[i]=(y+(r-y)*saturation-127.5)*contrast+127.5;
-  data[i+1]=(y+(g-y)*saturation-127.5)*contrast+127.5;
-  data[i+2]=(y+(b-y)*saturation-127.5)*contrast+127.5;
+  if(sepia){
+   const sr=.393*r+.769*g+.189*b,sg=.349*r+.686*g+.168*b,sb=.272*r+.534*g+.131*b;
+   r=clamp(r+(sr-r)*sepia,0,255);g=clamp(g+(sg-g)*sepia,0,255);b=clamp(b+(sb-b)*sepia,0,255);
+  }
+  if(hue){
+   const nr=h00*r+h01*g+h02*b,ng=h10*r+h11*g+h12*b,nb=h20*r+h21*g+h22*b;
+   r=clamp(nr,0,255);g=clamp(ng,0,255);b=clamp(nb,0,255);
+  }
+  if(saturation!==1){
+   const y=.2126*r+.7152*g+.0722*b;
+   r=clamp(y+(r-y)*saturation,0,255);g=clamp(y+(g-y)*saturation,0,255);b=clamp(y+(b-y)*saturation,0,255);
+  }
+  if(contrast!==1){
+   r=clamp((r-127.5)*contrast+127.5,0,255);g=clamp((g-127.5)*contrast+127.5,0,255);b=clamp((b-127.5)*contrast+127.5,0,255);
+  }
+  if(brightness!==1){
+   r=clamp(r*brightness,0,255);g=clamp(g*brightness,0,255);b=clamp(b*brightness,0,255);
+  }
+  data[i]=r;data[i+1]=g;data[i+2]=b;
  }
 }
 export function capturePhoto(canvas,output,render,look){
@@ -80,18 +100,34 @@ export function capturePhoto(canvas,output,render,look){
 
 export function initPhoto({camera,canvas,cockpit,getSubject,render,resetInput}){
  const $=id=>document.getElementById(id),dialog=$('photoMode'),stage=$('photoStage'),slider=$('photoFov');
- const filters=$('photoFilters'),keys=new Set(),points=new Map();
- let lens,previousCinema,previousFilter,time,index=0,busy=false,dirty=false;
+ const filters=$('photoFilters'),hideBtn=$('photoHide'),keys=new Set(),points=new Map();
+ let lens,previousCinema,previousFilter,time,index=0,busy=false,dirty=false,gridOn=false;
+ const gridBtn=$('photoGridToggle'),live=$('photoAnnouncement');
+ function announce(msg){live.textContent=msg}
  function invalidate(){dirty=true}
  function draw(){render(time);dirty=false}
  window.addEventListener('resize',invalidate);
- function filter(i){
+ function syncGrid(){
+  dialog.classList.toggle('show-grid',gridOn);
+  gridBtn.setAttribute('aria-pressed',String(gridOn));
+ }
+ function toggleGrid(){
+  gridOn=!gridOn;syncGrid();
+  const clean=dialog.classList.contains('clean');
+  announce(gridOn?(clean?'Rule of thirds grid on, hidden in clean view':'Rule of thirds grid on'):'Rule of thirds grid off');
+ }
+ function filter(i,notify=true){
   invalidate();
   index=(i+looks.length)%looks.length;canvas.style.filter=looks[index].css;
-  for(const [j,b] of [...filters.children].entries())b.setAttribute('aria-pressed',String(index===j));
+  for(const [j,b] of [...filters.children].entries()){
+   const active=index===j;b.setAttribute('aria-pressed',String(active));
+   if(active&&dialog.open)b.scrollIntoView?.({block:'nearest',inline:'nearest'});
+  }
+  if(notify&&dialog.open)announce(looks[index].name+' color grade');
  }
  for(const [i,look] of looks.entries()){
-  const b=document.createElement('button');b.textContent=look.name;b.onclick=()=>filter(i);filters.append(b);
+  const b=document.createElement('button');b.type='button';b.textContent=look.name;
+  b.setAttribute('aria-pressed','false');b.onclick=()=>filter(i);filters.append(b);
  }
  function syncLens(){
   $('photoMove').textContent=lens.orbit?'Orbit':'Fly';
@@ -107,8 +143,9 @@ export function initPhoto({camera,canvas,cockpit,getSubject,render,resetInput}){
   previousCinema=document.body.classList.contains('cinematic');previousFilter=canvas.style.filter;
   document.body.classList.add('cinematic','taking-photo');
   lens=createPhotoCamera(camera,getSubject(),cockpit,invalidate);
-  dialog.classList.remove('clean');$('photoStatus').textContent='';
-  filter(0);syncLens();dialog.showModal();stage.focus();
+  dialog.classList.remove('clean');hideBtn.setAttribute('aria-pressed','false');
+  syncGrid();$('photoStatus').textContent='';live.textContent='';
+  filter(0,false);syncLens();dialog.showModal();stage.focus();
  }
  function close(){
   if(!dialog.open)return;
@@ -116,7 +153,12 @@ export function initPhoto({camera,canvas,cockpit,getSubject,render,resetInput}){
   document.body.classList.toggle('cinematic',previousCinema);document.body.classList.remove('taking-photo');
   clear();resetInput();dialog.close();$('photoButton').blur();
  }
- function hide(){dialog.classList.toggle('clean');stage.focus()}
+ function hide(){
+  const clean=dialog.classList.toggle('clean');
+  hideBtn.setAttribute('aria-pressed',String(clean));
+  announce(clean?'Clean view on':'Clean view off');
+  stage.focus();
+ }
  async function save(){
   if(busy||!dialog.open)return;
   busy=true;$('savePhoto').disabled=true;$('photoStatus').textContent='Encoding…';
@@ -129,16 +171,17 @@ export function initPhoto({camera,canvas,cockpit,getSubject,render,resetInput}){
   }catch{$('photoStatus').textContent='Could not save PNG'}
   finally{output.width=output.height=0;busy=false;$('savePhoto').disabled=false}
  }
- $('photoExit').onclick=close;$('photoHide').onclick=hide;$('photoMove').onclick=move;
+ $('photoExit').onclick=close;hideBtn.onclick=hide;gridBtn.onclick=toggleGrid;$('photoMove').onclick=move;
  $('savePhoto').onclick=save;slider.oninput=()=>zoom(+slider.value);
  dialog.oncancel=e=>{e.preventDefault();close()};
  dialog.addEventListener('keydown',e=>{
   e.stopPropagation();if(e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.toLowerCase();
   if(k==='escape'||k==='p'){e.preventDefault();if(!e.repeat)close()}
-  else if(!e.repeat&&k==='h')hide();
-  else if(!e.repeat&&k==='o')move();
-  else if(!e.repeat&&k==='f')filter(index+1);
+  else if(k==='h'){if(!e.repeat)hide()}
+  else if(k==='g'){if(!e.repeat)toggleGrid()}
+  else if(k==='o'){if(!e.repeat)move()}
+  else if(k==='f'){if(!e.repeat)filter(index+(e.shiftKey?-1:1))}
   else if(k==='enter'&&e.target===stage){e.preventDefault();if(!e.repeat)save()}
   else keys.add(k);
  });
