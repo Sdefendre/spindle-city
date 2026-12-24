@@ -1,3 +1,9 @@
+casual-walker.glb, dog-walker.glb, hiker.glb and road-worker.glb
+are tevy CC0 1.0 assets with their supplied animations. Source links
+and modifications are in CREDITS.md.
+
+The following notice applies to the three npc_* models.
+
 The character assets in this folder (base mesh, morph targets, skeleton, skins,
 eyes, eyebrows, eyelashes, hair, clothes and proxy meshes) are derived from
 MakeHuman (http://www.makehumancommunity.org) and were explicitly released
