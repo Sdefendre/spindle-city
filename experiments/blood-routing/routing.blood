@@ -1,0 +1,125 @@
+/// Tiny standalone directed weighted shortest-path kernel for Blood v0.0.23.
+/// Synthetic experiment only: positive integer weights, exact directed closures,
+/// and deterministic lexicographic tie-breaking. Not real-world vehicle guidance.
+namespace blood_routing
+
+pub struct Edge {
+    pub from: str
+    pub to: str
+    pub weight: u64
+}
+
+pub struct ClosedEdge {
+    pub from: str
+    pub to: str
+}
+
+pub struct Route {
+    pub distance: u64
+    pub path: Vec<str>
+}
+
+priv struct Candidate {
+    priv node: str
+    priv cost: u64
+    priv path: Vec<str>
+}
+
+priv fn text_less(a: str, b: str) -> bool {
+    let shorter = if a.len() < b.len() { a.len() } else { b.len() }
+    for i in 0..shorter {
+        let x = a.byte(i)
+        let y = b.byte(i)
+        if x != y { return x < y }
+    }
+    a.len() < b.len()
+}
+
+priv fn path_less(a: [str], b: [str]) -> bool {
+    let shorter = if a.len() < b.len() { a.len() } else { b.len() }
+    for i in 0..shorter {
+        if a[i] != b[i] {
+            return text_less(a[i], b[i])
+        }
+    }
+    a.len() < b.len()
+}
+
+priv fn candidate_precedes(a: Candidate, b: Candidate) -> bool {
+    if a.cost != b.cost { return a.cost < b.cost }
+    path_less(a.path.view_of(), b.path.view_of())
+}
+
+priv fn contains_str(xs: [str], needle: str) -> bool {
+    for x in xs {
+        if x == needle { return true }
+    }
+    false
+}
+
+priv fn is_closed(closed: [ClosedEdge], from: str, to: str) -> bool {
+    for edge in closed {
+        if edge.from == from && edge.to == to { return true }
+    }
+    false
+}
+
+/// Returns the minimum-cost directed route, breaking equal-cost ties by the
+/// lexicographically smallest node sequence. Every edge weight must be positive.
+pub fn shortest_path(
+    edges: [Edge],
+    start: str,
+    goal: str,
+    closed_edges: [ClosedEdge],
+    closed_nodes: [str],
+) -> Option<Route> {
+    if contains_str(closed_nodes, start) || contains_str(closed_nodes, goal) {
+        return .None
+    }
+    if start == goal {
+        let path: Vec<str> = [start.clone()]
+        return .Some(Route { distance: 0, path })
+    }
+    let queue: Vec<Candidate> = []
+    let start_path: Vec<str> = [start.clone()]
+    queue.push(Candidate { node: start.clone(), cost: 0, path: start_path })
+    let settled: Vec<str> = []
+    while queue.len() > 0 {
+        let best_i: u64 = 0
+        for i in 1..queue.len() {
+            if candidate_precedes(queue[i], queue[best_i]) {
+                best_i = i
+            }
+        }
+        let last: u64 = queue.len() - 1
+        queue.swap(best_i, last)
+        let popped = queue.try_pop()
+        let .Some(current) = popped else { return .None }
+        if contains_str(settled.view_of(), current.node) {
+            continue
+        }
+        settled.push(current.node.clone())
+        if current.node == goal {
+            return .Some(Route { distance: current.cost, path: current.path })
+        }
+        for edge in edges {
+            if edge.from != current.node {
+                continue
+            }
+            if is_closed(closed_edges, edge.from, edge.to) {
+                continue
+            }
+            if contains_str(closed_nodes, edge.to) || contains_str(settled.view_of(), edge.to) {
+                continue
+            }
+            let next_path = current.path.clone()
+            next_path.push(edge.to.clone())
+            queue.push(Candidate {
+                node: edge.to.clone(),
+                cost: current.cost + edge.weight,
+                path: next_path,
+            })
+        }
+    }
+    .None
+}

@@ -1,0 +1,318 @@
+{
+  "version": 1,
+  "description": "Synthetic directed weighted graph fixtures for the standalone Blood routing experiment. Positive integer weights only; node IDs are ASCII.",
+  "cases": [
+    {
+      "name": "directed_forward",
+      "category": "directed",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 4},
+        {"from": "B", "to": "C", "weight": 3},
+        {"from": "A", "to": "C", "weight": 10}
+      ],
+      "closed_edges": [],
+      "closed_nodes": [],
+      "start": "A",
+      "goal": "C",
+      "expected": {"distance": 7, "path": ["A", "B", "C"]}
+    },
+    {
+      "name": "directed_reverse_absent",
+      "category": "directed",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 4},
+        {"from": "B", "to": "C", "weight": 3},
+        {"from": "A", "to": "C", "weight": 10}
+      ],
+      "closed_edges": [],
+      "closed_nodes": [],
+      "start": "C",
+      "goal": "A",
+      "expected": null
+    },
+    {
+      "name": "directed_cycle_route",
+      "category": "directed",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 2},
+        {"from": "B", "to": "C", "weight": 2},
+        {"from": "C", "to": "A", "weight": 2},
+        {"from": "A", "to": "C", "weight": 10}
+      ],
+      "closed_edges": [],
+      "closed_nodes": [],
+      "start": "A",
+      "goal": "C",
+      "expected": {"distance": 4, "path": ["A", "B", "C"]}
+    },
+    {
+      "name": "shortest_cost_beats_fewer_hops",
+      "category": "directed",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 1},
+        {"from": "B", "to": "C", "weight": 1},
+        {"from": "A", "to": "C", "weight": 3}
+      ],
+      "closed_edges": [],
+      "closed_nodes": [],
+      "start": "A",
+      "goal": "C",
+      "expected": {"distance": 2, "path": ["A", "B", "C"]}
+    },
+    {
+      "name": "parallel_edge_lowest_weight",
+      "category": "directed",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 5},
+        {"from": "A", "to": "B", "weight": 2},
+        {"from": "B", "to": "C", "weight": 1}
+      ],
+      "closed_edges": [],
+      "closed_nodes": [],
+      "start": "A",
+      "goal": "C",
+      "expected": {"distance": 3, "path": ["A", "B", "C"]}
+    },
+    {
+      "name": "self_loops_ignored",
+      "category": "directed",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 5},
+        {"from": "A", "to": "A", "weight": 1},
+        {"from": "B", "to": "B", "weight": 1}
+      ],
+      "closed_edges": [],
+      "closed_nodes": [],
+      "start": "A",
+      "goal": "B",
+      "expected": {"distance": 5, "path": ["A", "B"]}
+    },
+    {
+      "name": "closure_edge_reroutes",
+      "category": "closures",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 1},
+        {"from": "B", "to": "D", "weight": 1},
+        {"from": "A", "to": "C", "weight": 1},
+        {"from": "C", "to": "D", "weight": 1}
+      ],
+      "closed_edges": [{"from": "A", "to": "B"}],
+      "closed_nodes": [],
+      "start": "A",
+      "goal": "D",
+      "expected": {"distance": 2, "path": ["A", "C", "D"]}
+    },
+    {
+      "name": "closure_blocks_only_named_direction",
+      "category": "closures",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 1},
+        {"from": "B", "to": "A", "weight": 1}
+      ],
+      "closed_edges": [{"from": "A", "to": "B"}],
+      "closed_nodes": [],
+      "start": "B",
+      "goal": "A",
+      "expected": {"distance": 1, "path": ["B", "A"]}
+    },
+    {
+      "name": "closure_blocks_named_direction",
+      "category": "closures",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 1},
+        {"from": "B", "to": "A", "weight": 1}
+      ],
+      "closed_edges": [{"from": "A", "to": "B"}],
+      "closed_nodes": [],
+      "start": "A",
+      "goal": "B",
+      "expected": null
+    },
+    {
+      "name": "closure_unknown_edge_no_effect",
+      "category": "closures",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 1}
+      ],
+      "closed_edges": [{"from": "A", "to": "C"}],
+      "closed_nodes": [],
+      "start": "A",
+      "goal": "B",
+      "expected": {"distance": 1, "path": ["A", "B"]}
+    },
+    {
+      "name": "closure_node_removed",
+      "category": "closures",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 1},
+        {"from": "B", "to": "C", "weight": 1},
+        {"from": "B", "to": "D", "weight": 1},
+        {"from": "A", "to": "C", "weight": 10},
+        {"from": "A", "to": "D", "weight": 10}
+      ],
+      "closed_edges": [],
+      "closed_nodes": ["B"],
+      "start": "A",
+      "goal": "C",
+      "expected": {"distance": 10, "path": ["A", "C"]}
+    },
+    {
+      "name": "closure_start_node_blocked",
+      "category": "closures",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 1}
+      ],
+      "closed_edges": [],
+      "closed_nodes": ["A"],
+      "start": "A",
+      "goal": "B",
+      "expected": null
+    },
+    {
+      "name": "closure_goal_node_blocked",
+      "category": "closures",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 1},
+        {"from": "B", "to": "C", "weight": 1}
+      ],
+      "closed_edges": [],
+      "closed_nodes": ["C"],
+      "start": "A",
+      "goal": "C",
+      "expected": null
+    },
+    {
+      "name": "disconnected_components",
+      "category": "disconnected",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 1},
+        {"from": "C", "to": "D", "weight": 1}
+      ],
+      "closed_edges": [],
+      "closed_nodes": [],
+      "start": "A",
+      "goal": "D",
+      "expected": null
+    },
+    {
+      "name": "isolated_goal_unknown",
+      "category": "disconnected",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 1}
+      ],
+      "closed_edges": [],
+      "closed_nodes": [],
+      "start": "A",
+      "goal": "Z",
+      "expected": null
+    },
+    {
+      "name": "isolated_start_unknown",
+      "category": "disconnected",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 1}
+      ],
+      "closed_edges": [],
+      "closed_nodes": [],
+      "start": "Z",
+      "goal": "B",
+      "expected": null
+    },
+    {
+      "name": "tie_lexicographic_ignores_insertion_order",
+      "category": "ties",
+      "edges": [
+        {"from": "A", "to": "C", "weight": 1},
+        {"from": "C", "to": "D", "weight": 1},
+        {"from": "A", "to": "B", "weight": 1},
+        {"from": "B", "to": "D", "weight": 1}
+      ],
+      "closed_edges": [],
+      "closed_nodes": [],
+      "start": "A",
+      "goal": "D",
+      "expected": {"distance": 2, "path": ["A", "B", "D"]}
+    },
+    {
+      "name": "tie_multi_hop_lexicographic",
+      "category": "ties",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 1},
+        {"from": "B", "to": "E", "weight": 1},
+        {"from": "E", "to": "G", "weight": 1},
+        {"from": "A", "to": "C", "weight": 1},
+        {"from": "C", "to": "D", "weight": 1},
+        {"from": "D", "to": "G", "weight": 1}
+      ],
+      "closed_edges": [],
+      "closed_nodes": [],
+      "start": "A",
+      "goal": "G",
+      "expected": {"distance": 3, "path": ["A", "B", "E", "G"]}
+    },
+    {
+      "name": "tie_after_closure",
+      "category": "ties",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 1},
+        {"from": "B", "to": "D", "weight": 1},
+        {"from": "A", "to": "C", "weight": 1},
+        {"from": "C", "to": "D", "weight": 1}
+      ],
+      "closed_edges": [{"from": "A", "to": "B"}],
+      "closed_nodes": [],
+      "start": "A",
+      "goal": "D",
+      "expected": {"distance": 2, "path": ["A", "C", "D"]}
+    },
+    {
+      "name": "start_equals_goal",
+      "category": "trivial",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 1}
+      ],
+      "closed_edges": [],
+      "closed_nodes": [],
+      "start": "A",
+      "goal": "A",
+      "expected": {"distance": 0, "path": ["A"]}
+    },
+    {
+      "name": "start_equals_goal_unknown_node",
+      "category": "trivial",
+      "edges": [],
+      "closed_edges": [],
+      "closed_nodes": [],
+      "start": "Q",
+      "goal": "Q",
+      "expected": {"distance": 0, "path": ["Q"]}
+    },
+    {
+      "name": "start_equals_goal_closed",
+      "category": "trivial",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 1}
+      ],
+      "closed_edges": [],
+      "closed_nodes": ["A"],
+      "start": "A",
+      "goal": "A",
+      "expected": null
+    },
+    {
+      "name": "closure_longer_detour_wins",
+      "category": "closures",
+      "edges": [
+        {"from": "A", "to": "B", "weight": 1},
+        {"from": "B", "to": "D", "weight": 1},
+        {"from": "A", "to": "C", "weight": 5},
+        {"from": "C", "to": "D", "weight": 1}
+      ],
+      "closed_edges": [{"from": "A", "to": "B"}],
+      "closed_nodes": [],
+      "start": "A",
+      "goal": "D",
+      "expected": {"distance": 6, "path": ["A", "C", "D"]}
+    }
+  ]
+}

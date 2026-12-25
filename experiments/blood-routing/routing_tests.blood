@@ -1,0 +1,317 @@
+/// Executable Blood checks for the standalone routing kernel.
+/// Each test mirrors one fixture under fixtures/cases.json.
+namespace blood_routing
+
+priv fn expect_route(
+    edges: Vec<Edge>,
+    closed_edges: Vec<ClosedEdge>,
+    closed_nodes: Vec<str>,
+    start: str,
+    goal: str,
+    distance: u64,
+    expected_path: Vec<str>,
+) {
+    let got = shortest_path(
+        edges.view_of(),
+        start,
+        goal,
+        closed_edges.view_of(),
+        closed_nodes.view_of(),
+    )
+    if got is .Some(route) {
+        assert route.distance == distance
+        assert route.path.len() == expected_path.len()
+        for i in 0..expected_path.len() {
+            assert route.path[i] == expected_path[i]
+        }
+    } else {
+        assert false
+    }
+}
+
+priv fn expect_none(
+    edges: Vec<Edge>,
+    closed_edges: Vec<ClosedEdge>,
+    closed_nodes: Vec<str>,
+    start: str,
+    goal: str,
+) {
+    let got = shortest_path(
+        edges.view_of(),
+        start,
+        goal,
+        closed_edges.view_of(),
+        closed_nodes.view_of(),
+    )
+    assert got is .None
+}
+
+test "directed_forward" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 4 },
+        Edge { from: "B", to: "C", weight: 3 },
+        Edge { from: "A", to: "C", weight: 10 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = []
+    let closed_nodes: Vec<str> = []
+    let expected: Vec<str> = ["A", "B", "C"]
+    expect_route(edges, closed_edges, closed_nodes, "A", "C", 7, expected)
+}
+
+test "directed_reverse_absent" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 4 },
+        Edge { from: "B", to: "C", weight: 3 },
+        Edge { from: "A", to: "C", weight: 10 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = []
+    let closed_nodes: Vec<str> = []
+    expect_none(edges, closed_edges, closed_nodes, "C", "A")
+}
+
+test "directed_cycle_route" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 2 },
+        Edge { from: "B", to: "C", weight: 2 },
+        Edge { from: "C", to: "A", weight: 2 },
+        Edge { from: "A", to: "C", weight: 10 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = []
+    let closed_nodes: Vec<str> = []
+    let expected: Vec<str> = ["A", "B", "C"]
+    expect_route(edges, closed_edges, closed_nodes, "A", "C", 4, expected)
+}
+
+test "shortest_cost_beats_fewer_hops" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 1 },
+        Edge { from: "B", to: "C", weight: 1 },
+        Edge { from: "A", to: "C", weight: 3 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = []
+    let closed_nodes: Vec<str> = []
+    let expected: Vec<str> = ["A", "B", "C"]
+    expect_route(edges, closed_edges, closed_nodes, "A", "C", 2, expected)
+}
+
+test "parallel_edge_lowest_weight" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 5 },
+        Edge { from: "A", to: "B", weight: 2 },
+        Edge { from: "B", to: "C", weight: 1 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = []
+    let closed_nodes: Vec<str> = []
+    let expected: Vec<str> = ["A", "B", "C"]
+    expect_route(edges, closed_edges, closed_nodes, "A", "C", 3, expected)
+}
+
+test "self_loops_ignored" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 5 },
+        Edge { from: "A", to: "A", weight: 1 },
+        Edge { from: "B", to: "B", weight: 1 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = []
+    let closed_nodes: Vec<str> = []
+    let expected: Vec<str> = ["A", "B"]
+    expect_route(edges, closed_edges, closed_nodes, "A", "B", 5, expected)
+}
+
+test "closure_edge_reroutes" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 1 },
+        Edge { from: "B", to: "D", weight: 1 },
+        Edge { from: "A", to: "C", weight: 1 },
+        Edge { from: "C", to: "D", weight: 1 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = [
+        ClosedEdge { from: "A", to: "B" },
+    ]
+    let closed_nodes: Vec<str> = []
+    let expected: Vec<str> = ["A", "C", "D"]
+    expect_route(edges, closed_edges, closed_nodes, "A", "D", 2, expected)
+}
+
+test "closure_blocks_only_named_direction" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 1 },
+        Edge { from: "B", to: "A", weight: 1 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = [
+        ClosedEdge { from: "A", to: "B" },
+    ]
+    let closed_nodes: Vec<str> = []
+    let expected: Vec<str> = ["B", "A"]
+    expect_route(edges, closed_edges, closed_nodes, "B", "A", 1, expected)
+}
+
+test "closure_blocks_named_direction" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 1 },
+        Edge { from: "B", to: "A", weight: 1 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = [
+        ClosedEdge { from: "A", to: "B" },
+    ]
+    let closed_nodes: Vec<str> = []
+    expect_none(edges, closed_edges, closed_nodes, "A", "B")
+}
+
+test "closure_unknown_edge_no_effect" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 1 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = [
+        ClosedEdge { from: "A", to: "C" },
+    ]
+    let closed_nodes: Vec<str> = []
+    let expected: Vec<str> = ["A", "B"]
+    expect_route(edges, closed_edges, closed_nodes, "A", "B", 1, expected)
+}
+
+test "closure_node_removed" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 1 },
+        Edge { from: "B", to: "C", weight: 1 },
+        Edge { from: "B", to: "D", weight: 1 },
+        Edge { from: "A", to: "C", weight: 10 },
+        Edge { from: "A", to: "D", weight: 10 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = []
+    let closed_nodes: Vec<str> = ["B"]
+    let expected: Vec<str> = ["A", "C"]
+    expect_route(edges, closed_edges, closed_nodes, "A", "C", 10, expected)
+}
+
+test "closure_start_node_blocked" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 1 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = []
+    let closed_nodes: Vec<str> = ["A"]
+    expect_none(edges, closed_edges, closed_nodes, "A", "B")
+}
+
+test "closure_goal_node_blocked" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 1 },
+        Edge { from: "B", to: "C", weight: 1 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = []
+    let closed_nodes: Vec<str> = ["C"]
+    expect_none(edges, closed_edges, closed_nodes, "A", "C")
+}
+
+test "disconnected_components" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 1 },
+        Edge { from: "C", to: "D", weight: 1 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = []
+    let closed_nodes: Vec<str> = []
+    expect_none(edges, closed_edges, closed_nodes, "A", "D")
+}
+
+test "isolated_goal_unknown" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 1 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = []
+    let closed_nodes: Vec<str> = []
+    expect_none(edges, closed_edges, closed_nodes, "A", "Z")
+}
+
+test "isolated_start_unknown" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 1 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = []
+    let closed_nodes: Vec<str> = []
+    expect_none(edges, closed_edges, closed_nodes, "Z", "B")
+}
+
+test "tie_lexicographic_ignores_insertion_order" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "C", weight: 1 },
+        Edge { from: "C", to: "D", weight: 1 },
+        Edge { from: "A", to: "B", weight: 1 },
+        Edge { from: "B", to: "D", weight: 1 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = []
+    let closed_nodes: Vec<str> = []
+    let expected: Vec<str> = ["A", "B", "D"]
+    expect_route(edges, closed_edges, closed_nodes, "A", "D", 2, expected)
+}
+
+test "tie_multi_hop_lexicographic" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 1 },
+        Edge { from: "B", to: "E", weight: 1 },
+        Edge { from: "E", to: "G", weight: 1 },
+        Edge { from: "A", to: "C", weight: 1 },
+        Edge { from: "C", to: "D", weight: 1 },
+        Edge { from: "D", to: "G", weight: 1 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = []
+    let closed_nodes: Vec<str> = []
+    let expected: Vec<str> = ["A", "B", "E", "G"]
+    expect_route(edges, closed_edges, closed_nodes, "A", "G", 3, expected)
+}
+
+test "tie_after_closure" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 1 },
+        Edge { from: "B", to: "D", weight: 1 },
+        Edge { from: "A", to: "C", weight: 1 },
+        Edge { from: "C", to: "D", weight: 1 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = [
+        ClosedEdge { from: "A", to: "B" },
+    ]
+    let closed_nodes: Vec<str> = []
+    let expected: Vec<str> = ["A", "C", "D"]
+    expect_route(edges, closed_edges, closed_nodes, "A", "D", 2, expected)
+}
+
+test "start_equals_goal" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 1 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = []
+    let closed_nodes: Vec<str> = []
+    let expected: Vec<str> = ["A"]
+    expect_route(edges, closed_edges, closed_nodes, "A", "A", 0, expected)
+}
+
+test "start_equals_goal_unknown_node" {
+    let edges: Vec<Edge> = []
+    let closed_edges: Vec<ClosedEdge> = []
+    let closed_nodes: Vec<str> = []
+    let expected: Vec<str> = ["Q"]
+    expect_route(edges, closed_edges, closed_nodes, "Q", "Q", 0, expected)
+}
+
+test "start_equals_goal_closed" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 1 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = []
+    let closed_nodes: Vec<str> = ["A"]
+    expect_none(edges, closed_edges, closed_nodes, "A", "A")
+}
+
+test "closure_longer_detour_wins" {
+    let edges: Vec<Edge> = [
+        Edge { from: "A", to: "B", weight: 1 },
+        Edge { from: "B", to: "D", weight: 1 },
+        Edge { from: "A", to: "C", weight: 5 },
+        Edge { from: "C", to: "D", weight: 1 },
+    ]
+    let closed_edges: Vec<ClosedEdge> = [
+        ClosedEdge { from: "A", to: "B" },
+    ]
+    let closed_nodes: Vec<str> = []
+    let expected: Vec<str> = ["A", "C", "D"]
+    expect_route(edges, closed_edges, closed_nodes, "A", "D", 6, expected)
+}
