@@ -64,7 +64,7 @@ test('cinematic toggles both ways; a tap restores it but a look drag does not',(
 test('cinematic overrides the mobile touch layout and transient HUD even when visible inline',()=>{
  const css=readFileSync(new URL('../dist/style.css',import.meta.url),'utf8');
  const hidden=[...css.matchAll(/([^{}]+)\{\s*display:none!important\s*;?\}/g)].flatMap(m=>m[1].split(',').map(s=>s.trim()));
- for(const id of ['touch','prompt','toast','bottom','extrasHud','missionHud','missionBanner','wantedHud']){
+ for(const id of ['touch','prompt','toast','bottom','wantedHud']){
   assert.ok(hidden.includes('.cinematic #'+id),id+' should be hidden');
  }
 });

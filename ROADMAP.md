@@ -3,33 +3,30 @@
 Spindle City is a browser game built in public. This page is the plan of record; each item below has
 a GitHub issue with acceptance criteria, and items labelled `good first issue` are deliberately small.
 
-Last reviewed: December 1, 2026.
+Free roam update, December 2026.
 
 ## Where the project is
 
-Already in the game on `main` (`15280c85`):
+The free-roam game includes the following features.
 
-- A real OpenStreetMap map of two cities, Fall River and New Bedford, as separate bounded play spaces.
+- A real OpenStreetMap map of three cities, Fall River, New Bedford and Boston, as separate bounded play spaces.
 - On-foot third- and first-person movement, plus entering and leaving cars.
-- A white electric SUV with a bicycle-model drive feel, boost and swept-box collisions.
+- Four EVs and civilian vehicles with a bicycle-model drive feel, boost and swept-box collisions.
 - Ambient traffic and pedestrians, including knock-down physics.
 - Minimap, full map and auto-drive GPS over a directed road graph.
-- Courier jobs with cash, a day/night cycle and `N` to skip three hours (`extras.js`).
+- Spoken local conversations, a day/night cycle and `N` to skip three hours (`extras.js`).
 - Night streetlights as a deferred screen-space pass, with `?lights=off` for comparison.
 - Gamepad support (Xbox and DualSense layouts via the W3C standard mapping) and touch controls.
 - PWA manifest and service worker, plus quality presets (auto, high, balanced, mobile).
 
-What is not there yet is listed below. Nothing in this file is a promise of a date.
+The waves below record the original project plan. The current direction is open exploration without jobs, timers or chases.
 
 ## Wave 1 (now)
 
 | # | Item | Done when |
 | --- | --- | --- |
 | 1 | **Open-source polish** | README, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, issue and PR templates, CI (syntax check plus `node:test`), roadmap issues. A separate PR proposes auto-deploying `main` to `gh-pages`; it needs the owner's approval before merge. |
-| 2 | **Missions and objectives** | A mission framework and objective HUD, map waypoints by click or tap, three starter missions on real landmarks, rewards, and save/load. |
-| 3 | **Wanted level and police** | Heat from crimes, a 1–5 star scale, police pursuit AI on the road graph, sirens and a lightbar, an evade/busted loop, and caps that keep mobile playable. |
 
-Mission and police work is tracked in its own thread and does not wait on this roadmap.
 
 ## Wave 2
 
@@ -46,17 +43,14 @@ Mission and police work is tracked in its own thread and does not wait on this r
 | 7 | **Audio** | Radio stations using CC0 or original music, engine and tyre synthesis, ambient city beds. |
 | 8 | **Weather** | Rain, fog and wet roads tied to the day/night cycle. |
 | 9 | **Photo mode** | Free camera, filters, and export to PNG. |
-| 10 | **Side activities** | Taxi fares, time trials, and street races with local leaderboards. |
 
 ## Wave 4 (stretch)
 
 | # | Item |
 | --- | --- |
-| 11 | Story mission chain with a cutscene camera |
 | 12 | A few enterable interiors |
 | 13 | Character customization |
 | 14 | A continuous two-city road trip |
-| 15 | Ghost-race sharing |
 | 16 | A WebGPU renderer path behind a flag |
 
 ## Showcase extras

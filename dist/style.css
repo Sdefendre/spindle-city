@@ -55,15 +55,14 @@ kbd{font:10px system-ui,sans-serif;border:1px solid #151e2e38;background:#fff8;p
 #objectives,#bulletins,#cityStatus{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0}
 #bulletins{align-items:center}
 #cityStatus{align-items:flex-end}
-#location,#extrasHud,#mission,.clock,.minimap,#toast,#prompt{
+#location,#placeStatus,.clock,.minimap,#toast,#prompt{
  border-radius:12px;color:white;background:var(--panel);border:1px solid #ffffff29;box-shadow:var(--shadow-sm);
 }
 #location{display:grid;grid-template-columns:6px minmax(0,1fr);align-items:center;gap:2px 8px;max-width:100%;padding:9px 12px}
 #district{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .live-dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
 #location small{grid-column:2;font-size:9px;letter-spacing:.7px;color:#c2d2e5}
-#extrasHud{font-size:11px;letter-spacing:.25px;padding:6px 12px;max-width:100%;overflow-wrap:anywhere;order:1;color:var(--accent)}
-#mission{padding:10px;width:min(100%,154px)}
+#placeStatus{padding:10px;width:min(100%,154px)}
 .progress-label{display:flex;justify-content:space-between;align-items:center;font-size:11px}
 .progress-label span{text-transform:uppercase;font-size:9px;letter-spacing:1.2px}
 .progress{height:3px;background:#ffffff3d;border-radius:99px;margin:6px 0 9px;overflow:hidden}
@@ -202,8 +201,8 @@ select{width:100%;max-width:100%;padding:11px;border:1px solid var(--line);backg
 .driving #gearTouch,.driving #brakeTouch,.driving #accelerateTouch{display:block}
 .driving #runTouch{display:none}
 
-.cinematic #driveHud,.cinematic header,.cinematic #location,.cinematic #mission,.cinematic #bottom,.cinematic #prompt,.cinematic .grain,.cinematic #extrasHud,
-.cinematic #perfHud,.cinematic #soundCaption,.cinematic #touch,.cinematic #toast,.cinematic #missionHud,.cinematic #missionBanner,.cinematic #wantedHud,.cinematic .app-update{display:none!important}
+.cinematic #driveHud,.cinematic header,.cinematic #location,.cinematic #placeStatus,.cinematic #bottom,.cinematic #prompt,.cinematic .grain,
+.cinematic #perfHud,.cinematic #soundCaption,.cinematic #touch,.cinematic #toast,.cinematic #wantedHud,.cinematic .app-update{display:none!important}
 .attribution{position:fixed;bottom:calc(3px + env(safe-area-inset-bottom));right:max(8px,env(safe-area-inset-right));font-size:9px;color:#fff;background:#132238c9;padding:2px 5px;border-radius:3px;z-index:4;max-width:95vw;text-align:right}
 .attribution a{color:inherit;text-decoration:none}
 .attribution a:hover{text-decoration:underline}
@@ -245,10 +244,9 @@ body:not(.playing) #driveHud{display:none}
  #objectives{grid-area:jobs}
  #cityStatus{grid-area:city}
  #bulletins{grid-area:notice}
- #mission{padding:8px}
+ #placeStatus{padding:8px}
  #mapButton{min-height:44px}
  #district{font-size:12px}
- #extrasHud{font-size:10px;line-height:1.45}
  #toast{font-size:12px;padding:8px 13px}
  .clock{padding:10px 12px}
  .clock>small{font-size:24px}
@@ -289,8 +287,8 @@ body:not(.playing) #driveHud{display:none}
  #driveHud{gap:6px;top:max(6px,env(safe-area-inset-top));bottom:calc(12px + env(safe-area-inset-bottom))}
  .hud-body{grid-template-areas:none;grid-template-columns:minmax(0,30%) minmax(0,1fr) minmax(0,30%)}
  #objectives,#bulletins,#cityStatus{grid-area:auto}
- #location,#extrasHud,.minimap,#prompt,.progress,.progress-label,#clockCity{display:none!important}
- #mission{padding:3px;width:100px}
+ #location,.minimap,#prompt,.progress,.progress-label,#clockCity{display:none!important}
+ #placeStatus{padding:3px;width:100px}
  #bottom{position:absolute;bottom:0;left:110px}
  .clock{padding:7px}.clock>small{font-size:18px}.clock b{display:none}
  #joystick{width:90px;height:90px}
@@ -373,3 +371,34 @@ body:not(.playing) #driveHud{display:none}
 .first-person:not(.high-contrast) .top-actions kbd{background:#ffffff18;color:#eee}
 .first-person:not(.high-contrast) #radioButton{background:#16443f;color:var(--accent)}
 .first-person:not(.high-contrast) #autoButton{color:#a7d8ff}
+
+#walkStart{margin:0 0 10px;color:white;background:#18283a;box-shadow:none}
+#walkStart:hover{background:#274261}
+#talkButton{min-height:44px;background:#94efd5;color:#122d28}
+#scConversation{position:fixed;margin:auto 4vw auto auto;max-height:90dvh;width:min(410px,44vw);
+ border:1px solid #ffffff32;padding:0;border-radius:20px;background:#0a1725f5;color:#f6fafb;
+ box-shadow:0 12px 62px #0005;overscroll-behavior:contain}
+#scConversation::backdrop{background:linear-gradient(90deg,transparent 32%,#04111f80)}
+body:has(#scConversation[open]) #driveHud{display:none}
+.sc{padding:22px}
+.sc small{color:#88dec9;text-transform:uppercase}
+.sc h2{font-size:25px;margin:6px 28px 9px 0;font-weight:650}
+.sc .text{font-size:16px;line-height:1.48;margin:12px 0 17px;overflow-wrap:anywhere}
+.sc button,.sc input{min-height:42px;color:inherit;background:#ffffff0d;border:1px solid #ffffff29;font-size:14px;border-radius:10px}
+.sc button:hover,.sc button:focus-visible{background:#20433f;outline:1px solid #9ae6d1}
+.sc .x{position:absolute;top:12px;right:12px;font-size:22px;padding:0;width:42px}
+.sc .choices{display:grid;gap:6px}
+.sc .choices button{text-align:left}
+.sc form:not([hidden]),.sc .foot{display:flex;align-items:center;gap:8px;margin-top:12px}
+.sc input{min-width:0;flex:1;padding:0 10px;user-select:text;font-size:16px}
+.sc .foot{justify-content:space-between;font-size:12px;color:#b4cbce}
+.sc .enable,.sc form button{background:#9ff0d8;color:#0e2931;white-space:nowrap}
+.sc .enable:hover,.sc form button:hover{background:#c5ffeb}
+.sc .walk{width:100%;background:none;border:none;color:#a3efdd}
+@media(max-width:700px) and (orientation:portrait){
+ #scConversation{width:calc(100vw - 20px);max-height:60dvh;margin:auto auto max(10px,env(safe-area-inset-bottom))}
+ #scConversation::backdrop{background:linear-gradient(transparent 25%,#04111f80)}
+ .sc{padding:14px}.sc h2{font-size:21px}.sc .text{font-size:14px;margin:8px 0 12px}
+ .sc .choices button{min-height:42px;padding:7px 10px}.sc .foot{margin-top:5px}
+}
+@media(max-height:540px){.sc{padding:14px}.sc .text{font-size:13px}.sc button{min-height:36px;padding:7px 10px}.sc .foot{margin-top:4px}}

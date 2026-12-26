@@ -8,9 +8,9 @@
 
 ![Spindle City at night: a brick street lit by streetlights, HUD hidden](docs/evidence/night-lights/after/desktop.png)
 
-Spindle City is a static Three.js game set on real OpenStreetMap streets in Fall River, New Bedford and Boston, Massachusetts. Walk the sidewalks, choose one of four EVs, drive the mapped roads, follow a GPS route, run courier jobs and watch the city go from daylight to streetlights. There is no build step, no bundler and no server: `dist/` is the source, and any static file host can serve it.
+Spindle City is a static Three.js game set on real OpenStreetMap streets in Fall River, New Bedford and Boston, Massachusetts. Walk the sidewalks, choose one of four EVs, drive the mapped roads, follow a GPS route, meet locals and watch the city go from daylight to streetlights. There is no build step, no bundler and no server: `dist/` is the source, and any static file host can serve it.
 
-Fall River is **Spindle City**, New Bedford is **Harbor City** and Boston is **Hub City**. Each destination has its own map, missions, records and discoveries.
+Fall River is **Spindle City**, New Bedford is **Harbor City** and Boston is **Hub City**. Each destination has its own map, residents and discoveries.
 
 ### Boston and the city passport
 
@@ -29,9 +29,9 @@ Boston uses a bounded extract. Building footprints, roof sections, park trees, w
 This is a playable prototype, not a finished game. What is missing is listed in the [roadmap](ROADMAP.md) rather than implied away:
 
 - Signal timing is procedural, not live municipal data. Ambient traffic uses directed lanes and yields at junctions. Auto drive previews distance and estimated time, shows upcoming turns and slows before bends. For landmarks off the road network it shows the remaining distance from a nearby road stop. It follows a road graph but does not model signal phases or turn restrictions.
-- Vehicle damage lasts for the current session. Cash, mission progress and time-trial records are saved locally per city.
+- Vehicle damage lasts for the current session. Repairs are free. Discovery and clock saves are local to each city.
 - Buildings are exterior-only; there are no interiors.
-- No frame rate or device performance is claimed anywhere in this repo. Measure it yourself with `?lights=off` and the quality presets.
+- Performance varies by device. See the [experiment log](docs/evidence/free-roam/program.md) to run the Boston comparison.
 - The controller mapping has unit tests but has not been checked against physical hardware in this repo.
 
 ## Features
@@ -42,10 +42,10 @@ This is a playable prototype, not a finished game. What is missing is listed in 
 | On foot | Third- and first-person walking, camera-relative movement, sprint, drag or arrow-key look, wheel zoom, building/water/prop collisions. |
 | Driving | Enter and exit the car, fixed-step bicycle model with swept-box collision, 27 m/s on highways and 18 m/s elsewhere, hard brake, reverse, boost with a recharge meter. |
 | Car feel | Speed-linked chase camera and FOV, body roll and pitch, brake and reverse lights, impact shake, all disabled under `prefers-reduced-motion`. |
-| Traffic | Cars turn, queue at signals, stop for walkers and honk when blocked. Walkers wait at curbs and run from speeding vehicles and pursuits. |
+| Traffic | Cars turn, queue at signals, stop for walkers and honk when blocked. Walkers wait at curbs and run from speeding vehicles. |
 | Pedestrians | Sidewalk crowds with recycling around the player, plus cannon-es knock-down physics and up to seven nearby animated models from tevy and MakeHuman. |
 | Navigation | Minimap, full driving display, seven landmarks per city, discovery progress saved locally, highway access buttons, auto drive over a directed road graph. |
-| Courier jobs | Pick up at an orange beacon, deliver to a green one before the timer ends, get paid, keep the cash in local storage. |
+| Conversations | Locals greet you on approach. Pick a topic or enable an on-device model for free chat. |
 | Weather | Clear, overcast, evening rain and morning fog follow the game clock. Fully wet roads reduce braking force by 20%, including reverse-key braking. Leave extra stopping distance until the road dries. Force a front with `?weather=clear`, `overcast`, `rain` or `fog`. |
 | Time of day | A 20-minute game day, `N` skips three hours, night streetlights run as a deferred screen-space pass (`?lights=off` to compare). |
 | Input | Keyboard, touch (stick, pedals, gear, boost, run, interact) and W3C standard gamepads. |
@@ -66,6 +66,7 @@ More screenshots and clips live in [`docs/evidence/`](docs/evidence/).
 | `Shift` | sprint | boost while the meter lasts |
 | `Space` | — | hard brake; steer at speed to slide |
 | `E` | get into the nearby car, inspect a landmark | step out |
+| `T` | talk to the nearest local | — |
 | `V` | third person ↔ first person | chase camera ↔ cockpit |
 | `Q` (hold) | | look back |
 | `M` | open or close the map | open or close the map |
@@ -118,6 +119,7 @@ Any stick or trigger input cancels auto drive. After a connect, reconnect, overl
 | Layer | What is used |
 | --- | --- |
 | Renderer | Three.js r180, vendored in `dist/vendor/` (MIT), with GLTFLoader, HDRLoader and RGBELoader |
+| Local speech and chat | Kokoro-82M, kokoro-js 1.2.1 + ONNX Runtime, SmolLM2-135M-Instruct and wllama 4.1.0. See [notices](CREDITS.md#optional-on-device-conversations). |
 | Physics | cannon-es, vendored in `dist/vendor/` (MIT), for pedestrian knock-downs |
 | Map data | OpenStreetMap and OpenCities, prepared offline as local ODbL map assets |
 | App code | Plain ES modules and Canvas 2D. No bundler, no package.json, no framework |
@@ -159,7 +161,8 @@ Everything runs client-side. There is no backend, no account and no telemetry.
 | `drive-feel.js` | Chase camera, FOV, body roll, brake lights and impact shake. |
 | `traffic.js`, `lanes.js`, `traffic-core.js`, `signals.js` | Directed lane following, signals, crossings and yielding. Ambient budgets (cars / walkers / signal heads): high 45 / 24 / 40, balanced 28 / 16 / 24, mobile 16 / 10 / 12. Auto selects mobile on coarse pointers and high otherwise. Parked and police vehicles are separate. |
 | `presentation.js` | Post pass: MSAA, contact AO, optics, tonemapping, vignette and the night lamp pass. |
-| `extras.js` | Day/night cycle, GPS ribbon, courier jobs, cash and the time skip. |
+| `extras.js` | Day/night cycle, GPS ribbon, map pins and the time skip. |
+| `encounters.js`, `conversation*.js`, `npc-voice.js`, `npc-brain.js` | Proximity, dialogue, speech and optional local inference. |
 | `audio.js` | WebAudio synthesis and licensed clips, one context, bounded voices. |
 | `gamepad.js` | DOM-free W3C standard gamepad state machine, covered by the unit tests. |
 | `game.js` | Legacy 2D map prototype. Not loaded by `index.html`. |
@@ -175,45 +178,15 @@ When online, the game checks for a new release at launch, every five minutes whi
 
 The service worker asks the server to validate page and code requests even when the browser has a recent copy. Cached files provide an offline fallback, but a complete offline game still depends on which maps and assets have loaded.
 
-## Street jobs and repairs
+## Free roam
 
-Open **Driving display** (M or the controller map button) while driving. In **Street jobs**, pick a job or stop the current one. Use the same map controls with touch, keyboard or D-pad and confirm. The GPS ribbon and map show the next target. Exiting the car, wrecking it, getting busted or using travel shortcuts ends a street job.
+Choose **Start on foot** and walk toward the person ahead. They greet you when you get close. Press **T** or tap their name to talk. Use the topic buttons for immediate replies and **Walk away** or **Esc** to leave. Speech follows the sound switch and master level. Kokoro voices are streamed as small, pre-rendered MP3s. Subtitles work without audio.
 
-- **Taxi fare**: stop beside the passenger and again at drop-off. The meter starts at pickup. Distance sets the base fare; faster trips and less damage earn a bigger tip.
-- **Time trial**: drive through the start gate, then clear the numbered sequence of checkpoints. The map lists your five fastest runs for the city. The approach to the gate does not count.
-- **Fragile freight**: deliver ceramics before the clock expires. Every five points of damage take another second off the clock.
-- **Getaway**: start with at least two stars, lose the heat and reach the garage.
+**Enable AI** adds a text field for your own questions. The first use downloads roughly 116 MB for chat, including a pinned four-bit [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) and a WebAssembly runtime. With sound on, another 116 MB loads the same Kokoro speech model to read new replies in a worker. You can use the topic buttons and hear their replies during the download. The browser caches weights when storage allows. Inference runs on your device and uses the current conversation's last exchange. Closing a conversation clears its history. Small models can repeat themselves or invent details. For directions use the map.
 
-Step out and enter a civilian compact, pickup, cargo van or sports coupe for different steering, acceleration and speed. Impacts wear down the car. At zero health, switch cars or request roadside service on the map. The green **+** marks the garage. Use **Route to garage**, then open the map there to repair and respray for $75. Repairing damage while police are searching removes one star, once per visit with a 12-second cooldown. Roadside service and Getaway never lower heat.
+Walk up to a civilian car and press **E** or tap **DRIVE**. Step out the same way. You can switch among compacts, pickups, cargo vans, sports coupes and the four EVs. Use **V** for a driver's view. Repair or respray for free. There are no jobs, timers, fares or police chases.
 
-## Missions and waypoints
-
-Three starter missions and an optional relay run in all three cities, each starting at a gold beacon on the road beside a mapped landmark (`places`). Drive or walk into one and press **E**, **A** on a controller, or tap **Start mission**. The first starter and the optional relay are available immediately. Passing a starter unlocks the next one.
-
-- **Morning Edition** (timed delivery): collect a bundle at one landmark and deliver it across downtown. The clock starts at pickup, and leaving the car for more than 12 s fails it.
-- **Harbor Lights** (checkpoint drive): drive a timed run of up to ten checkpoints along a planned waterfront road route.
-- **Field Notes** (on-foot scouting): walk to landmarks, hold still for 1.5 s to take each photo, then get into any car.
-
-- **Spindle to Bay** in Fall River, **Salt & Cobbles** in New Bedford and **Back Bay Dispatch** in Boston combine a checkpoint drive, an on-foot survey and a timed delivery.
-
-Street jobs track personal bests separately in each city. Improving a record pays the difference in pace bonuses. Auto drive cancels a street job. Existing top-five trial times carry over.
-
-Rules live in `dist/mission-core.js`. It is pure and has no DOM, so `tests/missions.test.mjs` covers it: objective progression, the timer and abandon fail paths, the reward being paid once, unlocks, and the save round trip. The starter missions are data in `dist/mission-data.js`. Their timers come from route length: deliveries allow 6.5 m/s plus 30 s, checkpoint runs 8.5 m/s plus 25 s, against an 18 m/s city top speed. `dist/missions.js` adds the world markers, the objective HUD (hidden in C cinematic mode), pass/fail banners with retry, and synthesized sound cues.
-
-Cash is the same wallet courier jobs use in `extras.js`. Courier jobs pause while a mission is active. The active objective drives the GPS ribbon. Clicking or tapping the full map in street view sets a custom waypoint, snapped to the nearest drivable road. It shows on the minimap, the full map, as a violet 3D pillar and on the GPS route. Click the pin or use **Clear waypoint** to remove it.
-
-Progress is saved per city in `localStorage` under `spindle-missions-v1:<city>`. The pause menu shows a summary and offers **Abandon mission** and **Reset mission progress** (two taps; this also clears cash).
-
-## Wanted level and police pursuit
-
-`dist/wanted.js` adds an original heat system (0–5 stars) and police pursuit; the pure rules live in `dist/wanted-core.js` (tested by `tests/wanted-core.test.mjs`).
-
-- **Heat**: knocking down a pedestrian, hard crashes into traffic, ramming a police cruiser and speeding in view of police raise heat. Right after an offence police know where you are; once they lose line of sight (stars blink, `SEARCHING`) heat cools after a few seconds and you **evade** (small cash reward from two stars).
-- **Police**: procedural white/navy cruisers with generic `POLICE` text and an emissive red/blue lightbar (plus a cheap glow sprite, larger at night). They spawn off-screen on nearby roads, follow the road graph (route refresh about every second), seek directly when close, avoid traffic, reverse out when wedged and box you in. From three stars a cruiser may block the road ahead. Officers step out beside a stopped player.
-- **Busted**: stay stopped beside police for three seconds and you are released at a precinct near the closest landmark, minus 10–20% of your cash.
-- **Caps** per graphics preset: up to 3 cruisers on mobile, 4 balanced, 6 high. Pursuit freezes while paused or on the map; the stars hide in cinematic mode (C).
-- **Siren**: WebAudio-synthesised wail/yelp, louder with distance to the nearest cruiser, silent when sound is off.
-- **Debug**: `?wanted=3` starts at a given level; `window.spindleWanted` exposes state for testing.
+Open **M** and switch to **Street map** to drop a waypoint. Clear it by selecting the pin or **Clear waypoint**. **G** cycles through landmarks. Older discovery and clock data carry over. Retired job and wallet saves are left untouched.
 
 ## Run locally
 
@@ -233,7 +206,7 @@ The game ships with the generated [Boston map](dist/assets/boston-map.js). To re
 
 ```sh
 python3 scripts/prepare-opencities.py --fetch
-node --test tests/passport.test.mjs tests/neon-mission.test.mjs tests/activities.test.mjs
+node --test tests/passport.test.mjs tests/boston-routes.test.mjs tests/free-roam.test.mjs tests/conversation.test.mjs
 ```
 
 The importer pins the OpenCities revision and fetches current street geometry from Overpass. Omit `--fetch` to reuse the inputs in `data/opencities/boston/`. Street IDs can change when roads are remapped. Check the [source record](dist/assets/boston-map-source.json), the tour approaches and the activity routes before shipping a refresh.
@@ -244,13 +217,13 @@ The importer pins the OpenCities revision and fetches current street geometry fr
 node --test tests/*.mjs
 ```
 
-Run the suite with Node.js 22. It uses Node’s built-in test runner without an install step. Coverage includes driving and collisions, traffic, pedestrians, controller input, missions and wanted levels, audio and radio, weather and the sky, photo mode, and settings.
+Run the suite with Node.js 22. It uses Node’s built-in test runner without an install step. Coverage includes driving and collisions, traffic, pedestrians, controller input, encounters, conversations and speech, audio and radio, weather and the sky, photo mode, and settings.
 
 [CI](.github/workflows/ci.yml) syntax-checks the shipped modules and test files before running the unit suite on pull requests and pushes to `main`.
 
 ## Roadmap
 
-The current game includes starter missions, police pursuit, audio and radio, weather, photo mode, and side activities. Use the roadmap for the remaining work and acceptance criteria.
+The current focus is free exploration, responsive controls and conversations. Use the roadmap for the remaining work and acceptance criteria.
 
 The full, honest list with acceptance criteria lives in [ROADMAP.md](ROADMAP.md) and as GitHub issues labelled [`roadmap`](https://github.com/Sdefendre/spindle-city/issues?q=is%3Aissue+label%3Aroadmap). Issues marked `good first issue` are genuinely small and self-contained.
 
