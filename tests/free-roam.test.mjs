@@ -37,6 +37,17 @@ test('start on foot faces a reachable walker and avoids a blocked stretch',()=>{
  assert.equal(walkStart([p],player,()=>true),null);
  assert.equal(walkStart([],player,clear),null);
 });
+test('the first step reaches a resident without spawning inside their collider or greeting at rest',()=>{
+ const ped=local(),visit=encounters();
+ const blocked=(x,y)=>Math.hypot(x-ped.x,y-ped.y)<1;
+ const start=walkStart([ped],player,blocked);
+ assert.equal(start.ped,ped);
+ assert.equal(visit.update([ped],start,0,blocked).near,null);
+ const step={x:start.x+1.5*Math.sin(start.heading),y:start.y+1.5*Math.cos(start.heading)};
+ assert.equal(visit.update([ped],step,.5,blocked).greet,true);
+ assert.equal(visit.update([ped],step,1,blocked).greet,false);
+ assert.equal(walkStart([ped],player,x=>Math.abs(x-ped.x)>=6),null);
+});
 test('chat is opt-in and only shares the current resident and most recent pair with the model',()=>{
  const {local:person}=buildConversation({config:{id:'boston'},ped:local()});
  const history=[{role:'assistant',content:'Discard me'},{role:'user',content:'Hello'},{role:'assistant',content:'Hi'}];

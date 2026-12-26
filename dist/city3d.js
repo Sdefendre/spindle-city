@@ -1,3 +1,5 @@
+import {sceneryReady} from './background-assets.js';
+import {surfaceTextures} from './surface-textures.js';
 import {addStreetAssets,lampPosition} from './street-assets.js';
 import {streetTrees,streetLamps} from './streetscape.js';
 import * as T from './vendor/three.module.js';
@@ -18,17 +20,19 @@ export function buildCity(canvas,geo=window.Geo){
  const gCan=document.createElement('canvas');gCan.width=gCan.height=256;const gCtx=gCan.getContext('2d');gCtx.fillStyle='#5c6c4d';gCtx.fillRect(0,0,256,256);let gSeed=515;for(let i=0;i<5000;i++){gSeed=(gSeed*1664525+1013904223)>>>0;const x=gSeed>>>24;gSeed=(gSeed*1664525+1013904223)>>>0;const y=gSeed>>>24;const v=(gSeed>>16)&31;gCtx.fillStyle=i%3?`rgba(${72+v},${92+v},${58+v},0.34)`:`rgba(${104+v},${108+v},${84+v},0.22)`;gCtx.fillRect(x,y,3,3);}const groundTex=new T.CanvasTexture(gCan);groundTex.colorSpace=T.SRGBColorSpace;groundTex.wrapS=groundTex.wrapT=T.RepeatWrapping;groundTex.repeat.set(220,220);const parkTex=groundTex.clone();parkTex.repeat.set(1,1);groundTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
  const ground=new T.Mesh(new T.PlaneGeometry(Geo.W*S+1000,Geo.H*S+1000),material('#9aa28a',{map:groundTex,roughness:.96}));ground.rotation.x=-Math.PI/2;ground.position.set(Geo.W*S/2,-.08,Geo.H*S/2);ground.receiveShadow=true;scene.add(ground);
  const sites={entry:[],mill:[],apartment:[],cover:[],lamp:[]};
- const {wallMeshes,buildingCount,special,materials}=addArchitecture(scene,renderer,Geo,sites);
- const texLoader=new T.TextureLoader();function surfaceTexture(name,color=true){let t=texLoader.load('assets/materials/'+name);if(color)t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t}const worn=surfaceTexture('worn.jpg'),asphaltTexture=surfaceTexture('asphalt-color.jpg'),cementTexture=surfaceTexture('sidewalk-color.jpg'),asphaltNormal=mobile?null:surfaceTexture('asphalt-normal.jpg',false),asphaltRough=mobile?null:surfaceTexture('asphalt-rough.jpg',false),sidewalkNormal=mobile?null:surfaceTexture('sidewalk-normal.jpg',false),sidewalkRough=mobile?null:surfaceTexture('sidewalk-rough.jpg',false);
+ const surfaceTexture=surfaceTextures(renderer);
+ const {wallMeshes,buildingCount,special,materials}=addArchitecture(scene,renderer,Geo,sites,surfaceTexture);
+
+ const worn=surfaceTexture('worn.jpg'),asphaltTexture=surfaceTexture('asphalt-color.jpg'),cementTexture=surfaceTexture('sidewalk-color.jpg'),asphaltNormal=mobile?null:surfaceTexture('asphalt-normal.jpg',false),asphaltRough=mobile?null:surfaceTexture('asphalt-rough.jpg',false),sidewalkNormal=mobile?null:surfaceTexture('sidewalk-normal.jpg',false),sidewalkRough=mobile?null:surfaceTexture('sidewalk-rough.jpg',false);
  // A restrained ripple texture for the river and harbor; pavement is never used for water.
  const waterCanvas=document.createElement('canvas');waterCanvas.width=waterCanvas.height=256;const waterContext=waterCanvas.getContext('2d');waterContext.fillStyle='#d3e2e1';waterContext.fillRect(0,0,256,256);let waterSeed=901;for(let i=0;i<420;i++){waterSeed=(waterSeed*1664525+1013904223)>>>0;const x=waterSeed>>>24;waterSeed=(waterSeed*1664525+1013904223)>>>0;const y=waterSeed>>>24;waterContext.fillStyle=i%3?'rgba(89,129,137,.08)':'rgba(255,255,255,.18)';waterContext.fillRect(x,y,5+(waterSeed%20),1)}const waterTexture=new T.CanvasTexture(waterCanvas);waterTexture.colorSpace=T.SRGBColorSpace;waterTexture.wrapS=waterTexture.wrapT=T.RepeatWrapping;waterTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
  const sky=makeSky(scene);scene.environmentIntensity=.84;
- const pmrem=new T.PMREMGenerator(renderer);
- new HDRLoader().load('assets/materials/daylight.hdr',hdr=>{
+ sceneryReady.then(()=>new HDRLoader().load('assets/materials/daylight.hdr',hdr=>{
+  const pmrem=new T.PMREMGenerator(renderer);
   hdr.mapping=T.EquirectangularReflectionMapping;
   scene.environment=pmrem.fromEquirectangular(hdr).texture;
   sky.panorama.value=hdr;pmrem.dispose();
- });
+ }));
  function tri(b,a,c,d,col,uv=[[0,0],[1,0],[0,1]]){b.p.push(...a,...c,...d);for(let i=0;i<3;i++){b.col.push(col.r,col.g,col.b);b.uv.push(...uv[i])}}
  function quad(b,a,c,d,e,col,u=1,v=1){tri(b,a,c,d,col,[[0,0],[u,0],[u,v]]);tri(b,a,d,e,col,[[0,0],[u,v],[0,v]])}
  // Road, sidewalk and park surfaces retain the source map coordinates.
@@ -129,7 +133,7 @@ float rNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  // Plant New England broadleaf street trees on clear sidewalks well away from buildings, junctions, and streetlamps.
  if(!Geo.data.trees)for(let i=0;i<Geo.roads.length;i++){const r=Geo.roads[i];if(i%3||!r.drive||!r.name||r.type==='service'||r.type.includes('motorway'))continue;const a=r.p[0],b=r.p.at(-1);if(Math.hypot(b[0]-a[0],b[1]-a[1])<34)continue;const p=Geo.routePoint(r,20+rand()*12),side=rand()<.5?-1:1,offset=r.width/2+2.6,x=p.x-Math.sin(p.angle)*offset*side,z=p.y+Math.cos(p.angle)*offset*side;if(x<50||z<50||x>Geo.W-50||z>Geo.H-50||!treeClear(x,z))continue;const near=Geo.nearestRoad(x,z,true);if(near.r.id!==r.id||near.distance<near.r.width/2+1.6)continue;treePts.push({x:x*S,z:z*S,s:.68+rand()*.32})}
  function instance(geometry,mat,points,compose){let mesh=new T.InstancedMesh(geometry,mat,points.length),o=new T.Object3D();for(let i=0;i<points.length;i++){o.rotation.set(0,0,0);o.scale.set(1,1,1);compose(o,points[i]);o.updateMatrix();mesh.setMatrixAt(i,o.matrix)}mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);return mesh}
- streetTrees(instance,treePts,texLoader);
+ streetTrees(instance,treePts,new T.ImageLoader());
  const lampHeadMat=material('#fff0ce',{emissive:'#ffcf7a',emissiveIntensity:.28});
  streetLamps(instance,poles,lampHeadMat);
  sites.tree=treePts;
@@ -139,7 +143,29 @@ float rNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
   return p.emitter;
  });
  addStreetAssets(scene,mobile,sites,lampHeadMat);
- function sign(text,x,y,z,width=4){let ca=document.createElement('canvas');ca.width=512;ca.height=96;let co=ca.getContext('2d');co.fillStyle='#203c35';co.fillRect(0,0,512,96);co.strokeStyle='#e0e7cc';co.lineWidth=5;co.strokeRect(5,5,502,86);co.fillStyle='#f0f2dc';co.font='600 30px sans-serif';co.textAlign='center';co.fillText(text,256,59,480);let tex=new T.CanvasTexture(ca);tex.colorSpace=T.SRGBColorSpace;let sprite=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:true}));sprite.scale.set(width,width*96/512,1);sprite.position.set(x,y,z);scene.add(sprite);return sprite}
+ // A sign needs its canvas only when a camera can actually see it.
+ function sign(text,x,y,z,width=4){
+  const tex=new T.Texture();
+  tex.colorSpace=T.SRGBColorSpace;
+  const sprite=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:true}));
+  sprite.scale.set(width,width*96/512,1);
+  sprite.position.set(x,y,z);
+  sprite.updateMatrix();
+  sprite.matrixAutoUpdate=false;
+  sprite.onBeforeRender=()=>{
+   const ca=document.createElement('canvas');
+   ca.width=512;ca.height=96;
+   const co=ca.getContext('2d');
+   co.fillStyle='#203c35';co.fillRect(0,0,512,96);
+   co.strokeStyle='#e0e7cc';co.lineWidth=5;co.strokeRect(5,5,502,86);
+   co.fillStyle='#f0f2dc';co.font='600 30px sans-serif';co.textAlign='center';
+   co.fillText(text,256,59,480);
+   tex.image=ca;tex.needsUpdate=true;
+   delete sprite.onBeforeRender;
+  };
+  scene.add(sprite);
+  return sprite;
+ }
  const named=new Set();for(const r of Geo.roads){if(!r.name||named.has(r.name)||r.type==='service'||!r.drive)continue;let p=Geo.routePoint(r,8);if(p.x<100||p.y<100||p.x>Geo.W-100||p.y>Geo.H-100)continue;named.add(r.name);let off=(r.width/2+1)*S;sign(r.name,p.x*S-Math.sin(p.angle)*off,2.9,p.y*S+Math.cos(p.angle)*off,3)}
  const landmarkObjects=[];function landmark(name,x,z){let ring=new T.Mesh(new T.TorusGeometry(1,.06,6,40),material('#c4f678',{emissive:'#99cc55',emissiveIntensity:.3}));ring.rotation.x=Math.PI/2;ring.position.set(x,.15,z);scene.add(ring);let marker=new T.Mesh(new T.OctahedronGeometry(.28),material('#d7ec9e',{emissive:'#99bb55',emissiveIntensity:.4}));marker.position.set(x,2.7,z);scene.add(marker);let label=sign(name,x,3.5,z,2.5);label.visible=false;landmarkObjects.push({ring,marker,label});return marker}
  function box(w,h,d,col,x=0,y=0,z=0,parent=scene){const m=new T.Mesh(new T.BoxGeometry(w,h,d),material(col));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m}

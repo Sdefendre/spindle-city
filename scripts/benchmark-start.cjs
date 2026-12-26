@@ -2,6 +2,9 @@
 // Pass a baseline and a staged release URL. Each navigation gets a new profile.
 // Compare in ABBA order to reduce sensitivity to machine warmup.
 // Override START_MBPS to repeat the same route on a slower link.
+// START_TALK=1 also walks to the first Boston resident and checks the
+// non-silent Web Audio buffer decoded from the actual greeting request.
+const talk=process.env.START_TALK==='1';
 const mbps=Number(process.env.START_MBPS??10);
 if(!Number.isFinite(mbps)||mbps<=0)throw Error('Expected a positive START_MBPS');
 const {chromium}=require('playwright');
@@ -29,11 +32,41 @@ async function measure(input){
    });
    observer.observe(document,{subtree:true,attributes:true,attributeFilter:['data-ready','disabled']});
   });
+  if(talk)await page.addInitScript(()=>{
+   const sizes=new WeakMap();
+   const decode=AudioContext.prototype.decodeAudioData;
+   AudioContext.prototype.decodeAudioData=async function(bytes,...args){
+    const size=bytes.byteLength;
+    const buffer=await decode.call(this,bytes,...args);
+    sizes.set(buffer,size);
+    return buffer;
+   };
+   const start=AudioBufferSourceNode.prototype.start;
+   AudioBufferSourceNode.prototype.start=function(...args){
+    const time=performance.now(),result=start.apply(this,args);
+    const size=sizes.get(this.buffer);
+    if(!window.helloMs&&size&&this.context.state==='running'&&
+     performance.getEntriesByType('resource').some(r=>r.name.endsWith('/hello.mp3')&&r.decodedBodySize===size)&&
+     this.buffer.getChannelData(0).some(v=>Math.abs(v)>.01))window.helloMs=Math.round(time);
+    return result;
+   };
+   new MutationObserver(()=>{
+    if(!window.nearMs&&document.querySelector('#talkButton:not([hidden])'))window.nearMs=Math.round(performance.now());
+   }).observe(document,{subtree:true,attributes:true,attributeFilter:['hidden']});
+  });
   await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:90000});
   await page.waitForFunction(()=>window.readyMs,undefined,{timeout:90000});
   await page.click('#walkStart');
   await page.waitForSelector('body.playing',{state:'attached'});
   const result=await page.evaluate(()=>({readyMs:window.readyMs,finished:window.finished,walkingMs:Math.round(performance.now())}));
+  if(talk){
+   await page.keyboard.down('w');
+   try{await page.waitForSelector('#talkButton:visible',{timeout:12000})}
+   finally{await page.keyboard.up('w')}
+   await page.waitForFunction(()=>window.nearMs&&window.helloMs,undefined,{timeout:15000});
+   Object.assign(result,await page.evaluate(()=>({nearMs:window.nearMs,helloMs:window.helloMs,
+    prompt:document.querySelector('#talkButton').textContent})));
+  }
   if(errors.length)throw Error(errors.join(', '));
   console.log(JSON.stringify({url:url.href,mbps,...result}));
  }finally{await browser.close()}

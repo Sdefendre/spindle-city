@@ -1,8 +1,7 @@
-import {loadMap} from './load-map.js';
+import {prepareCity} from './load-map.js';
 const city=window.activeCity;
 async function loadCity(){
- window.CITY_DATA=await loadMap(city);
- if(window.Geo?.data!==window.CITY_DATA)window.Geo=window.createGeography(window.CITY_DATA);
+ await (window.cityPreparation??prepareCity(city));
  document.getElementById('bostonCredit').hidden=city.id!=='boston';
  const brandTitle=(city.brand||'SPINDLE CITY').replace(/\b\w+/g,w=>w[0]+w.slice(1).toLowerCase());
  document.title=`${brandTitle} Drive | ${city.name}`;

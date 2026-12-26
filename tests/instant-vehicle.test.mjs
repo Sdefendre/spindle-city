@@ -41,3 +41,21 @@ test('optional scenery can occupy at most three slots, even when some assets fai
  })));
  assert.equal(peak,3);assert.equal(results.filter(r=>r.status==='fulfilled').length,6);
 });
+
+test('scenery starts on resident success, error, driving or expiry without blocking the next city',async()=>{
+ const {prioritize,background,startScenery}=await import('../dist/background-assets.js');
+ for(const event of ['success','error','driving','timeout']){
+  let finish,fail;
+  const actor=new Promise((resolve,reject)=>{finish=resolve;fail=reject});
+  prioritize(actor,event==='timeout'?5:3000);
+  let loaded=false;
+  const result=background(()=>{loaded=true});
+  await Promise.resolve();
+  assert.equal(loaded,false);
+  if(event==='success')finish();
+  if(event==='error')fail(Error('unavailable'));
+  if(event==='driving')startScenery();
+  await result;
+  assert.equal(loaded,true);
+ }
+});
