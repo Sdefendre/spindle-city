@@ -1,3 +1,4 @@
+import {initExtras} from './extras.js';
 import {encounters,walkStart} from './encounters.js';
 import {initConversation} from './conversation.js';
 import {buildConversation} from './conversation-core.js';
@@ -129,12 +130,13 @@ function greet(){
  const {near,greet}=locals.update(crowd.pedestrians,player,elapsed,Geo.blocked);
  talkButton.hidden=!near;
  if(!near)return;
- if(greet||talkButton.dataset.speaker!==String(near.id)){
+ if(greet||talkButton.dataset.speaker!==String(near.id)||talkButton.dataset.key!==keyName('t')){
+  talkButton.dataset.key=keyName('t');
   talkButton.dataset.speaker=String(near.id);
   const {local,story}=buildConversation({config,places,player,ped:near});
   near.until=phase+8;
   const hello=story.hello;
-  setText(talkButton,'Talk to '+local.name.split(' ')[0]+(isMobile?'':' · T'));
+  setText(talkButton,'Talk to '+local.name.split(' ')[0]+(isMobile?'':' · '+keyName('t')));
   if(greet){toast(hello);speak(local,hello,'hello')}
  }
 }
@@ -145,7 +147,7 @@ const conversation=initConversation({config,places,player,...brain,voice,onLine:
   character.root.visible=false;
  },
  onClose(){
-  voice.stop();audioEngine.setChat(false);speaker.c.setPresentation?.({talk:false,lookYaw:0});speaker=null;
+  talkButton.blur();voice.stop();audioEngine.setChat(false);speaker.c.setPresentation?.({talk:false,lookYaw:0});speaker=null;
   camera.fov=previousFov;camera.updateProjectionMatrix();cameraSnap=true;
   character.root.visible=!firstPerson;resetInput();
  }
@@ -218,6 +220,7 @@ $('play').onclick=()=>{started=true;inputFocused=true;document.body.classList.ad
   Object.assign(player,{x:point.x,y:point.y,heading:point.heading});
   yaw=point.heading-Math.PI;point.ped.until=phase+12;
   parkPlayerCarNear(player);
+  if(soundOn)voice.prepareHello(point.ped.id);
  }
  cameraSnap=true;
  if(soundOn)audioEngine.unlock().then(refreshSound);
@@ -364,4 +367,4 @@ const extrasContext={Geo,scene,sun,T,toast,S,places,config,presentation,lampHead
 extrasContext.garage=createGarage(extrasContext);
 bindEVSelector(cars.find(c=>c.evId),city,settings,toast);
 fleet(player,extrasContext.quality,0);signals(player,0,extrasContext.quality);
-import('./extras.js').then(m=>{extrasContext.extras=m.initExtras(extrasContext)}).catch(e=>console.error('extras failed to load',e));
+extrasContext.extras=initExtras(extrasContext);

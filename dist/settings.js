@@ -21,7 +21,7 @@ export function initSettings(city,presentation,driveFeel,coarse){
  let drops=0,tier,spotlight,showPerf=new URLSearchParams(location.search).has('perf')||prefs.perf==='on';
  function intro(){
   $('loadStatus').textContent=`${['w','a','s','d'].map(key).join(' ')} move · Drag to look · ${key('shift')} run · ${key('v')} change view`;
-  $('introKeys').textContent=`${key('e')} to drive · ${key('m')} map · Mobile: left stick moves, drag right to look`;
+  $('introKeys').textContent=`${key('e')} drive · ${key('t')} talk · ${key('m')} map · Mobile: left stick moves, drag right to look`;
  }
  function apply(adapting=false){
   const options=renderOptions(prefs,coarse,drops,devicePixelRatio||1);

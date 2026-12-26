@@ -71,3 +71,12 @@ test('generated answers use the same cast and discard stale worker results',asyn
  assert.equal(sources[0].buffer.samples.length,3);
  assert.ok(voice.speaking);
 });
+
+test('on-foot start warms one greeting and reuses its response on approach',async t=>{
+ const {voice,requests,sources}=setup(t);
+ voice.prepareHello(0);
+ const play=voice.speak({i:0},'Hi','hello');
+ requests[0].finish();await play;
+ assert.equal(requests.length,1);
+ assert.equal(sources.length,1);
+});
