@@ -115,6 +115,8 @@ body:not(.driving) .clock>small{font-size:14px;letter-spacing:.5px}
 }
 .settings-head,.pausePanel>p{margin-inline:var(--gutter)}
 #settingsControls{overflow:auto;scroll-padding:12px;padding:0 var(--gutter) var(--gutter);border-top:1px solid var(--line)}
+.app-update{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding:10px 12px;border-radius:8px;background:var(--paper);font-size:12px;line-height:1.5}
+.app-update button{flex:none;background:var(--blue);color:#fff;border:0}
 .settings-head{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .settings-head small{font-size:10px;letter-spacing:.6px;color:var(--muted)}
 .settings-head h2{font-size:30px;margin:4px 0 0}
@@ -184,7 +186,6 @@ select{width:100%;max-width:100%;padding:11px;border:1px solid var(--line);backg
 .cinematic #driveHud,.cinematic header,.cinematic #location,.cinematic #mission,.cinematic #bottom,.cinematic #prompt,.cinematic .grain,.cinematic #extrasHud,
 .cinematic #perfHud,.cinematic #soundCaption,.cinematic #touch,.cinematic #toast,.cinematic #missionHud,.cinematic #missionBanner,.cinematic #wantedHud,.cinematic .app-update{display:none!important}
 .attribution{position:fixed;bottom:calc(3px + env(safe-area-inset-bottom));right:max(8px,env(safe-area-inset-right));font-size:7px;color:#f4f5f6;text-shadow:0 1px 3px #0009;text-decoration:none;z-index:4}
-.app-update{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:30;background:#fff;padding:14px;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,0.24);font-size:12px}
 
 #boostStatus{display:none;font-size:8px;letter-spacing:1px;color:#c8e0ff;margin:0 0 6px}
 #boostCharge{display:none;width:100%;height:4px;border:0;margin:0 0 8px auto;accent-color:var(--accent)}

@@ -1,6 +1,6 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20261225-route-search';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20261226-automatic-updates';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
@@ -11,7 +11,7 @@ const MAX_ASSETS=48,MAX_BYTES=4*1024*1024;
 const storable=response=>response&&response.status===200&&response.type==='basic'&&!response.redirected;
 
 self.addEventListener('install',event=>event.waitUntil(caches.open(SHELL_CACHE).then(cache=>Promise.all(SHELL.map(async url=>{const response=await fetch(new Request(url,{cache:'reload'}));if(!storable(response))throw new Error('shell '+url);await cache.put(new URL(url,SCOPE).href,response)})))));
-// No skipWaiting on install: a new version waits until the page asks, so a running game is never swapped mid-session.
+// The title screen can request activation. A drive in progress can defer its reload.
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>(key.startsWith(PREFIX)||key.startsWith(LEGACY_PREFIX))&&key!==SHELL_CACHE&&key!==ASSET_CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('message',event=>{if(event.data?.type==='ACTIVATE_UPDATE')event.waitUntil(self.skipWaiting())});
 
@@ -22,11 +22,26 @@ async function putAsset(request,response){try{
  const cache=await caches.open(ASSET_CACHE);await cache.put(request,response);
  const keys=await cache.keys();for(let i=0;i<keys.length-MAX_ASSETS;i++)await cache.delete(keys[i]);
 }catch{}}
-// Page and code: network first so releases show up immediately; cache is only the offline fallback.
-async function networkFirst(event,request,key){try{const response=await fetch(request);if(storable(response))event.waitUntil(putShell(key,response.clone()));return response}catch(error){const cached=await caches.match(key,{ignoreSearch:true});if(cached)return cached;throw error}}
+// Versioned Cache Storage does not invalidate the browser's HTTP cache. Revalidate
+// even within the host's max-age so unchanged scripts can still use a 304.
+function revalidate(request){
+ if(request.cache==='reload'||request.cache==='no-store')return fetch(request);
+ return fetch(request,{cache:'no-cache'});
+}
+async function networkFirst(event,request,key){
+ try{
+  const response=await revalidate(request);
+  if(storable(response))event.waitUntil(putShell(key,response.clone()));
+  return response;
+ }catch(error){
+  const cached=await caches.match(key,{cacheName:SHELL_CACHE,ignoreSearch:true});
+  if(cached)return cached;
+  throw error;
+ }
+}
 // Static assets: answer from cache when present and refresh in the background.
 async function staleWhileRevalidate(event,request){const cache=await caches.open(ASSET_CACHE),cached=await cache.match(request);
- const fresh=fetch(request).then(response=>{if(storable(response))event.waitUntil(putAsset(request,response.clone()));return response});
+ const fresh=revalidate(request).then(response=>{if(storable(response))event.waitUntil(putAsset(request,response.clone()));return response});
  if(cached){event.waitUntil(fresh.catch(()=>{}));return cached}return fresh}
 
 self.addEventListener('fetch',event=>{const request=event.request;
