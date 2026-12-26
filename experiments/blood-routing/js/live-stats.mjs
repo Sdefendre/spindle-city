@@ -16,13 +16,13 @@ export function schedule(count) {
   return rows;
 }
 
-export function summarize(rows) {
-  const groups = modes.map(mode => rows.filter(r => r.mode === mode));
+export function summarize(rows, names = modes) {
+  const groups = names.map(mode => rows.filter(r => r.mode === mode));
   const threshold = round(1.5 * percentile(groups[0].map(r => r.interval), .5));
   const summary = {};
   for (const [j, samples] of groups.entries()) {
     const times = key => samples.map(s => s[key]);
-    summary[modes[j]] = {
+    summary[names[j]] = {
       count: samples.length, routeMedian: percentile(times('route'), .5),
       routeP95: percentile(times('route'), .95), workP95: percentile(times('work'), .95),
       frameMedian: percentile(times('interval'), .5), frameP95: percentile(times('interval'), .95),

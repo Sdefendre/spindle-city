@@ -3,6 +3,7 @@ import { indexCollisions } from './collision-index.mjs';
 import { requests, check, round } from './planner-bench.mjs';
 import { schedule, summarize } from './live-stats.mjs';
 import { prepareMoving, snapshot } from './moving-bench.mjs';
+import { prepareDrive } from './endurance.mjs';
 
 function prepare({ Geo: geo, player, places }) {
   const cases = requests(geo);
@@ -73,7 +74,7 @@ export function wrapGameFrame(frame, game, renderer, clock, trial) {
     };
     if (trial) {
       const travel = Math.hypot(game.player.x - x, game.player.y - y);
-      if (!(travel > 0 && game.vehicle.velocity > 0) || game.vehicle.drive.collision) {
+      if (!trial.endurance && (!(travel > 0 && game.vehicle.velocity > 0) || game.vehicle.drive.collision)) {
         throw new Error('Player stopped or collided at sample ' + rows.length);
       }
       pending.travel = round(travel);
@@ -94,12 +95,14 @@ export function wrapGameFrame(frame, game, renderer, clock, trial) {
     validate();
     if (warm++ < 120 || now - startedAt < 2000) return frame(t);
     if (!bench) {
-      bench = trial ? prepareMoving(game, trial) : prepare(game);
+      bench = trial?.endurance ? prepareDrive(game, trial) : trial ? prepareMoving(game, trial) : prepare(game);
       departure = clock();
       parent.progress('Comparing route requests during gameplay…');
       return frame(t);
     }
-    if (trial) {
+    if (bench.ready) {
+      if (!bench.ready(clock() - departure, rows.length, pending)) return frame(t);
+    } else if (trial) {
       if (game.vehicle.drive.collision) throw new Error('Collision during the moving trial');
       trial.throttle(game.vehicle.velocity < 5 ? .55 : 0);
       if (clock() - departure < .9) return frame(t);
@@ -132,7 +135,7 @@ export function wrapGameFrame(frame, game, renderer, clock, trial) {
       renderer: /Apple M4/i.test(gpu) ? 'Apple M4' : /SwiftShader/i.test(gpu) ? 'SwiftShader' : 'other',
       found: reference.filter(Boolean).length, walking: reference.filter(r => r?.walk !== undefined).length,
       resources: resources.length, setupMs, bytes, replayCount, landmarks: game.places.length,
-      ...motion, ...summarize(rows), rows,
+      ...motion, ...summarize(rows, bench.modes), rows,
     });
   }
 

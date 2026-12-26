@@ -13,14 +13,18 @@
 <h1>Live traffic and 3D rendering</h1>
 <p>Choose a test and map in a fresh private window. Keep the tab visible.
   Phase 4 uses a stationary car and Balanced graphics. Phase 5 tests all seven
-  landmark requests from a moving car at the selected quality.</p>
+  landmark requests from a moving car. Phase 6 runs longer assisted drives with
+  turns and rerouting. Start the server with <code>--phase6</code> for that test.</p>
 <select id="origin" aria-label="Test and starting area">
   <option value="">Phase 4 · Stationary</option>
   <option value="0">Phase 5 · Start A</option>
   <option value="1">Phase 5 · Start B</option>
   <option value="2">Phase 5 · Start C</option>
+  <option value="drive-0">Phase 6 · Start A</option>
+  <option value="drive-1">Phase 6 · Start B</option>
+  <option value="drive-2">Phase 6 · Start C</option>
 </select>
-<select id="quality" aria-label="Phase 5 graphics" disabled>
+<select id="quality" aria-label="Driving graphics" disabled>
   <option value="mobile">Mobile</option>
   <option value="balanced" selected>Balanced</option>
   <option value="high">High</option>
@@ -46,6 +50,11 @@
     progress(error ? 'Failed' : 'Finished · All routes matched · Frame p95 in ms · Control ' +
       result.summary.control.frameP95 + ' · Original ' + result.summary.original.frameP95 +
       ' · Indexed ' + result.summary.indexed.frameP95);
+    if (result?.summary.pr) {
+      statusLine.textContent += ' · PR base ' + result.summary.base.frameP95 +
+        ' · PR #53 ' + result.summary.pr.frameP95 + ' · ' + result.seconds + ' seconds · ' +
+        (result.left + result.right) + ' turns';
+    }
     output.textContent = error || JSON.stringify(result, null, 2);
     origin.disabled = false;
     quality.disabled = !origin.value;
@@ -54,7 +63,8 @@
   for (const button of buttons) button.onclick = () => {
     for (const b of buttons) b.disabled = true;
     origin.disabled = quality.disabled = true;
-    window.trial = origin.value ? { origin: Number(origin.value), quality: quality.value } : null;
+    window.trial = origin.value ? { origin: Number(origin.value.at(-1)), quality: quality.value,
+      endurance: origin.value.startsWith('drive-') } : null;
     output.textContent = '';
     // Dedicated loopback origin and private profile, never a game save.
     localStorage.setItem('spindle-city-selected-city-v1', button.dataset.city);

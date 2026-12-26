@@ -2,6 +2,8 @@
 
 Standalone, opt-in experiment for a tiny directed weighted shortest-path kernel in Blood, with a JavaScript parity baseline. It is not imported by the game, does not change production files, and is only for fictional game-map routing. Do not use it for real-world navigation or safety decisions.
 
+**[Phase 6 — sustained drives and rerouting](PHASE6.md)** compares the prototype and the routing modules from PR #53 against their respective baselines during longer drives with turns and live traffic.
+
 **[Phase 5 — moving vehicles and graphics presets](PHASE5.md)** tests the JS index on both maps with a moving player car, three starting areas and three graphics presets.
 
 **[Phase 4 — 3D rendering and live traffic](PHASE4.md)** measures the JavaScript index during active game frames and checks the destination menu. It runs without a compiler or WASM.
