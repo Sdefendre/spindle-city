@@ -54,6 +54,7 @@ export function initConversation({config,places,player,voice,onOpen,onClose,onLi
   const loading=restore();if(loading)voice.enable();
   onOpen(ped);dialog.showModal();refresh();loading?.then(refresh);
   focus(0);say(story.greeting,local.visit?'returnHello':'greeting');
+  voice.prepareTopics(local.i,cityKey(config));
   return true;
  }
  function close(){

@@ -1,4 +1,9 @@
 const city=window.activeCity;
+// Start the two small opening lines alongside the map, before the 3D downloads.
+// Audio is optional and must never delay loading the city.
+Promise.all([import('./npc-voice.js'),import('./preferences.js')]).then(([voice,prefs])=>{
+ if(prefs.readPreference('sound')==='on')voice.warmOpening(city.id);
+}).catch(()=>{});
 async function loadCity(){
  if(!window[city.mapKey])await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=city.mapAsset;script.onload=resolve;script.onerror=()=>reject(new Error('Could not load '+city.name+' map data.'));document.head.append(script)});
  window.CITY_DATA=window[city.mapKey];
