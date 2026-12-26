@@ -1,3 +1,5 @@
+import {loadCharacter,walkerAsset,workwearAsset,firstWalker,softenFacialHair} from './character-assets.js';
+import {createFace} from './speech-motion.js';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {makeCharacter} from './character.js';
@@ -13,13 +15,13 @@ export const NPC_VARIANTS = Object.freeze({
   roadWorker: {src:'assets/models/npcs/road-worker.glb',height:1.87,facingOffset:0},
   womanCasual: Object.freeze({
     label: 'Woman in casual clothes',
-    src: new URL('./assets/models/npcs/npc_woman_casual.glb', import.meta.url).href,
+    src: new URL(walkerAsset, import.meta.url).href,
     height: 1.68,
     facingOffset: 0,
   }),
   manWorkwear: Object.freeze({
     label: 'Man in workwear',
-    src: new URL('./assets/models/npcs/npc_man_workwear.glb', import.meta.url).href,
+    src: new URL(workwearAsset, import.meta.url).href,
     height: 1.80,
     facingOffset: 0,
   }),
@@ -125,6 +127,7 @@ export function prepareNPCModel(model, height, warmTexture, facingOffset=0) {
       if (/skin|face|body/.test(name)) { material.roughness=Math.min(material.roughness??.55,.52); material.metalness=0; }
       else if (/hair|beard/.test(name)) material.roughness=Math.max(material.roughness??.7,.72);
       else material.roughness=Math.max(material.roughness??.7,.58);
+      softenFacialHair(material);
       material.needsUpdate=true;
       if (material?.map) {
         material.map.colorSpace = T.SRGBColorSpace;
@@ -161,7 +164,7 @@ function loadSource(variant) {
   if (!sourceLoads.has(variant)) {
     const config = NPC_VARIANTS[variant];
     if (!config) return Promise.reject(new Error(`Unknown NPC variant: ${variant}`));
-    sourceLoads.set(variant, loader.loadAsync(config.src));
+    sourceLoads.set(variant, loadCharacter(loader,config.src));
   }
   return sourceLoads.get(variant);
 }
@@ -197,7 +200,7 @@ export function createNPC(scene, {
   let lastTime = null;
   let disposed = false;
   let rigged = false;
-  let talking=false,lookYaw=0,presence=null;
+  let talking=false,lookYaw=0,presence=null,face;
   const actions = {};
   const chooseAction = (walking, fade = 0.18) => {
     const next = (walking ? actions.walk : actions.idle) || actions.idle || actions.walk;
@@ -245,7 +248,11 @@ export function createNPC(scene, {
     ready,
     variant,
     get isRigged() { return rigged; },
-    setPresentation({talk=false,lookYaw:nextLookYaw=0}={}) {talking=!!talk;lookYaw=Number.isFinite(nextLookYaw)?nextLookYaw:0;},
+    setPresentation({talk=false,lookYaw:nextLookYaw=0,mouth=0}={}) {
+      talking=!!talk;lookYaw=Number.isFinite(nextLookYaw)?nextLookYaw:0;
+      if(model&&talk&&face===undefined)face=createFace(model,variant);
+      face?.(talk?mouth:0);
+    },
     update(time, walking = false, running = false, presentation) {
       if(presentation)this.setPresentation(presentation);
       if (!mixer) return fallback.update(time, walking, running,{talking,lookYaw});
@@ -294,11 +301,15 @@ export function assignWalkers(slots,people,player,limit){
   slot.original.root.visible=false;
   person.c=slot.rig;
   person.c.root.scale.setScalar(person.scale);
+  person.c.root.position.copy(slot.original.root.position);
+  person.c.root.visible=true;
  }
 }
 
-export function walkerPool(scene,mobile,warmTexture){
+export function walkerPool(scene,mobile,warmTexture,city){
  const variants=['womanCasual','manJacket','manWorkwear','hiker','dogWalker','roadWorker','casualWalker'];
+ const primary=variants.indexOf(firstWalker(city));
+ variants.unshift(...variants.splice(primary,1));
  const slots=variants.slice(0,mobile?4:7).map(variant=>{
   const rig=createNPC(scene,{variant,warmTexture,maxRigged:variants.length});
   rig.root.visible=false;

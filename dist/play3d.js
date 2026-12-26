@@ -95,7 +95,7 @@ const initialEV=makePlayerSuv(city,settings.tier,evId);
 let carStart=Geo.nearestRoad(spawn.x+12,spawn.y+5,true),carHeading=Math.PI/2-carStart.angle,curb=Math.max(0,Math.min(3.6,(carStart.r?.width||0)*S/2-1.1))/S,carX=carStart.x-Math.cos(carHeading)*curb,carY=carStart.y+Math.sin(carHeading)*curb;if(Geo.blocked(carX,carY)){carX=carStart.x;carY=carStart.y}cars.push({root:initialEV,x:carX,y:carY,heading:carHeading,parked:true,speed:0,velocity:0,evId,model:initialEV.name});
 const crowd=createPedestrians(scene,Geo,rand);crowd.update(0,0,player);
 function warmTexture(map,cutout){if(!started&&(isMobile||(cutout&&renderer.shadowMap.enabled)))renderer.initTexture(map)}
-const updateWalkers=walkerPool(scene,isMobile,warmTexture);
+const updateWalkers=walkerPool(scene,isMobile,warmTexture,config.id);
 const pedestrianPhysics=createPedestrianPhysics(scene,Geo,{mobile:isMobile});
 const wallDistance=createWallProbe(city.wallMeshes),target=new T.Vector3(),desired=new T.Vector3(),direction=new T.Vector3();
 function save(){try{localStorage.setItem(KEY,JSON.stringify({found:[...found]}))}catch{}}
@@ -145,7 +145,7 @@ function greet(){
 const conversation=initConversation({config,places,player,...brain,voice,onLine:speak,
  onOpen(ped){
   resetInput();audioEngine.setChat(true);speaker=ped;chatTime=phase;previousFov=camera.fov;
-  camera.fov=43;camera.updateProjectionMatrix();
+  camera.fov=camera.aspect<.86?40:30;camera.updateProjectionMatrix();
   character.root.visible=false;
  },
  onClose(){
@@ -156,14 +156,16 @@ const conversation=initConversation({config,places,player,...brain,voice,onLine:
 });
 function showSpeaker(dt){
  chatTime+=dt;
+ // The walk loop is frozen, but a detailed rig can finish loading mid-chat.
+ if(!speaker.c.isRigged)updateWalkers(crowd.pedestrians,player,dt,extrasContext.quality);
  const p=speaker,root=p.c.root,angle=Math.atan2(player.x-p.x,player.y-p.y);
  root.rotation.y=angle;
- p.c.update(chatTime+p.gaitOffset,false,false,{talk:voice.speaking,lookYaw:0});
+ p.c.update(chatTime+p.gaitOffset,false,false,{talk:voice.speaking,mouth:voice.mouth,lookYaw:0});
  const portrait=camera.aspect<.86,dx=Math.sin(angle),dz=Math.cos(angle);
  const height=1.60*p.scale,range=portrait?1.72:1.98;
  camera.position.set(root.position.x+dx*range,height+.10,root.position.z+dz*range);
- const pan=portrait?0:Math.min(.62,camera.aspect*.38);
- camera.lookAt(root.position.x+dz*pan,height-(portrait?.45:.22),root.position.z-dx*pan);
+ const pan=portrait?0:Math.min(.426,camera.aspect*.27);
+ camera.lookAt(root.position.x+dz*pan,height-(portrait?.385:.19),root.position.z-dx*pan);
 }
 talkButton.onclick=()=>conversation.open(locals.near);
 function interact(vehicleOnly=false){if(!started||paused||mapOpen)return;if(!vehicleOnly&&!vehicle&&locals.near){conversation.open(locals.near);return}if(vehicle){audioEngine.event('open');if(autoRoute)cancelAuto();let exit=null;const ch=Math.cos(vehicle.heading),sh=Math.sin(vehicle.heading);for(const [lat,fwd] of [[1.8,0],[-1.8,0],[2.3,0],[-2.3,0],[0,-3.1],[0,3.1]]){const ex=player.x+(ch*lat+sh*fwd)*1.5,ey=player.y+(-sh*lat+ch*fwd)*1.5;if(!isBlocked(ex,ey)){exit={x:ex,y:ey};break}}if(!exit){toast('Find a clear space to step out.');return}driveFeel.resetCar(vehicle);vehicle.parked=true;vehicle.velocity=0;vehicle.steer=0;vehicle.root.visible=true;vehicle=null;touchReverse=false;$('gearTouch').textContent='D';Object.assign(player,exit);character.root.visible=!firstPerson;$('mode').textContent=firstPerson?'FIRST PERSON':'ON FOOT';cameraSnap=true;return}let c=nearestCar();if(c){audioEngine.event('close');if(autoRoute)cancelAuto();vehicle=c;c.parked=true;c.velocity=0;c.steer=0;c.v=0;c.blocker=null;c.braking=false;touchReverse=false;$('gearTouch').textContent='D';player.x=c.x;player.y=c.y;player.heading=c.heading;yaw=c.heading-Math.PI;character.root.visible=false;$('mode').textContent='DRIVING';toast((c.model||'Car')+' · '+(padFrame.status==='active'?'B / ○ to exit':isMobile?'Tap EXIT':keyName('e')+' exit'));cameraSnap=true;return}if(nearest)toast(nearest.name+' — '+nearest.desc);else toast('Follow a landmark marker or open the map to choose a destination.')}

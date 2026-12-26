@@ -77,31 +77,39 @@ test('early opening clips match each spawn and are used once without refetching'
  for(const [city,i] of [['boston',0],['fall-river',1],['new-bedford',2]]){
   await t.test(city,async sub=>{
    const {voice,requests,sources}=setup(sub,city);
-   assert.equal(requests.length,2);
+   assert.equal(requests.length,5);
    voice.prepareHello(i);
    for(const [n,key] of ['hello','greeting'].entries()){
     assert.ok(requests[n].url.href.endsWith('/0'+i+'/'+key+'.mp3'));
     const play=voice.speak({i},'Hi',key);
     requests[n].finish();await play;
    }
-   assert.equal(requests.length,2);
+   assert.equal(requests.length,5);
    assert.equal(sources.length,2);
    const again=voice.speak({i},'Hi','greeting');
-   assert.equal(requests.length,3);
-   requests[2].finish();await again;
+   assert.equal(requests.length,6);
+   requests[5].finish();await again;
+   const cityClip=city.replace('-','');
+   voice.prepareTopics(i,cityClip);
+   const answer=voice.speak({i},'Hello',cityClip);
+   requests[3].finish();await answer;
+   assert.equal(requests.length,6);
   });
  }
 });
 
-test('a different walker replaces the hint and a late clip stays silent after leaving',async t=>{
+test('an alternate walker preserves the hint and a late clip stays silent after leaving',async t=>{
  const {voice,requests,sources}=setup(t,'boston');
  voice.prepareHello(4);
- assert.match(requests[2].url.href,/04\/hello\.mp3$/);
+ assert.match(requests[5].url.href,/04\/hello\.mp3$/);
  const play=voice.speak({i:4},'Hi','hello');
  voice.stop();
  for(const req of requests)req.finish();
  await play;
  assert.equal(sources.length,0);
+ await voice.speak({i:0},'Hi','hello');
+ assert.equal(sources.length,1);
+ assert.equal(requests.length,7);
 });
 
 test('only audible conversations warm their three replies and never mix up locals',async t=>{
