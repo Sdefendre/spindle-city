@@ -87,3 +87,34 @@ test('a blocked first connection can be avoided via the opposite endpoint of a t
  assert.deepEqual(route.points.slice(0,3),[{x:2,y:0},{x:0,y:0},{x:0,y:20}]);
  assert.equal(route.distance,632);
 });
+
+test('equal-cost forks keep their tie order across retries and later independent searches',()=>{
+ const roads=[[[0,0],[10,0]],[[10,0],[20,10],[30,0]],[[10,0],[20,-10],[30,0]],[[30,0],[40,0]]]
+  .map(p=>({p,width:10,drive:true,oneway:'yes',type:'residential'}));
+ let blocked=false,lookups=0;
+ const geo={roads,nearestRoad:x=>{lookups++;return {r:x<10?roads[0]:roads[3],distance:0}},
+  blocked:(x,y)=>blocked&&Math.hypot(x-16,y-6)<1};
+ const start={x:2,y:0},end={x:38,y:0},options={approach:true};
+ const first=planRoadRoute(geo,start,end,options);
+ assert.deepEqual(first.points[2],{x:20,y:10});
+ blocked=true;lookups=0;
+ const detour=planRoadRoute(geo,start,end,options);
+ assert.deepEqual(detour.points[2],{x:20,y:-10});
+ assert.equal(detour.distance,first.distance);
+ assert.equal(lookups,2);
+ assert.equal(planRoadRoute(geo,end,start),null);
+ blocked=false;
+ assert.deepEqual(planRoadRoute(geo,start,end,options),first);
+});
+
+test('fallback uses discovery order and cannot inherit a previous destination or predecessor',()=>{
+ const roads=[[[0,0],[20,0]],[[10,100],[30,100]]].map(p=>({p,width:10,drive:true,type:'residential'}));
+ const geo={roads,nearestRoad:(x,y)=>({r:roads[y?1:0],distance:0})};
+ const a={x:10,y:0},b={x:10,y:100};
+ assert.equal(planRoadRoute(geo,a,b),null);
+ const first=planRoadRoute(geo,a,b,{approach:true});
+ assert.deepEqual(first.points,[a,{x:20,y:0}]);
+ assert.equal(first.distance,10);
+ assert.deepEqual(planRoadRoute(geo,b,a,{approach:true}).points,[b]);
+ assert.deepEqual(planRoadRoute(geo,a,b,{approach:true}),first);
+});
