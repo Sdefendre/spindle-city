@@ -1,6 +1,6 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20261226-unmute';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20261226-compact';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
@@ -30,6 +30,15 @@ function revalidate(request){
  if(request.cache==='reload'||request.cache==='no-store')return fetch(request);
  return fetch(request,{cache:'no-cache'});
 }
+// On the first visit controlled by this worker, the hashed file may already
+// be fresh in the HTTP cache from the previous uncontrolled page load.
+async function immutable(event,request){
+ const hit=await caches.match(request.url,{cacheName:SHELL_CACHE});
+ if(hit)return hit;
+ const response=await fetch(request);
+ if(storable(response))event.waitUntil(putShell(request.url,response.clone()));
+ return response;
+}
 async function networkFirst(event,request,key){
  try{
   const response=await revalidate(request);
@@ -51,9 +60,9 @@ self.addEventListener('fetch',event=>{const request=event.request;
  if(request.method!=='GET'||request.headers.has('range'))return;
  const url=new URL(request.url);if(url.origin!==location.origin||!url.href.startsWith(SCOPE))return;
  if(request.mode==='navigate'){const page=url.origin+url.pathname;if(page===SCOPE||page===INDEX)event.respondWith(networkFirst(event,request,INDEX));return}
- // Pages uses a fresh content hash for every distinct game bundle.
- if(/\/game-[A-Z0-9]{8}\.js$/.test(url.pathname)){
-  event.respondWith(caches.match(request.url,{cacheName:SHELL_CACHE}).then(hit=>hit||networkFirst(event,request,request.url)));return;
+ // Pages uses a fresh content hash for the game bundle and compact map.
+ if(/\/(?:game-[A-Z0-9]{8}|boston-map-[a-f0-9]{16})\.js$/.test(url.pathname)){
+  event.respondWith(immutable(event,request));return;
  }
  if(CODE.test(url.pathname))event.respondWith(networkFirst(event,request,request.url));
  else if(ASSET.test(url.pathname))event.respondWith(staleWhileRevalidate(event,request));

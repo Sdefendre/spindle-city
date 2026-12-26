@@ -204,7 +204,12 @@ Then open the printed URL (for example <http://localhost:3000> or <http://localh
 
 ### Regenerate the Boston map
 
-The game ships with the generated [Boston map](dist/assets/boston-map.js). To rebuild it, use Python 3.9+, Shapely 2 with GEOS 3.10+ and curl. Run these commands from the project root in a Python environment with Shapely installed.
+The game ships with the generated [Boston map](dist/assets/boston-map.js). At publication,
+[`boston.mjs`](scripts/release/boston.mjs) converts paths to signed coordinate differences in
+tenths of a map unit. The browser reconstructs the same points, in order, before building the city.
+The original script remains available to local servers and as a fallback for old Pages links.
+
+To rebuild the source map, use Python 3.9+, Shapely 2 with GEOS 3.10+ and curl. Run these commands from the project root in a Python environment with Shapely installed.
 
 ```sh
 python3 scripts/prepare-opencities.py --fetch

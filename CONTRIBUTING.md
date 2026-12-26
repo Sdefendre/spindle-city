@@ -25,8 +25,9 @@ node --test tests/*.mjs
 ## Preview the Pages release
 
 Pages uses a pinned esbuild package under `scripts/release/` to reduce requests on a cold visit.
-The release tool writes a content-hashed module and updates only the staged HTML. Chat and speech
-weights stay outside the bundle. CI checks the compressed size. To preview the same packaging, run
+The release tool writes a content-hashed module and compact Boston map, then updates the staged
+HTML. Chat and speech weights stay outside the bundle. CI checks the compressed size and compares
+all decoded map data with the source. To preview the same packaging, run
 
 ```sh
 stage=$(mktemp -d)
