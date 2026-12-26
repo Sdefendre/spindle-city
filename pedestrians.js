@@ -730,7 +730,7 @@ export function createPedestrians(scene,Geo,random=Math.random){
    const targetLane=crossing?clamp(person.laneOffset??1.45,SIDEWALK_MIN,SIDEWALK_MAX):steering.targetLane;
    const smoothLane=step>0?person.laneOffset+clamp(targetLane-person.laneOffset,-2.4*step,2.4*step):targetLane;
 
-   const pause=curbBlocked||idlePause||steering.speedScale<=.02;
+   const pause=curbBlocked||idlePause||steering.speedScale<=.02||(!vehicle&&!running&&!crossing&&phase<person.until);
    person.step=baseSpeed*steering.speedScale*step*1.5;
 
    const prevPos=person.pos;
@@ -801,7 +801,7 @@ export function createPedestrians(scene,Geo,random=Math.random){
    if(!Number.isFinite(wx)||!Number.isFinite(wz)){person.c.root.visible=false;person.active=false;continue}
    const mdx=person.x-person.prevX,mdy=person.y-person.prevY,moved=Math.hypot(mdx,mdy);
    const walking=!person._pause&&moved>Math.max(.004,step*.18);
-   const targetHeading=walking&&moved>.02?Math.atan2(mdx,mdy):(person.direction>0?Math.PI/2:-Math.PI/2)-(person._placedAngle||0);
+   const targetHeading=!vehicle&&phase<person.until&&!person._running?Math.atan2(player.x-person.x,player.y-person.y):walking&&moved>.02?Math.atan2(mdx,mdy):(person.direction>0?Math.PI/2:-Math.PI/2)-(person._placedAngle||0);
    person.heading=step>0&&Number.isFinite(person.heading)?dampAngle(person.heading,targetHeading,11*step):targetHeading;
    person.c.root.position.set(wx,.05,wz);
    person.c.root.rotation.y=person.heading;
