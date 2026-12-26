@@ -18,21 +18,49 @@ function polygonsTouch(a,b){
 }
 function circleTouch(x,z,heading,p){const dx=p.x-x,dz=p.z-z,c=Math.cos(heading),s=Math.sin(heading),a=dx*c-dz*s,b=dx*s+dz*c;return Math.hypot(a-clamp(a,-.96,.96),b-clamp(b,-2.38,2.38))<p.radius;}
 
-export function createCollisionWorld({buildings=[],props=[],blocked=null,allowsTunnel=null}={}){
+export function createCollisionWorld({buildings=[],props=[],fixedProps=0,blocked=null,allowsTunnel=null}={}){
  const buckets=new Map(),cell=32;let struck=null;
  for(const polygon of buildings){if(polygon.length<3)continue;const xs=polygon.map(p=>p.x),zs=polygon.map(p=>p.z);for(let x=Math.floor(Math.min(...xs)/cell);x<=Math.floor(Math.max(...xs)/cell);x++)for(let z=Math.floor(Math.min(...zs)/cell);z<=Math.floor(Math.max(...zs)/cell);z++){const key=x+','+z;if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(polygon);}}
+ // Index the fixed trees, lamps and other scenery. Streamed signal poles
+ // stay in the live tail and are always checked against their current positions.
+ const propCells=new Map(),vehicleReach=3;
+ for(let i=0;i<fixedProps;i++){
+  const prop=props[i],reach=prop.radius+vehicleReach;
+  const left=Math.floor((prop.x-reach)/cell),right=Math.floor((prop.x+reach)/cell);
+  const top=Math.floor((prop.z-reach)/cell),bottom=Math.floor((prop.z+reach)/cell);
+  for(let x=left;x<=right;x++)for(let z=top;z<=bottom;z++){
+   const key=x+','+z;
+   if(!propCells.has(key))propCells.set(key,[]);
+   propCells.get(key).push(prop);
+  }
+ }
+ function firstProp(x,z,reach,touches){
+  // Retain input order so simultaneous hits still report the same prop.
+  if(reach<=vehicleReach&&fixedProps){
+   const local=propCells.get(Math.floor(x/cell)+','+Math.floor(z/cell));
+   if(local)for(const prop of local)if(touches(prop))return prop;
+   for(let i=fixedProps;i<props.length;i++)if(touches(props[i]))return props[i];
+  }else{
+   for(const prop of props)if(touches(prop))return prop;
+  }
+  return null;
+ }
+ function blocksWalker(x,z,radius){
+  return !!firstProp(x,z,radius,prop=>Math.hypot(x-prop.x,z-prop.z)<prop.radius+radius);
+ }
  // struckCar: the car footprint behind the most recent 'vehicle' hit (cleared with clearStruck).
- return {get struckCar(){return struck},clearStruck(){struck=null},hits(x,z,heading,cars=[],ignore=null){
+ return {get struckCar(){return struck},clearStruck(){struck=null},blocksWalker,hits(x,z,heading,cars=[],ignore=null){
   const corners=carCorners(x,z,heading),samples=[{x,z},...corners,...corners.map((p,i)=>({x:(p.x+corners[(i+1)%4].x)/2,z:(p.z+corners[(i+1)%4].z)/2}))];
   if(blocked&&samples.some(p=>blocked(p.x,p.z)))return 'boundary';
   if(!allowsTunnel?.(x,z)){
    const nearby=new Set();for(const p of samples)for(const b of buckets.get(Math.floor(p.x/cell)+','+Math.floor(p.z/cell))||[])nearby.add(b);
    for(const polygon of nearby)if(polygonsTouch(corners,polygon))return 'building';
   }
-  for(const p of props){
-   const dx=p.x-x,dz=p.z-z,range=p.radius+3;
-   if(dx*dx+dz*dz<range*range&&circleTouch(x,z,heading,p))return p.kind||'street object';
-  }
+  const prop=firstProp(x,z,vehicleReach,p=>{
+   const dx=p.x-x,dz=p.z-z,range=p.radius+vehicleReach;
+   return dx*dx+dz*dz<range*range&&circleTouch(x,z,heading,p);
+  });
+  if(prop)return prop.kind||'street object';
   for(const car of cars){if(car===ignore||Math.hypot(car.x-x,car.z-z)>6)continue;if(polygonsTouch(corners,carCorners(car.x,car.z,car.heading))){struck=car;return 'vehicle';}}
   return null;
  }};
