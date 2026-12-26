@@ -33,14 +33,35 @@ export function buildCity(canvas,geo=window.Geo){
   scene.environment=pmrem.fromEquirectangular(hdr).texture;
   sky.panorama.value=hdr;pmrem.dispose();
  }));
- function tri(b,a,c,d,col,uv=[[0,0],[1,0],[0,1]]){b.p.push(...a,...c,...d);for(let i=0;i<3;i++){b.col.push(col.r,col.g,col.b);b.uv.push(...uv[i])}}
- function quad(b,a,c,d,e,col,u=1,v=1){tri(b,a,c,d,col,[[0,0],[u,0],[u,v]]);tri(b,a,d,e,col,[[0,0],[u,v],[0,v]])}
- // Road, sidewalk and park surfaces retain the source map coordinates.
- const surfaceBatches=new Map();function surface(color){return batchSurface(color)}function batchSurface(color){if(!surfaceBatches.has(color))surfaceBatches.set(color,{p:[],col:[],uv:[],color});return surfaceBatches.get(color)}
- function poly(p,y,color){if(p.length<3)return;let ps=p.map(v=>new T.Vector2(v[0]*S,v[1]*S));if(ps[0].distanceTo(ps.at(-1))<.01)ps.pop();let b=surface(color),col=new T.Color(color);for(const f of T.ShapeUtils.triangulateShape(ps,[]))tri(b,...f.map(i=>[ps[i].x,y,ps[i].y]),col)}
+ // The surface materials take a single color and sample their images in
+ // world space. Store only positions until assigning the final UVs.
+ const surfaceBatches=new Map();
+ function surface(color){
+  if(!surfaceBatches.has(color))surfaceBatches.set(color,{p:[],color});
+  return surfaceBatches.get(color);
+ }
+ function poly(p,y,color){
+  if(p.length<3)return;
+  const points=p.map(([x,z])=>new T.Vector2(x*S,z*S));
+  if(points[0].distanceTo(points.at(-1))<.01)points.pop();
+  const {p:positions}=surface(color);
+  for(const face of T.ShapeUtils.triangulateShape(points,[])){
+   for(const i of face)positions.push(points[i].x,y,points[i].y);
+  }
+ }
  for(const a of Geo.areas)poly(a.p,.005,a.type==='pitch'?'#6d8e64':'#6f8b5b');
  for(const w of Geo.waterAll)poly(w.p,.015,'#4a8795');
- function strip(p,width,y,color){let b=surface(color),col=new T.Color(color);for(let i=1;i<p.length;i++){let a=p[i-1],e=p[i],dx=e[0]-a[0],dz=e[1]-a[1],len=Math.hypot(dx,dz);if(!len)continue;let nx=-dz/len*width*S/2,nz=dx/len*width*S/2;quad(b,[a[0]*S+nx,y,a[1]*S+nz],[e[0]*S+nx,y,e[1]*S+nz],[e[0]*S-nx,y,e[1]*S-nz],[a[0]*S-nx,y,a[1]*S-nz],col)}}
+ function strip(p,width,y,color){
+  const {p:positions}=surface(color);
+  for(let i=1;i<p.length;i++){
+   const a=p[i-1],b=p[i],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+   if(!length)continue;
+   const nx=-dz/length*width*S/2,nz=dx/length*width*S/2;
+   const ax=a[0]*S,az=a[1]*S,bx=b[0]*S,bz=b[1]*S;
+   positions.push(ax+nx,y,az+nz,bx+nx,y,bz+nz,bx-nx,y,bz-nz,
+    ax+nx,y,az+nz,bx-nx,y,bz-nz,ax-nx,y,az-nz);
+  }
+ }
  for(const r of Geo.roads){strip(r.p,r.width+(r.drive?6:2),.045,'#c3c0ad')}
  for(const r of Geo.roads){strip(r.p,r.width,r.drive?.07:.052,r.drive?'#555e61':'#cfc8b1');if(r.drive&&r.width>15){const twoWay=r.oneway!=='yes';for(let i=1;i<r.p.length;i++){let a=r.p[i-1],e=r.p[i],dx=e[0]-a[0],dz=e[1]-a[1],len=Math.hypot(dx,dz);if(len<12)continue;const trim=Math.min(r.width*0.65,len*0.26);const f0=trim/len,f1=(len-trim)/len;const ax=a[0]+dx*f0,az=a[1]+dz*f0,ex=a[0]+dx*f1,ez=a[1]+dz*f1;if(twoWay&&r.width>=16){let nx=-dz/len*.2,nz=dx/len*.2;for(const side of [-1,1])strip([[ax+nx*side,az+nz*side],[ex+nx*side,ez+nz*side]],.16,.08,'#d4b457')}else{for(let j=trim+2;j<len-trim-4;j+=18){let t=j/len,t2=Math.min(j+7,len-trim)/len;strip([[a[0]+dx*t,a[1]+dz*t],[a[0]+dx*t2,a[1]+dz*t2]],.22,.08,'#dad5c4')}}}}}
  for(const s of Geo.streams)if(s.tunnel==='no')strip(s.p,s.type==='river'?11:4,.03,'#4a8795');
