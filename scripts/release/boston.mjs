@@ -17,14 +17,25 @@ function expand(map,coordinates,layers,digits){
   }while(group>=32);
   return (n>>>1)^-(n&1);
  }
- for(const name of layers)for(const record of map[name]){
-  const path=new Array(record.p);
-  for(let i=0;i<path.length;i++){
-   x+=delta();y+=delta();
-   path[i]=[x/10,y/10];
-  }
-  record.p=path;
+ for(const name of layers){
+  const [order,shapes]=map[name];
+  const next=shapes.map(()=>0);
+  map[name]=order.map(id=>{
+   const record={},row=next[id]++;
+   for(const [key,values] of shapes[id])record[key]=values[row];
+   const path=new Array(record.p);
+   for(let i=0;i<path.length;i++){
+    x+=delta();y+=delta();
+    path[i]=[x/10,y/10];
+   }
+   record.p=path;
+   return record;
+  });
  }
+ if(map.trees)map.trees=map.trees.map(size=>{
+  x+=delta();y+=delta();
+  return [x/10,y/10,size];
+ });
  if(cursor!==coordinates.length)throw Error('Unused map coordinates');
  return map;
 }
@@ -44,13 +55,32 @@ export function compactBoston(source){
   return scaled;
  }
  let x=0,y=0;
- for(const name of layers)for(const record of map[name]){
-  for(const point of record.p){
-   if(point.length!==2)throw Error('Expected 2D Boston paths');
-   x=write(point[0],x);y=write(point[1],y);
+ // Group like records by their ordered keys. Keep a separate order column
+ // so repeated metadata compresses well without reordering any features.
+ for(const name of layers){
+  const ids=new Map(),shapes=[],order=[];
+  for(const record of map[name]){
+   for(const point of record.p){
+    if(point.length!==2)throw Error('Expected 2D Boston paths');
+    x=write(point[0],x);y=write(point[1],y);
+   }
+   record.p=record.p.length;
+   const keys=Object.keys(record),key=JSON.stringify(keys);
+   if(!ids.has(key)){
+    ids.set(key,shapes.length);
+    shapes.push(keys.map(k=>[k,[]]));
+   }
+   const id=ids.get(key);
+   order.push(id);
+   for(const [k,values] of shapes[id])values.push(record[k]);
   }
-  record.p=record.p.length;
+  map[name]=[order,shapes];
  }
+ if(map.trees)map.trees=map.trees.map(point=>{
+  if(point.length!==3)throw Error('Expected a scaled Boston tree');
+  x=write(point[0],x);y=write(point[1],y);
+  return point[2];
+ });
  const args=[map,encoded.join(''),layers,digits].map(v=>JSON.stringify(v)).join(',');
  return 'window.BOSTON_DATA=('+expand.toString()+')('+args+');\n';
 }

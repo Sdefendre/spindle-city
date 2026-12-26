@@ -1,3 +1,4 @@
+import {sceneryReady} from './background-assets.js';
 import * as T from './vendor/three.module.js';
 import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
 
@@ -11,21 +12,39 @@ export function canopyGeometry(){
  return geo;
 }
 
+// Keep the original coordinates and shared resources, but let each camera
+// (including mirrors and the sun) skip whole blocks beyond its frustum.
+function blocks(points){
+ const byCell=new Map();
+ for(const p of points){
+  const key=Math.floor(p.x/480)+','+Math.floor(p.z/480);
+  if(!byCell.has(key))byCell.set(key,[]);
+  byCell.get(key).push(p);
+ }
+ return byCell.values();
+}
+
 export function streetTrees(instance,trees,loader){
  const bark=new T.MeshStandardMaterial({color:'#584639',roughness:.96});
- const trunks=instance(new T.CylinderGeometry(.105,.185,2.5,8),bark,trees,(o,p)=>{
-  o.position.set(p.x,1.25*p.s,p.z);o.scale.setScalar(p.s);
- });
- const leaves=loader.load('assets/materials/maple.png');
+ const leaves=new T.Texture();
+ sceneryReady.then(()=>loader.load('assets/materials/maple.png',image=>{
+  leaves.image=image;leaves.needsUpdate=true;
+ }));
  leaves.colorSpace=T.SRGBColorSpace;
  const crown=new T.MeshStandardMaterial({map:leaves,alphaTest:.42,side:T.DoubleSide,roughness:1});
- const mesh=instance(canopyGeometry(),crown,trees,(o,p)=>{
-  o.position.set(p.x,4.42*p.s,p.z);
-  o.rotation.y=p.x+p.z;
-  o.scale.set(p.s,p.s*(1+.08*Math.sin(p.x)),p.s);
- });
- bindFallback(trees,[trunks,mesh]);
- trees.forEach((p,i)=>mesh.setColorAt(i,new T.Color().setHSL(.2+.04*Math.cos(p.z),.24,.72+.1*Math.sin(p.x))));
+ const wood=new T.CylinderGeometry(.105,.185,2.5,8),cards=canopyGeometry();
+ for(const block of blocks(trees)){
+  const trunks=instance(wood,bark,block,(o,p)=>{
+   o.position.set(p.x,1.25*p.s,p.z);o.scale.setScalar(p.s);
+  });
+  const mesh=instance(cards,crown,block,(o,p)=>{
+   o.position.set(p.x,4.42*p.s,p.z);
+   o.rotation.y=p.x+p.z;
+   o.scale.set(p.s,p.s*(1+.08*Math.sin(p.x)),p.s);
+  });
+  bindFallback(block,[trunks,mesh]);
+  block.forEach((p,i)=>mesh.setColorAt(i,new T.Color().setHSL(.2+.04*Math.cos(p.z),.24,.72+.1*Math.sin(p.x))));
+ }
 }
 
 // A continuous bent mast, flange, and rounded luminaire. The optical center
@@ -47,13 +66,19 @@ export function streetLamps(instance,poles,lens){
  function place(o,p){
   o.position.set(p.x,0,p.z);o.rotation.y=Math.atan2(p.ax,p.az);
  }
- const masts=instance(lampGeometry(),metal,poles,place);
+ const mast=lampGeometry();
  const light=new T.SphereGeometry(1,8,4).scale(.19,.052,.335).translate(0,5.85,2.05);
- const bulbs=instance(light,lens,poles,place);
- bindFallback(poles,[masts,bulbs]);
+ for(const block of blocks(poles)){
+  const masts=instance(mast,metal,block,place);
+  const bulbs=instance(light,lens,block,place);
+  bindFallback(block,[masts,bulbs]);
+ }
 }
 
 function bindFallback(points,meshes){
+ // Bound the full set before detailed models can hide any instances.
+ // Restoring one later must never leave it outside the cached sphere.
+ for(const mesh of meshes)mesh.computeBoundingSphere();
  const hidden=new T.Matrix4().makeScale(.0001,.0001,.0001);
  points.forEach((p,i)=>{
   let original;

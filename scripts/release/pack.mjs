@@ -44,17 +44,23 @@ if(/<\/script/i.test(cities+geography))throw Error('A classic script contains an
 const tag='<script src="cities.js"></script><script src="geography.js"></script>';
 const styles='<link rel="stylesheet"';
 if(!html.includes(tag)||!html.includes(styles))throw Error('Missing map bootstrap');
+// Decode the selected map and index the streets as soon as it arrives.
+// Observe early rejection immediately. The entry module still receives the
+// original rejected promise and shows the same load error as local play.
+const early=await build({
+ stdin:{resolveDir:source,contents:`
+  import {prepareCity} from './load-map.js';
+  window.cityPreparation=prepareCity(window.activeCity);
+  window.cityPreparation.catch(()=>{});
+ `},
+ platform:'browser',bundle:true,format:'iife',target:'es2022',minify:true,write:false
+});
 const preload=`<script>${cities}
 window.CITY_CONFIGS.boston.compactMap='${mapName}';
-{
- const hint=document.createElement('link');
- hint.rel='preload';hint.as='script';
- hint.href=window.activeCity.compactMap||window.activeCity.mapAsset;
- document.head.append(hint);
-}
+${geography}
+${early.outputFiles[0].text}
 </script>`;
-html=html.replace(tag,()=>'<script>'+geography+'</script>')
- .replace(styles,()=>preload+styles);
+html=html.replace(tag,'').replace(styles,()=>preload+styles);
 await writeFile(bundle.path,bundle.contents);
 await writeFile(resolve(dest,'index.html'),html);
 console.log(file,Object.keys(result.metafile.inputs).length,'modules,',bytes,'bytes gzipped');
