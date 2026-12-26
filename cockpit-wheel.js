@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js';
-import {panel,surface} from './cockpit-trim.js';
+import {batchTrim,panel,surface} from './cockpit-trim.js';
 
 const CENTER=new T.Vector3(-.105,-.324,-.59);
 const material=(color,roughness=.5,extra={})=>new T.MeshStandardMaterial({color,roughness,...extra});
@@ -43,7 +43,7 @@ function loopTube(points, radius, material, parent, segments = 56) {
 // Shape the thumb rests on the inside of the rim, keeping its outside
 // diameter fixed. The sport wheel has a shorter, flatter lower arc.
 function rimGeometry(sport){
- const g=new T.TorusGeometry(.163,.020,20,96);
+ const g=new T.TorusGeometry(.163,.020,16,80);
  const {position:p,uv}=g.attributes;
  for(let i=0;i<p.count;i++){
   const a=2*Math.PI*uv.getX(i),c=Math.cos(a),s=Math.sin(a);
@@ -197,6 +197,7 @@ export function makeWheel(id = 'y') {
   else mesh(rimGeometry(id==='three'||id==='coupe'),grip,0,0,0,steering);
   switches(steering,wide);
   addColumn(root,!wide&&id!=='three');
+  batchTrim(root);
 
   let displayedSteer = 0;
   return {

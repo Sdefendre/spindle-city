@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.js';
-import {panel,surface} from './cockpit-trim.js';
+import {batchTrim,panel,surface} from './cockpit-trim.js';
 
 // Profiles are [height, depth, brightness] samples in driver space. Sweep the
 // dashboard from door to door, wrapping the ends towards the front occupants.
@@ -213,6 +213,7 @@ export function makeCabinShell(root,{model='y'}={}){
  const thread=surface(128,8,(x,y)=>x%16<11&&y>1&&y<6?238:48);
  thread.repeat.x=28;
  const seam=trim(0x919699,{map:thread,roughness:.86});
+ batchTrim(cabin);
  const variants=new Map();
  function build(id){
   const g=new T.Group(),style=styles[id],angular=id==='truck'||id==='van';
@@ -244,15 +245,17 @@ export function makeCabinShell(root,{model='y'}={}){
    add(g,panel(.344,.126,.098,.035,.014),dark,-.136,-.225,-.845);
    add(g,panel(.351,.114,.008,.031,.009),soft,-.136,-.154,-.842).rotation.x=-Math.PI/2;
   }
+  batchTrim(g);
   variants.set(id,g);
   return g;
  }
  let current;
  function update(id){
   if(current)cabin.remove(current);
+  model=id;
   current=variants.get(id)||build(id);
   cabin.add(current);
  }
  update(model);
- return {root:cabin,update};
+ return {root:cabin,update,get tint(){return styles[model].led}};
 }

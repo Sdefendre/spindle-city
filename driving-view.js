@@ -238,23 +238,24 @@ function getGeoIndex(Geo){
   layers,widths,roadLayerIdx,roadWidthIdx,roadBuckets,layerTouched,maxRoadWidth,
   buildingFlip,areaFlip,
   fullBase:null,
-  tileMaps:new Map(),
+  tileMaps:new Map(),nightTiles:new Map(),
   tileLru:new Set(),
  };
  geoCache.set(Geo,entry);
  return entry;
 }
 
-function getDisplayContextState(c,w,h,compact){
+function getDisplayContextState(c,w,h,compact,night){
  let state=displayCtxCache.get(c);
  if(!state){
   state={h:-1,w:-1,compact:null,bg:null,dash:[0,0],fonts:null};
   displayCtxCache.set(c,state);
  }
- if(state.h!==h||!state.bg){
+ if(state.h!==h||!state.bg||state.night!==night){
+  state.night=night;
   const bg=c.createLinearGradient(0,0,0,h);
-  bg.addColorStop(0,'#f7f8f9');
-  bg.addColorStop(1,'#dce0e4');
+  bg.addColorStop(0,night?'#0c151e':'#f7f8f9');
+  bg.addColorStop(1,night?'#202d3d':'#dce0e4');
   state.bg=bg;
  }
  if(state.w!==w){
@@ -275,7 +276,7 @@ function getDisplayContextState(c,w,h,compact){
  return state;
 }
 
-function flushDrivingRoadLayer(c,segCount,compact,dash){
+function flushDrivingRoadLayer(c,segCount,compact,dash,night){
  if(!segCount)return;
  const end=segCount*12;
  // All road quads share clockwise screen winding regardless of travel direction,
@@ -288,7 +289,7 @@ function flushDrivingRoadLayer(c,segCount,compact,dash){
   c.lineTo(roadSegBuf[o+6],roadSegBuf[o+7]);
   c.closePath();
  }
- c.fillStyle='#c9cdd1';
+ c.fillStyle=night?'#304052':'#c9cdd1';
  c.fill();
 
  c.beginPath();
@@ -298,7 +299,7 @@ function flushDrivingRoadLayer(c,segCount,compact,dash){
   c.moveTo(roadSegBuf[o+6],roadSegBuf[o+7]);
   c.lineTo(roadSegBuf[o+4],roadSegBuf[o+5]);
  }
- c.strokeStyle='#b6bbc1';
+ c.strokeStyle=night?'#647689':'#b6bbc1';
  c.lineWidth=1.4;
  c.stroke();
 
@@ -307,16 +308,16 @@ function flushDrivingRoadLayer(c,segCount,compact,dash){
   c.moveTo(roadSegBuf[o+8],roadSegBuf[o+9]);
   c.lineTo(roadSegBuf[o+10],roadSegBuf[o+11]);
  }
- c.strokeStyle='#fafbfc';
+ c.strokeStyle=night?'#9fb9ce':'#fafbfc';
  c.lineWidth=compact?1:2;
  c.setLineDash(dash);
  c.stroke();
  c.setLineDash(EMPTY_DASH);
 }
 
-export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=null,speed=0,units='mph',assist=false,road='',compact=false,labels=true}={}){
+export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=null,speed=0,units='mph',assist=false,road='',compact=false,labels=true,night=false}={}){
  if(!(w>0&&h>0))return;
- const ctxState=getDisplayContextState(c,w,h,compact);
+ const ctxState=getDisplayContextState(c,w,h,compact,night);
  c.fillStyle=ctxState.bg;
  c.fillRect(0,0,w,h);
  if(!player||!Geo)return;
@@ -345,7 +346,7 @@ export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=nul
   const idx=nearIndices[ri];
   const r=driveRoads[idx],pts=r.p,layer=driveLayers[idx];
   if(hasLayer&&layer!==curLayer){
-   flushDrivingRoadLayer(c,segCount,compact,ctxState.dash);
+   flushDrivingRoadLayer(c,segCount,compact,ctxState.dash,night);
    segCount=0;
   }
   curLayer=layer;hasLayer=true;
@@ -415,7 +416,7 @@ export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=nul
    awx=bwx;awy=bwy;aR=bR;aF=bF;
   }
  }
- flushDrivingRoadLayer(c,segCount,compact,ctxState.dash);
+ flushDrivingRoadLayer(c,segCount,compact,ctxState.dash,night);
 
  if(route?.points?.length){
   const rPts=route.points,start=Math.max(0,(route.index||0)-1);
@@ -537,7 +538,7 @@ export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=nul
   const qs=wScale/(1+forward*.032);
   const qh=elev?elev(wx,wy)-baseHeight:0;
   const qx=cx+right*qs,qy=base-forward*qs*.58-qh*qs;
-  if(!peopleStyleSet){c.fillStyle='#5f6873';peopleStyleSet=true}
+  if(!peopleStyleSet){c.fillStyle=night?'#e1c1a3':'#5f6873';peopleStyleSet=true}
   c.beginPath();
   c.arc(qx,qy-qs*1.55,qs*.15,0,7);
   c.fill();
@@ -589,8 +590,8 @@ function traceRoadBucket(c,roads,boxes,bucket,ox,oy,scale,cMinX,cMinY,cMaxX,cMax
  }
 }
 
-function renderStaticMap(c,geoIdx,Geo,w,h,ox,oy,scale,includeRelief){
- c.fillStyle='#e8ebed';
+function renderStaticMap(c,geoIdx,Geo,w,h,ox,oy,scale,includeRelief,night=false){
+ c.fillStyle=night?'#1c2b38':'#e8ebed';
  c.fillRect(0,0,w,h);
  if(includeRelief&&Geo.elevation){
   Geo.relief ??= reliefLayer(Geo);
@@ -608,7 +609,7 @@ function renderStaticMap(c,geoIdx,Geo,w,h,ox,oy,scale,includeRelief){
   if(box.r<minX||box.x>maxX||box.b<minY||box.y>maxY)continue;
   const p=waterAll[i].p;
   if(!p||p.length<3)continue;
-  if(!waterStyled){c.fillStyle='#c0d8eb';waterStyled=true}
+  if(!waterStyled){c.fillStyle=night?'#0c4169':'#c0d8eb';waterStyled=true}
   c.beginPath();
   c.moveTo(ox+p[0][0]*scale,oy+p[0][1]*scale);
   for(let j=1;j<p.length;j++)c.lineTo(ox+p[j][0]*scale,oy+p[j][1]*scale);
@@ -633,7 +634,7 @@ function renderStaticMap(c,geoIdx,Geo,w,h,ox,oy,scale,includeRelief){
    }
    c.closePath();
   }
-  c.fillStyle='#d4e2d0';
+  c.fillStyle=night?'#18443d':'#d4e2d0';
   c.fill();
  }
 
@@ -661,15 +662,15 @@ function renderStaticMap(c,geoIdx,Geo,w,h,ox,oy,scale,includeRelief){
     const width=widths[onlyWi],bucket=roadBuckets[baseOff+onlyWi];
     const pad=width*.5+2*invScale;
     traceRoadBucket(c,roads,roadBoxes,bucket,ox,oy,scale,minX-pad,minY-pad,maxX+pad,maxY+pad);
-    c.strokeStyle='#ccd1d5';
+    c.strokeStyle=night?'#324459':'#ccd1d5';
     c.lineWidth=Math.max(1,width*scale+2);
     c.stroke();
-    c.strokeStyle='#fff';
+    c.strokeStyle=night?'#62778b':'#fff';
     c.lineWidth=Math.max(.7,width*scale);
     c.stroke();
     bucket.length=0;
    }else{
-    c.strokeStyle='#ccd1d5';
+    c.strokeStyle=night?'#324459':'#ccd1d5';
     for(let wi=0;wi<widthCount;wi++){
      const bucket=roadBuckets[baseOff+wi];
      if(!bucket.length)continue;
@@ -678,7 +679,7 @@ function renderStaticMap(c,geoIdx,Geo,w,h,ox,oy,scale,includeRelief){
      c.lineWidth=Math.max(1,width*scale+2);
      c.stroke();
     }
-    c.strokeStyle='#fff';
+    c.strokeStyle=night?'#62778b':'#fff';
     for(let wi=0;wi<widthCount;wi++){
      const bucket=roadBuckets[baseOff+wi];
      if(!bucket.length)continue;
@@ -709,7 +710,7 @@ function renderStaticMap(c,geoIdx,Geo,w,h,ox,oy,scale,includeRelief){
    }
    c.closePath();
   }
-  c.fillStyle='#d5d8dc';
+  c.fillStyle=night?'#293a4a':'#d5d8dc';
   c.fill();
  }
 }
@@ -743,15 +744,17 @@ function drawStaticCachedFull(c,geoIdx,Geo,w,h,ox,oy,scale){
  return true;
 }
 
-function drawStaticCachedTiles(c,geoIdx,Geo,w,h,ox,oy,scale){
+function drawStaticCachedTiles(c,geoIdx,Geo,w,h,ox,oy,scale,night){
  if(typeof c.drawImage!=='function')return false;
  const snapOx=Math.round(ox),snapOy=Math.round(oy);
  const tx0=Math.floor(-snapOx/TILE_SIZE),tx1=Math.floor((w-1-snapOx)/TILE_SIZE);
  const ty0=Math.floor(-snapOy/TILE_SIZE),ty1=Math.floor((h-1-snapOy)/TILE_SIZE);
  if((tx1-tx0+1)*(ty1-ty0+1)>MAX_TILES)return false;
 
- let scaleMap=geoIdx.tileMaps.get(scale);
- if(!scaleMap){scaleMap=new Map();geoIdx.tileMaps.set(scale,scaleMap)}
+ // Day and night share the same eviction budget, never the same pixels.
+ const tiles=night?geoIdx.nightTiles:geoIdx.tileMaps;
+ let scaleMap=tiles.get(scale);
+ if(!scaleMap){scaleMap=new Map();tiles.set(scale,scaleMap)}
  const lru=geoIdx.tileLru;
 
  for(let ty=ty0;ty<=ty1;ty++){
@@ -774,7 +777,7 @@ function drawStaticCachedTiles(c,geoIdx,Geo,w,h,ox,oy,scale){
      if(!surface)return false;
      tile={canvas:surface.canvas,ctx:surface.ctx,map:scaleMap,key};
     }
-    renderStaticMap(tile.ctx,geoIdx,Geo,TILE_SIZE,TILE_SIZE,-tx*TILE_SIZE,-ty*TILE_SIZE,scale,false);
+    renderStaticMap(tile.ctx,geoIdx,Geo,TILE_SIZE,TILE_SIZE,-tx*TILE_SIZE,-ty*TILE_SIZE,scale,false,night);
     scaleMap.set(key,tile);
     lru.add(tile);
    }
@@ -787,7 +790,7 @@ function drawStaticCachedTiles(c,geoIdx,Geo,w,h,ox,oy,scale){
 // Other modules (missions, waypoints) draw on top of the street map through these hooks.
 // Each receives (ctx, {ox,oy,scale,w,h,full}) where screen = o + map * scale.
 export const navOverlays=new Set();
-export function drawNavigation(c,w,h,{player,Geo,places=[],found=new Set(),route=null,full=false,police=[],markerScale=1}={}){
+export function drawNavigation(c,w,h,{player,Geo,places=[],found=new Set(),route=null,full=false,police=[],markerScale=1,night=false}={}){
  if(!(w>0&&h>0))return;
  if(!Geo||!player){c.fillStyle='#e8ebed';c.fillRect(0,0,w,h);return}
  const range=full?Math.max(Geo.W,Geo.H*w/h):520,scale=w/range;
@@ -796,15 +799,15 @@ export function drawNavigation(c,w,h,{player,Geo,places=[],found=new Set(),route
 
  const drewCached=full
   ?drawStaticCachedFull(c,geoIdx,Geo,w,h,ox,oy,scale)
-  :drawStaticCachedTiles(c,geoIdx,Geo,w,h,ox,oy,scale);
- if(!drewCached)renderStaticMap(c,geoIdx,Geo,w,h,ox,oy,scale,full);
+  :drawStaticCachedTiles(c,geoIdx,Geo,w,h,ox,oy,scale,night);
+ if(!drewCached)renderStaticMap(c,geoIdx,Geo,w,h,ox,oy,scale,full,night);
 
  if(route?.points?.length){
   const pts=route.points;
   c.beginPath();
   c.moveTo(ox+pts[0].x*scale,oy+pts[0].y*scale);
   for(let i=1;i<pts.length;i++)c.lineTo(ox+pts[i].x*scale,oy+pts[i].y*scale);
-  c.strokeStyle='#1878ec';
+  c.strokeStyle=night?'#45beff':'#1878ec';
   c.lineWidth=Math.max(2,w*.007);
   c.stroke();
  }
@@ -814,7 +817,7 @@ export function drawNavigation(c,w,h,{player,Geo,places=[],found=new Set(),route
  for(let i=0;i<places.length;i++){
   const p=places[i],x=ox+p.x*scale,y=oy+p.y*scale;
   if(!full&&(x<-placeR||y<-placeR||x>w+placeR||y>h+placeR))continue;
-  c.fillStyle=found.has(p.name)?'#71867a':'#303841';
+  c.fillStyle=found.has(p.name)?'#71867a':night?'#ffd690':'#303841';
   c.beginPath();
   c.arc(x,y,placeR,0,7);
   c.fill();
@@ -838,5 +841,5 @@ export function drawNavigation(c,w,h,{player,Geo,places=[],found=new Set(),route
  c.save();c.translate(x,y);c.rotate(-player.heading);
  if(markerScale!==1)c.scale(markerScale,markerScale);
  c.beginPath();c.moveTo(0,8);c.lineTo(-5,-6);c.lineTo(5,-6);c.closePath();
- c.fillStyle='#147bf3';c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke();c.restore();
+ c.fillStyle=night?'#34dcff':'#147bf3';c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke();c.restore();
 }

@@ -329,9 +329,9 @@ function positionCamera(dt){
   const drop=seat?Math.tan(seat.down+pitch*.8)*10:Math.sin(pitch)*8;
   camera.lookAt(camera.position.x-Math.sin(orbit)*10,camera.position.y-drop,camera.position.z-Math.cos(orbit)*10);
  }else{let dist=vehicle?Math.max(6.2+Math.max(0,1-camera.aspect)*8,distance)+chaseExtra:distance,shoulder=vehicle?0:.4;desired.set(px+Math.sin(orbit)*dist+Math.cos(orbit)*shoulder,Math.max(.85,2.15+pitch*2+(vehicle?.3:0)),pz+Math.cos(orbit)*dist-Math.sin(orbit)*shoulder);direction.copy(desired).sub(target);let len=direction.length();if(len>.01){direction.divideScalar(len);const hit=wallDistance(target,direction,len);if(hit<len)desired.copy(target).addScaledVector(direction,Math.max(.7,hit-.35))}desired.y=Math.max(.7,desired.y);if(cameraSnap){camera.position.copy(desired);cameraSnap=false}else{camera.position.lerp(desired,driveFeel.follow(dt,!!vehicle));camera.position.y=Math.max(.7,camera.position.y)}camera.lookAt(target.x,target.y-pitch*10,target.z)}sun.position.set(px-65,90,pz-45);sun.target.position.set(px,0,pz);driveFeel.end(dt);
- const hour=extrasContext.extras?.state.hour??12;
+ const darkness=extrasContext.extras?.darkness??0;
  cockpit.update(seat?{displayState,seat,dt,heading:vehicle.heading,steer:vehicle.steer||0,reverse:vehicle.velocity<-.05||touchReverse,
-  night:hour<6||hour>=19,time:$('time').textContent,quality:extrasContext.quality}:null);
+  darkness,night:darkness>.5,time:$('time').textContent,quality:extrasContext.quality}:null);
 }
 function menuFocusables(menu){return [...menu.querySelectorAll('button,select,input,summary,a[href]')].filter(el=>!el.disabled&&el.getClientRects().length)}
 function focusMenu(el){if(!el)return;document.body.classList.add('pad-nav');el.focus({preventScroll:false,focusVisible:true});el.scrollIntoView?.({block:'nearest'})}

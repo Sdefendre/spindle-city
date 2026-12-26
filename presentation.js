@@ -47,6 +47,7 @@ export function makePresentation(renderer,scene,camera){
   lampPos:{value:Array.from({length:MAX_LAMPS},()=>new T.Vector3())},
   lampCount:{value:0},
   night:{value:0},
+  inCabin:{value:false},
  };
 
  const mat=new T.ShaderMaterial({
@@ -61,6 +62,7 @@ uniform vec3 fogColor,horizonColor,sunColor,sunDirView;
 uniform float time,exposure,quality,optics,dayFactor,night,gold;
 uniform vec3 lampPos[32];
 uniform int lampCount;
+uniform bool inCabin;
 
 vec3 viewPosition(vec2 uv){
  float d=texture2D(depthTex,uv).r;
@@ -131,9 +133,13 @@ void main(){
  float dist=9999.0;
  vec3 center=vec3(0.0);
  bool doLamps=night>0.001&&lampCount>0;
+ float outsideGlass=1.0;
  if(depth<0.99998){
   center=viewPosition(uv);
   dist=length(center);
+  // A close cabin surface occludes both the streetlight and its haze.
+  // The passenger door can be over 1.5 m away in portrait.
+  if(inCabin)outsideGlass=smoothstep(1.9,2.4,dist);
   vec3 viewDir=center/max(dist,1e-4);
   vec3 normal=vec3(0.0,1.0,0.0);
   if(quality>0.25||doLamps){
@@ -143,7 +149,7 @@ void main(){
    if(dot(normal,-center)<0.0)normal=-normal;
   }
   if(quality>0.25&&dist<155.0){
-   float taps=quality>0.75?12.0:6.0;
+   float taps=quality>0.75&&outsideGlass>0.0?12.0:6.0;
    float radius=clamp(108.0/max(-center.z,1.6),3.0,11.0);
    float jitter=hash12(gl_FragCoord.xy)*6.2831853;
    float occ=0.0;
@@ -163,8 +169,8 @@ void main(){
    vec3 shadowTint=mix(vec3(0.76,0.82,0.90),vec3(0.80,0.86,0.94),dayFactor);
    color*=mix(shadowTint,vec3(1.0),ao);
   }
-  // Deferred screen-space streetlight accumulation (skipped via uniform branch in daytime).
-  if(doLamps){
+  float exterior=inCabin?outsideGlass:smoothstep(0.95,1.45,dist);
+  if(doLamps&&exterior>0.0){
    const float LAMP_RADIUS=22.0;
    const float LAMP_R2=LAMP_RADIUS*LAMP_RADIUS;
    const float INV_R2=1.0/LAMP_R2;
@@ -185,7 +191,6 @@ void main(){
      lampLight+=LAMP_COL*(atten*ndotl*42.0);
     }
    }
-   float exterior=smoothstep(0.95,1.45,dist);
    color+=albedo*lampLight*(night*exterior);
   }
   // Coastal Rayleigh + Mie atmospheric perspective: crisp foreground, soft marine horizon.
@@ -196,7 +201,7 @@ void main(){
   color=mix(color,hazeCol,clamp(aerial*0.48,0.0,0.56));
  }
  // Analytic in-scatter halo around streetlights in night haze (clipped at surface depth).
- if(doLamps){
+ if(doLamps&&outsideGlass>0.0){
   vec3 rayDir;
   float maxT;
   if(depth<0.99998){
@@ -225,7 +230,7 @@ void main(){
    }
   }
   float fogScale=0.65+0.35*clamp(1.0-exp(-maxT*0.012),0.0,1.0);
-  color+=HALO_COL*(haze*0.068*night*fogScale);
+  color+=HALO_COL*(haze*0.068*night*fogScale*outsideGlass);
  }
 
  // Crisp street-camera unsharp micro-contrast + dual-ring soft-knee HDR bloom.
@@ -240,7 +245,7 @@ void main(){
  }
  // Balanced uses one short ring; high adds a diffuse outer lobe.
  vec3 glow=vec3(0.0);
- bool full=quality>.75;
+ bool full=quality>.75&&outsideGlass>0.0;
  for(int i=0;i<8;i++){
   if(quality==0.0||(!full&&i>=4))break;
   float a=float(i)*(full?.785398:1.570796);
@@ -338,8 +343,9 @@ void main(){
    // Keep live emitter references as nearby fixtures switch models.
    allLamps=Array.isArray(points)?points.map(p=>p.y==null?{...p,y:5.85}:p):[];
   },
-  setNight(v){
+  setNight(v,inCabin=false){
    uniforms.night.value=Math.max(0,Math.min(1,Number(v)||0));
+   uniforms.inCabin.value=!!inCabin;
   },
   setQuality({tier,ratio,far,shadows,post:enabled},sun){
    preset=PRESETS[tier];

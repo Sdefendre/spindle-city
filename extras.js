@@ -252,7 +252,7 @@ export function initExtras(g){
   waterUniforms.uDay.value=day;
   waterUniforms.uRain.value=weather.rain;
 
-  g.presentation.setNight?.(night);
+  g.presentation.setNight?.(night,g.cockpit);
   g.presentation.setAtmosphere?.({
    fogColor:scene.fog?.color,
    horizonColor:tmpHorizon,
@@ -364,5 +364,5 @@ export function initExtras(g){
   const tabs=toggle?.parentElement;if(tabs){const b=document.createElement('button');b.id='waypointClear';b.hidden=true;b.type='button';b.textContent='Clear waypoint';b.onclick=()=>{setWaypoint(null);toast('Waypoint cleared')};tabs.prepend(b)}
   const cap=document.querySelector('.map-caption');if(cap)cap.textContent+=' · click the street map to set a waypoint';
  }
- return{state:st,setTarget,setWaypoint,tick,getTarget:()=>target,getRoute:()=>route,getWaypoint:()=>waypoint,clearWaypoint:()=>setWaypoint(null)};
+ return{state:st,get darkness(){return 1-solar.day},setTarget,setWaypoint,tick,getTarget:()=>target,getRoute:()=>route,getWaypoint:()=>waypoint,clearWaypoint:()=>setWaypoint(null)};
 }

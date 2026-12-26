@@ -3,6 +3,7 @@ import {makeCabinShell} from './cockpit-cabin.js';
 import {makeWheel} from './cockpit-wheel.js';
 import {makeDisplays,displayBuffers} from './cockpit-displays.js';
 import {steeringInput} from './cockpit-view.js';
+import {cabinLighting} from './cockpit-light.js';
 
 // A small, horizontally reflected second camera. Only draw when the mirror is
 // in view. Reuse the main pass's shadows and never render our own interior.
@@ -24,9 +25,9 @@ function makeMirror(body,scene,camera,renderer){
   shape.moveTo(-w+r,-h).lineTo(w-r,-h).quadraticCurveTo(w,-h,w,-h+r)
    .lineTo(w+.004,h-r).quadraticCurveTo(w+.004,h,w-r,h).lineTo(-w+r,h)
    .quadraticCurveTo(-w-.004,h,-w-.004,h-r).lineTo(-w,-h+r).quadraticCurveTo(-w,-h,-w+r,-h);
-  const rim=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:side?.046:.018,bevelSize:side?.01:.005,bevelThickness:.004,bevelSegments:3}),frame);
+  const rim=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:side?.046:.018,bevelSize:side?.01:.005,bevelThickness:.004,bevelSegments:2,curveSegments:6}),frame);
   rim.position.z=side?-.046:-.018;mirror.add(rim);
-  const glass=new T.ShapeGeometry(shape),p=glass.attributes.position,uv=glass.attributes.uv;
+  const glass=new T.ShapeGeometry(shape,6),p=glass.attributes.position,uv=glass.attributes.uv;
   for(let i=0;i<p.count;i++)uv.setXY(i,u-width*p.getX(i)/(2*w+.008),.5+p.getY(i)/(2*h));
   const view=new T.Mesh(glass,new T.MeshBasicMaterial({map:target.texture,color:0xabbfcd}));
   view.position.z=.005;mirror.add(view);
@@ -68,7 +69,7 @@ export function makeCockpit(scene,camera,renderer){
  camera.layers.enable(1); // Only the main view sees windshield droplets.
  const root=new T.Group(),body=new T.Group();
  root.visible=false;root.add(body);scene.add(root);
- const models=new Map();
+ const models=new Map(),lighting=cabinLighting();
  let shell,active,reflect,buffers;
  function update(state){
   root.visible=!!state;
@@ -83,11 +84,13 @@ export function makeCockpit(scene,camera,renderer){
    active=models.get(id);
    body.add(active.wheel.root,active.displays.root);
    reflect??=makeMirror(body,scene,camera,renderer);
+   lighting.bind(body,shell.tint);
   }
   // World space keeps the dash facing the road as the player looks around.
   root.position.copy(camera.position);
   root.rotation.y=state.heading-Math.PI;
   body.position.set(shift,-back*.18,-back);
+  lighting.update(state.darkness??(state.night?1:0),camera,root,body);
   const steer=steeringInput(state.steer);
   active.wheel.update(steer,state.dt);
   active.displays.update(state,steer);
