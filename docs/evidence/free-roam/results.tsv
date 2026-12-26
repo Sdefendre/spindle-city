@@ -42,3 +42,6 @@ walk-hello	83b49b9	10 Mbps ms to non-silent hello	3167,3993	2508,3156	keep	80 ms
 first-resident	83b49b9	10 Mbps ms to GLB transfer complete	5819,5630	2690,2710	keep	voice does not wait for the model
 walk-frames	83b49b9	forward driving frames in 3.5 s	406,406	406,407	check	full traffic, 1280x800, p95 within 0.1 ms, no sustained FPS gain claimed
 start-and-talk	83b49b9	10 Mbps 50 ms first hello ms	2978,2884	2168,2257	keep	START_TALK=1, controls slightly earlier, walking times overlap
+lazy-legacy-overview	6c72167	10 Mbps controls ready ms	1491,1374	1355,1370	discard	slow-link and browser geography samples showed no repeatable gain; same legacy bitmap
+surface-positions	6c72167	Boston surface generation median ms	23.4	4.8	keep	280092 identical vertices in exact order; avoids 1400460 unused values
+surface-driving-frames	6c72167	High forward driving frames in 3.5 s	406,405	407,405	check	moving traffic, unchanged geometry; see ../surface-startup/
