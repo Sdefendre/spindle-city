@@ -42,3 +42,7 @@ The fixed `scripts/benchmark-roam.cjs` run used ABBA order, muted audio, five se
 The isolated slower exterior run did not repeat. The 120 Hz display limits the headroom for showing a sustained FPS difference. These are desktop measurements. Real mobile hardware, higher latency and a busy GPU can behave differently.
 
 The final 10 Mbps / 50 ms ABBA run enabled controls in 1400 and 1342 ms on main, 1298 and 1360 ms on the candidate. Walking times overlapped (1787 and 1690 ms against 1711 and 1826 ms). The greeting started at 2978 and 2884 ms on main, 2168 and 2257 ms on the candidate. Both candidate recordings began 8 ms after the prompt. This rerun covered the final release bundle after the scenery release trigger moved from the driving button into vehicle entry so it also covers taking a car on foot.
+
+### Storrow Drive regression check
+
+A separate browser check deliberately held the opening resident's GLB request. The EV, HDR and asphalt requests had to stay queued until choosing a driving path and then start while the GLB was still held. Starting on foot and jumping to Storrow Drive released all three within 35 ms of selecting the shortcut. Starting directly in the car released them within 232 ms. After allowing the transfer and accelerating, the two runs showed 14 and 12 MPH with no page or console errors.
