@@ -2,5 +2,10 @@ Package {
     name: "blood_routing"
     src: "."
     entry: "blood_routing.main"
-    ffi: Ffi { symbols: ["blood_shortest_cost", "blood_bench_batch"] }
+    ffi: Ffi {
+        symbols: [
+            "blood_shortest_cost", "blood_bench_batch",
+            "blood_validate_csr", "blood_resident_cost", "blood_resident_batch",
+        ]
+    }
 }

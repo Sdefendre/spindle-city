@@ -9,6 +9,7 @@ if (!wasmPath) throw new Error('Usage: node tools/serve-bench.mjs /path/to/blood
 const files = new Map([
   ['/', ['text/html', readFileSync(new URL('../bench.html', import.meta.url))]],
   ['/js/browser-bench.mjs', ['text/javascript', readFileSync(new URL('../js/browser-bench.mjs', import.meta.url))]],
+  ['/js/wasm-graph.mjs', ['text/javascript', readFileSync(new URL('../js/wasm-graph.mjs', import.meta.url))]],
   ['/js/kernel.mjs', ['text/javascript', readFileSync(new URL('../js/kernel.mjs', import.meta.url))]],
   ['/routing.wasm', ['application/wasm', readFileSync(wasmPath)]],
   ['/fixtures.json', ['application/json', JSON.stringify(parseFixtureText(readFileSync(FIXTURE_FILE, 'utf8')))]],

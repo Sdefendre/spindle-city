@@ -9,6 +9,7 @@ import {
   searchAfterValidation,
   shortestPath,
   validateRoute,
+  validateQuery,
 } from './kernel.mjs';
 import {
   FIXTURE_FILE,
@@ -259,4 +260,11 @@ test('JS kernel replays every public map fixture query', () => {
     assert.equal(foundCount, 10);
     assert.equal(unreachableCount, 1);
   }
+});
+
+test('prevalidated graphs still check both endpoints and every closure', () => {
+  assert.equal(validateQuery(3, 0, 1, [connectionKey(0, 1)]).ok, true);
+  assert.equal(validateQuery(3, -1, 1).error.code, 'unknown_node');
+  assert.equal(validateQuery(3, 1, 3).error.code, 'unknown_node');
+  assert.equal(validateQuery(3, 1, 1, [connectionKey(0, 1), connectionKey(2, 3)]).error.code, 'unknown_closed');
 });

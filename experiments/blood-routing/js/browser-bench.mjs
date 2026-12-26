@@ -1,6 +1,7 @@
 import {
-  BENCH, benchQueries, buildBenchGraph, searchAfterValidation, shortestPath, validateGraph,
+  buildBenchGraph, benchQueries, searchAfterValidation, shortestPath, validateGraph, validateQuery,
 } from './kernel.mjs';
+import { loadGraph } from './wasm-graph.mjs';
 
 const UNREACHABLE = (1n << 64n) - 1n;
 const INVALID = UNREACHABLE - 1n;
@@ -12,40 +13,21 @@ function costOf(result) {
   return result.status === 'unreachable' ? UNREACHABLE : INVALID;
 }
 
-// Blood slices are (wasm32 byte pointer, element count). Never retain a view
-// over memory across an allocation or an export that could grow the heap.
-function upload(e, arrays) {
-  const bytes = arrays.reduce((n, a) => n + a.byteLength, 0);
-  const start = e.blood_alloc(bytes, 16) >>> 0;
-  if (!start) throw new Error('Blood allocation failed');
-  let ptr = start;
-  const slices = arrays.map(array => {
-    new BigUint64Array(e.memory.buffer, ptr, array.length).set(array);
-    const slice = [ptr, array.length];
-    ptr += array.byteLength;
-    return slice;
-  });
-  return { slices, free: () => e.blood_free(start, bytes) };
-}
-
-function single(e, graph, source, dest, closed = []) {
-  const keys = closed.length ? upload(e, [BigUint64Array.from(closed, BigInt)]) : null;
-  try {
-    return BigInt.asUintN(64, e.blood_shortest_cost(
-      ...graph, BigInt(source), BigInt(dest), ...(keys ? keys.slices[0] : [0, 0]),
-    ));
-  } finally {
-    keys?.free();
-  }
-}
-
-function jsBatch(graph, queries) {
+function jsBatch(graph, queries, resident) {
   const closed = [];
-  if (!validateGraph(...graph, queries[0].source, queries[0].dest, closed).ok) {
+  if (!resident && !validateGraph(...graph, queries[0].source, queries[0].dest, closed).ok) {
     throw new Error('Invalid graph');
   }
   return BigUint64Array.from(queries, ({ source, dest }) => {
-    if (source >= graph[0] || dest >= graph[0]) throw new Error('Invalid node');
+    if (!validateQuery(graph[0], source, dest, closed).ok) throw new Error('Invalid node');
+    return costOf(searchAfterValidation(...graph, source, dest, closed));
+  });
+}
+
+function jsCosts(graph, queries, resident) {
+  return BigUint64Array.from(queries, ({ source, dest, closed = [] }) => {
+    if (!resident) return costOf(shortestPath(...graph, source, dest, closed));
+    if (!validateQuery(graph[0], source, dest, closed).ok) return INVALID;
     return costOf(searchAfterValidation(...graph, source, dest, closed));
   });
 }
@@ -56,83 +38,85 @@ function median(values) {
   return (sorted[mid] + sorted[sorted.length - mid - 1]) / 2;
 }
 
-// Only the synthetic workload uses the closure-free batch export. Public
-// fixtures include per-query closures and use the fully checked single call.
-async function measure(e, fixture, progress) {
-  const name = fixture?.name ?? 'synthetic';
-  const samples = { pack: [], upload: [], jsSingle: [], wasmSingle: [] };
-  if (!fixture) Object.assign(samples, { prepare: [], jsBatch: [], wasmBatch: [] });
-  let totalCost;
-  for (let round = -WARMUPS; round < ROUNDS; round++) {
-    progress(`${name} · ${round < 0 ? 'Warming up' : `Round ${round + 1} of ${ROUNDS}`}`);
-    await new Promise(resolve => setTimeout(resolve, 0));
-    function time(label, operation) {
-      const t = performance.now();
-      const result = operation();
-      if (round >= 0) samples[label].push(performance.now() - t);
-      return result;
-    }
-
-    const { nodeCount, offsets, edgeTo, edgeCost, queries } = fixture ?? time('prepare', () => ({
-      ...buildBenchGraph(), queries: benchQueries(),
-    }));
-    const graph = [nodeCount, offsets, edgeTo, edgeCost];
-    const arrays = time('pack', () => {
-      const inputs = graph.slice(1).map(a => BigUint64Array.from(a, BigInt));
-      if (!fixture) {
-        inputs.push(BigUint64Array.from(queries.flatMap(q => [q.source, q.dest]), BigInt));
-        inputs.push(new BigUint64Array(queries.length).fill(INVALID));
-      }
-      return inputs;
-    });
-    const input = time('upload', () => upload(e, arrays));
-    try {
-      const args = [BigInt(nodeCount), ...input.slices.slice(0, 3).flat()];
-      const runs = {
-        jsSingle: () => BigUint64Array.from(queries, q =>
-          costOf(shortestPath(...graph, q.source, q.dest, q.closed))),
-        wasmSingle: () => BigUint64Array.from(queries, q => single(e, args, q.source, q.dest, q.closed)),
-      };
-      if (!fixture) {
-        runs.jsBatch = () => jsBatch(graph, queries);
-        runs.wasmBatch = () => {
-          const [, , , pairs, out] = input.slices;
-          if (e.blood_bench_batch(...args, ...pairs, ...out) !== 1) throw new Error('Batch rejected');
-          return new BigUint64Array(e.memory.buffer, ...out).slice();
-        };
-      }
-
-      // Balance timing positions. Check each output outside the timers.
-      const order = Object.keys(runs);
-      const first = (round + WARMUPS) % order.length;
-      const results = {};
-      for (const key of [...order.slice(first), ...order.slice(0, first)]) {
-        results[key] = time(key, runs[key]);
-      }
-      totalCost = 0n;
-      for (const [i, query] of queries.entries()) {
-        const cost = fixture ? costOf(query.expect) : results.jsSingle[i];
-        if (!fixture && cost >= INVALID) throw new Error(`Unexpected failure at query ${i}`);
-        for (const key of order) {
-          if (results[key][i] !== cost) throw new Error(`${name} ${key}: cost mismatch at query ${i}`);
-        }
-        if (cost !== UNREACHABLE) totalCost += cost;
-      }
-      if (round === -WARMUPS && single(e, args, nodeCount, 0) !== INVALID) {
-        throw new Error('Invalid node accepted');
-      }
-    } finally {
-      input.free();
-    }
-  }
-  const medianMs = Object.fromEntries(Object.entries(samples).map(([key, values]) => [key, median(values)]));
-  return {
-    name, nodes: fixture?.nodeCount ?? BENCH.nodes, edges: fixture?.edgeTo.length ?? BENCH.edges,
-    queries: fixture?.queries.length ?? BENCH.queries, totalCost: String(totalCost), medianMs, samples,
-  };
+// Rotate the four paths within each group and balance which group runs first.
+function orderFor(round, batch) {
+  const groups = [['jsSingle', 'wasmSingle', 'jsResident', 'wasmResident']];
+  if (batch) groups.push(['jsBatch', 'wasmBatch', 'jsResidentBatch', 'wasmResidentBatch']);
+  if ((round + Math.floor(round / 4)) % 2) groups.reverse();
+  const first = round % 4;
+  return groups.flatMap(group => [...group.slice(first), ...group.slice(0, first)]);
 }
 
-export async function runBenchmark(progress) {
+async function measure(e, fixture, progress) {
+  const start = performance.now();
+  const { name, nodeCount, offsets, edgeTo, edgeCost, queries } = fixture ?? {
+    ...buildBenchGraph(), name: 'synthetic', queries: benchQueries(),
+  };
+  const graph = [nodeCount, offsets, edgeTo, edgeCost];
+  const prepared = performance.now();
+  if (!validateGraph(...graph, 0, 0, []).ok) throw new Error('Invalid JS graph');
+  const jsValidationMs = performance.now() - prepared;
+  const samples = { pack: [], upload: [] };
+  let totalCost;
+  const resident = loadGraph(e, graph, true);
+  try {
+    for (let round = -WARMUPS; round < ROUNDS; round++) {
+      const phase = round < 0 ? 'Warming up' : `Round ${round + 1} of ${ROUNDS}`;
+      progress(`${name} · ${phase}`);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const original = loadGraph(e, graph, false);
+      try {
+        const runs = {
+          jsSingle: () => jsCosts(graph, queries, false),
+          wasmSingle: () => BigUint64Array.from(queries, q => original.cost(q.source, q.dest, q.closed)),
+          jsResident: () => jsCosts(graph, queries, true),
+          wasmResident: () => BigUint64Array.from(queries, q => resident.cost(q.source, q.dest, q.closed)),
+          jsBatch: () => jsBatch(graph, queries, false),
+          wasmBatch: () => original.batch(queries),
+          jsResidentBatch: () => jsBatch(graph, queries, true),
+          wasmResidentBatch: () => resident.batch(queries),
+        };
+        const results = {};
+        if (round >= 0) {
+          samples.pack.push(original.setupMs.pack);
+          samples.upload.push(original.setupMs.upload);
+        }
+        for (const key of orderFor(round + WARMUPS, !fixture)) {
+          const t = performance.now();
+          results[key] = runs[key]();
+          const elapsed = performance.now() - t;
+          if (round >= 0) (samples[key] ??= []).push(elapsed);
+        }
+
+        totalCost = 0n;
+        const entries = Object.entries(results);
+        for (const [i, query] of queries.entries()) {
+          const cost = fixture ? costOf(query.expect) : results.jsSingle[i];
+          if (!fixture && cost >= INVALID) throw new Error(`Unexpected failure at query ${i}`);
+          for (const [key, costs] of entries) {
+            if (costs[i] !== cost) throw new Error(`${name} ${key}: cost mismatch at query ${i}`);
+          }
+          if (cost !== UNREACHABLE) totalCost += cost;
+        }
+        if (round === -WARMUPS && resident.cost(nodeCount, 0) !== INVALID) {
+          throw new Error('Invalid node accepted');
+        }
+      } finally {
+        original.free();
+      }
+    }
+    const medianMs = Object.fromEntries(Object.entries(samples).map(([key, v]) => [key, median(v)]));
+    return {
+      name, nodes: nodeCount, edges: edgeTo.length, queries: queries.length, totalCost: String(totalCost),
+      prepareMs: prepared - start, jsValidationMs, residentBytes: resident.bytes,
+      residentSetupMs: resident.setupMs, medianMs, samples,
+    };
+  } finally {
+    resident.free();
+  }
+}
+
+async function loadInputs(progress) {
   progress('Loading module and public map fixtures…');
   const bytes = await (await fetch('/routing.wasm')).arrayBuffer();
   const start = performance.now();
@@ -140,14 +124,70 @@ export async function runBenchmark(progress) {
   e.__wasm_call_ctors?.();
   const instantiateMs = performance.now() - start;
   const fixtures = await (await fetch('/fixtures.json')).json();
-  const workloads = [];
   for (const fixture of fixtures) {
     for (const q of fixture.queries) q.closed = q.closed.map(BigInt);
+  }
+  return { e, fixtures, wasmBytes: bytes.byteLength, instantiateMs };
+}
+
+export async function runBenchmark(progress) {
+  const { e, fixtures, wasmBytes, instantiateMs } = await loadInputs(progress);
+  const workloads = [];
+  for (const fixture of fixtures) {
     workloads.push(await measure(e, fixture, progress));
   }
   workloads.push(await measure(e, null, progress));
   return {
-    browser: navigator.userAgent, wasmBytes: bytes.byteLength, instantiateMs,
+    browser: navigator.userAgent, wasmBytes, instantiateMs,
     warmups: WARMUPS, rounds: ROUNDS, workloads,
   };
+}
+
+// Time the whole sequence, including graph setup and release. Keeping the
+// old export with just one upload isolates the cost of re-uploading alone.
+export async function runReuseBenchmark(progress) {
+  const { e, fixtures, wasmBytes, instantiateMs } = await loadInputs(progress);
+  const sets = 10;
+  const workloads = [];
+  for (const { name, nodeCount, offsets, edgeTo, edgeCost, queries } of fixtures) {
+    const graph = [nodeCount, offsets, edgeTo, edgeCost];
+    const expected = queries.map(q => costOf(q.expect));
+    const samples = { jsResident: [], wasmReload: [], wasmKeep: [], wasmResident: [] };
+    const keys = Object.keys(samples);
+    function wasmSets(resident, count) {
+      const g = loadGraph(e, graph, resident);
+      try {
+        return Array.from({ length: count }, () =>
+          BigUint64Array.from(queries, q => g.cost(q.source, q.dest, q.closed)));
+      } finally {
+        g.free();
+      }
+    }
+    const runs = {
+      jsResident() {
+        if (!validateGraph(...graph, 0, 0, []).ok) throw new Error('Invalid JS graph');
+        return Array.from({ length: sets }, () => jsCosts(graph, queries, true));
+      },
+      wasmReload: () => Array.from({ length: sets }, () => wasmSets(false, 1)[0]),
+      wasmKeep: () => wasmSets(false, sets),
+      wasmResident: () => wasmSets(true, sets),
+    };
+    for (let round = -WARMUPS; round < ROUNDS; round++) {
+      progress(`${name} · Ten sets · ${round < 0 ? 'Warming up' : round + 1}`);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      const first = (round + WARMUPS) % keys.length;
+      for (const key of [...keys.slice(first), ...keys.slice(0, first)]) {
+        const start = performance.now();
+        const results = runs[key]();
+        const elapsed = performance.now() - start;
+        if (round >= 0) samples[key].push(elapsed);
+        for (const costs of results) {
+          if (expected.some((cost, i) => costs[i] !== cost)) throw new Error(`${name} ${key} mismatch`);
+        }
+      }
+    }
+    const medianMs = Object.fromEntries(keys.map(k => [k, median(samples[k])]));
+    workloads.push({ name, sets, queries: queries.length * sets, medianMs, samples });
+  }
+  return { browser: navigator.userAgent, wasmBytes, instantiateMs, warmups: WARMUPS, rounds: ROUNDS, workloads };
 }

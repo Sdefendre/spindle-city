@@ -50,12 +50,39 @@ function isU32(value) {
   return Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
 }
 
+function endpointError(nodeCount, source, dest) {
+  if (!isU32(source) || source >= nodeCount) return fail({ code: 'unknown_node', node: source });
+  if (!isU32(dest) || dest >= nodeCount) return fail({ code: 'unknown_node', node: dest });
+  return null;
+}
+
+function validateClosed(nodeCount, closed) {
+  for (const raw of closed) {
+    let key;
+    try {
+      key = asBigInt(raw);
+    } catch {
+      return fail({ code: 'unknown_closed', key: String(raw) });
+    }
+    if (key < 0n || key > 0xffffffffffffffffn) return fail({ code: 'unknown_closed', key: String(raw) });
+    const from = Number(key >> 32n);
+    const to = Number(key & 0xffffffffn);
+    if (from >= nodeCount || to >= nodeCount) return fail({ code: 'unknown_closed', key: String(raw) });
+  }
+  return ok();
+}
+
+// Per-query checks for an immutable graph that already passed validation.
+export function validateQuery(nodeCount, source, dest, closed = []) {
+  return endpointError(nodeCount, source, dest) ?? validateClosed(nodeCount, closed);
+}
+
 // Validates the graph, query endpoints, and closed connections.
 // Returns { ok: true } or { ok: false, error: { code, ... } }.
 export function validateGraph(nodeCount, offsets, edgeTo, edgeCost, source, dest, closed) {
   if (!isU32(nodeCount)) return fail({ code: 'bad_offsets' });
-  if (!isU32(source) || source >= nodeCount) return fail({ code: 'unknown_node', node: source });
-  if (!isU32(dest) || dest >= nodeCount) return fail({ code: 'unknown_node', node: dest });
+  const error = endpointError(nodeCount, source, dest);
+  if (error) return error;
   if (offsets.length !== nodeCount + 1 || offsets[0] !== 0) return fail({ code: 'bad_offsets' });
   if (edgeTo.length !== edgeCost.length) return fail({ code: 'bad_offsets' });
   for (let i = 0; i <= nodeCount; i += 1) {
@@ -73,19 +100,7 @@ export function validateGraph(nodeCount, offsets, edgeTo, edgeCost, source, dest
     if (!Number.isSafeInteger(cost) || cost < 0) return fail({ code: 'invalid_cost', edge: e });
     if (cost === 0) return fail({ code: 'zero_length_edge', edge: e });
   }
-  for (const raw of closed) {
-    let key;
-    try {
-      key = asBigInt(raw);
-    } catch {
-      return fail({ code: 'unknown_closed', key: String(raw) });
-    }
-    if (key < 0n || key > 0xffffffffffffffffn) return fail({ code: 'unknown_closed', key: String(raw) });
-    const from = Number(key >> 32n);
-    const to = Number(key & 0xffffffffn);
-    if (from >= nodeCount || to >= nodeCount) return fail({ code: 'unknown_closed', key: String(raw) });
-  }
-  return ok();
+  return validateClosed(nodeCount, closed);
 }
 
 // Recomputes a route's edge membership, closures, and total cost.

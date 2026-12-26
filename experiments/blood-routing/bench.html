@@ -12,31 +12,34 @@
 </style>
 <main>
   <h1>Spindle City routing benchmark</h1>
-  <p>Compare JavaScript and Blood WebAssembly on 512 synthetic routes.
-    The run checks and times both public map fixtures first. Keep this tab in the foreground.</p>
+  <p>Compare the original routing calls with graphs kept in memory and validated once.
+    The run checks two game maps and 512 synthetic routes. Keep this tab in the foreground.</p>
   <button disabled>Run benchmark</button>
+  <button disabled>Time 10 sets per map with setup</button>
   <p role="status">Loading…</p>
   <pre></pre>
 </main>
 <script type="module">
-  import { runBenchmark } from './js/browser-bench.mjs';
-  const button = document.querySelector('button');
+  import { runBenchmark, runReuseBenchmark } from './js/browser-bench.mjs';
+  const buttons = document.querySelectorAll('button');
   const output = document.querySelector('pre');
   const progress = text => { document.querySelector('[role=status]').textContent = text; };
-  button.disabled = false;
+  for (const button of buttons) button.disabled = false;
   progress('Ready');
-  button.onclick = async () => {
-    button.disabled = true;
+  buttons[0].onclick = () => run(runBenchmark);
+  buttons[1].onclick = () => run(runReuseBenchmark);
+  async function run(benchmark) {
+    for (const button of buttons) button.disabled = true;
     output.textContent = '';
     try {
-      output.textContent = JSON.stringify(await runBenchmark(progress), null, 2);
+      output.textContent = JSON.stringify(await benchmark(progress), null, 2);
       progress('Finished · All costs and statuses matched');
     } catch (error) {
       progress('Benchmark failed');
       output.textContent = String(error.stack || error);
     } finally {
-      button.disabled = false;
+      for (const button of buttons) button.disabled = false;
     }
-  };
+  }
 </script>
 </html>

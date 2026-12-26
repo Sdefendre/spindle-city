@@ -24,6 +24,25 @@ pub struct Graph {
     pub edge_cost: Vec<u64>
 }
 
+// A short-lived read-only view of either an owned graph or the host's
+// persistent WASM allocation. No pointers survive a Blood call.
+@derive(Copy)
+struct GraphView {
+    node_count: u64
+    offsets: [u64]
+    edge_to: [u64]
+    edge_cost: [u64]
+}
+
+fn borrow_graph(g: Graph) -> GraphView {
+    GraphView {
+        node_count: g.node_count,
+        offsets: g.offsets,
+        edge_to: g.edge_to,
+        edge_cost: g.edge_cost,
+    }
+}
+
 /// A verified route: `edges[i]` connects `nodes[i]` to `nodes[i + 1]`.
 pub struct Route {
     pub cost: u64
@@ -64,6 +83,14 @@ priv fn is_closed(closed: [u64], from: u64, to: u64) -> bool {
 /// Validates graph structure, query endpoints, and closure keys.
 /// Returns None when the query is safe to search.
 pub fn validate_graph(g: Graph, source: u64, dest: u64, closed: [u64]) -> Option<Error> {
+    let graph = borrow_graph(g)
+    if validate_storage(graph) is .Some(error) {
+        return .Some(error)
+    }
+    validate_query(g.node_count, source, dest, closed)
+}
+
+fn validate_storage(g: GraphView) -> Option<Error> {
     if g.node_count > U32_MAX {
         return .Some(Error.BadOffsets)
     }
@@ -93,12 +120,6 @@ pub fn validate_graph(g: Graph, source: u64, dest: u64, closed: [u64]) -> Option
     if g.offsets[g.node_count] != g.edge_to.len() {
         return .Some(Error.BadOffsets)
     }
-    if source >= g.node_count {
-        return .Some(Error.UnknownNode { node: source })
-    }
-    if dest >= g.node_count {
-        return .Some(Error.UnknownNode { node: dest })
-    }
     let ei = 0
     while ei < g.edge_to.len() {
         let to = g.edge_to[ei]
@@ -110,10 +131,20 @@ pub fn validate_graph(g: Graph, source: u64, dest: u64, closed: [u64]) -> Option
         }
         ei += 1
     }
+    .None
+}
+
+fn validate_query(node_count: u64, source: u64, dest: u64, closed: [u64]) -> Option<Error> {
+    if source >= node_count {
+        return .Some(Error.UnknownNode { node: source })
+    }
+    if dest >= node_count {
+        return .Some(Error.UnknownNode { node: dest })
+    }
     for key in closed {
         let from = key >> 32
         let to = key & U32_MAX
-        if from >= g.node_count || to >= g.node_count {
+        if from >= node_count || to >= node_count {
             return .Some(Error.UnknownClosed { key })
         }
     }
@@ -121,7 +152,7 @@ pub fn validate_graph(g: Graph, source: u64, dest: u64, closed: [u64]) -> Option
 }
 
 /// Recomputes a route's edges, closures, and total cost.
-pub fn validate_route(g: Graph, source: u64, dest: u64, closed: [u64], route: Route) -> Option<Error> {
+fn validate_route(g: GraphView, source: u64, dest: u64, closed: [u64], route: Route) -> Option<Error> {
     let node_len = route.nodes.len()
     if node_len == 0 || route.nodes[0] != source || route.nodes[node_len - 1] != dest {
         return .Some(Error.PathMismatch)
@@ -223,6 +254,10 @@ priv fn heap_pop(mut heap: Vec<HeapItem>) -> Option<HeapItem> {
 /// Dijkstra on a validated graph/query. Route validation still runs before
 /// returning Found. Ties keep the first equal-cost predecessor in CSR order.
 pub fn search_after_validation(g: Graph, source: u64, dest: u64, closed: [u64]) -> SearchResult {
+    search_view(borrow_graph(g), source, dest, closed)
+}
+
+fn search_view(g: GraphView, source: u64, dest: u64, closed: [u64]) -> SearchResult {
     if source == dest {
         let nodes: Vec<u64> = [source]
         let edges: Vec<u64> = []

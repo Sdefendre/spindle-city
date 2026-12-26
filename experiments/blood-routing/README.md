@@ -7,7 +7,8 @@ Standalone, opt-in experiment for a tiny directed weighted shortest-path kernel 
 - `kernel.blood`: graph/query validation, Dijkstra with a deterministic `(cost, node)` heap, and route verification.
 - `kernel_tests.blood`: unit tests plus replay of both public game-map fixtures.
 - `bench.blood`: synthetic paired benchmark entry (`blood_routing.main`).
-- `wasm_export.blood` exposes the single-query cost and a separate benchmark batch.
+- `wasm_export.blood` exposes the original and resident graph paths for both single queries and batches.
+- `js/wasm-graph.mjs` manages graph storage, query buffers and release.
 - `bench.html`, `js/browser-bench.mjs` and `tools/serve-bench.mjs` run the browser comparison on loopback.
 - `js/kernel.mjs`: JavaScript baseline with the same CSR graph, closure keys, tie rules, and search/route-validation split.
 - `js/kernel.test.mjs`, `js/bench.mjs`: baseline tests and benchmark.
@@ -78,31 +79,52 @@ With `wasm-ld` on PATH or `BLOOD_WASM_LD` set to its executable path, use the sa
 
 ```sh
 blood build blood_routing --release --target wasm32-unknown-unknown --emit cdylib -o "$out/routing.wasm"
+node tools/check-wasm.mjs "$out/routing.wasm"
 node tools/serve-bench.mjs "$out/routing.wasm"
 ```
 
 Open the printed loopback URL, keep the tab active and click **Run benchmark**. The server reads the module and fixtures at startup. Restart it after a rebuild. Stop it with Ctrl+C. Blood v0.0.23 exports memory by default for this target and rejects the standalone `--export-memory` flag.
 
-- Each workload gets two warmups and twelve timed rounds. The runner rotates the order of the timed paths and checks every cost or status after timing. A mismatch aborts the run. The page reports raw samples and medians in milliseconds for the entire query set.
-- **Individual calls** validate the graph per query in both languages. Blood copies the uploaded graph into its own vectors each call. These copies, closure handling and returning costs to JS are timed. Both public maps include a reroute and an unreachable query.
-- **Batch** validates the graph once and checks every endpoint. Blood copies the graph once per batch. Both versions verify routes and return all 512 costs. This mode only handles the synthetic workload without closures.
-- **Setup** records synthetic graph and query creation (`prepare`), conversion to 64-bit input buffers (`pack`), and allocation and copying into WASM memory (`upload`) separately. Map JSON parsing and module fetching are outside the timed runs. `instantiateMs` covers module instantiation and constructors. Upload can fall below browser timer resolution.
-- The single-call export uses unsigned 64-bit costs, with the two highest values reserved for unreachable and invalid results. The host uses BigInt and refreshes views after memory growth. Use safe integer path totals for JS comparisons. The batch export returns 1 for success and 0 if the host must discard the output.
+### What stays in memory
+
+`loadGraph(exports, [nodeCount, offsets, targets, costs], true)` packs the three arrays into one allocation in WASM linear memory. Blood checks the graph once using `blood_validate_csr`. A single query and a batch both borrow the same read-only slices directly. Each call still checks endpoints, applies any per-query closures, searches from scratch and verifies the returned route. Only the graph persists. The JS comparison likewise validates its graph once and checks every new query.
+
+Call `cost(source, dest, closed)` for individual queries, or `batch(queries)` for a nonempty set without closures. The two largest unsigned 64-bit costs mean unreachable and invalid respectively. Batch failure discards the entire output. Use safe integer path totals for JS comparisons.
+
+Call `free()` in a `finally` block. The wrapper keeps offsets across memory growth, rejects calls after release and allows independent live graphs. Rebuild the allocation to change topology or weights. The resident exports require the exact validated buffers to stay allocated and unchanged. They are for the trusted benchmark host. Direct callers can bypass that contract by changing linear memory. The original exports still copy and check the graph with every call.
+
+`tools/check-wasm.mjs` exercises the compiled module, including simultaneous graphs, a host-side edit, explicit memory growth, changing closures, invalid inputs, failed setup, double release and use after release.
+
+### Timing boundaries
+
+- Each workload has two warmups and twelve timed rounds. Each path takes turns in each timing position. All output costs and statuses are compared outside the timers. A mismatch stops the run.
+- `jsSingle` and `wasmSingle` check the graph per query. `jsBatch` and `wasmBatch` check it once per 512-query batch. The original WASM calls include copying into owned vectors. Only the synthetic graph uses batches. The public maps exercise changing closures.
+- `jsResident`, `wasmResident` and their batch counterparts reuse the same validated graph across warmups and measured rounds. The JS graph validation and WASM packing, upload and validation are recorded once per workload in `jsValidationMs` and `residentSetupMs`. The original WASM path gets a separate upload per round measured in `pack` and `upload`.
+- All WASM timings include returning costs, handling closure keys, and, for batches, packing and transferring the query pairs and copying out results. The graph-only setup times exclude those costs. `prepareMs` records shared input preparation, including synthetic graph generation. Module startup (`instantiateMs`), fetches and map parsing are outside the query timers. Short phases can fall below the browser timer resolution.
 
 ### M4 Mac mini sample
 
-Blood 0.0.23, LLD 23.1.8 and Chromium 152 on macOS ARM64. Native and default Blood tests passed 8/8 each, lint reported no findings, and Node 26.15.1 passed 10/10 tests. The release WASM module was 15,241 bytes with no imports.
+Blood v0.0.23, LLD 23.1.8, Chromium 152 and Node 26.15.1 on macOS ARM64. The release WASM module was 18,036 bytes with no imports. Both Blood suites passed 10/10, lint reported zero findings, and Node passed 11/11. The host lifetime checks passed.
 
-Median milliseconds per query set across three browser runs (36 measured rounds per row). The last column takes the median of each round’s WASM time plus that round’s packing and upload. The synthetic single-call row includes the shared batch buffers in setup. All 22 fixture results and all 512 synthetic costs matched in every round. The synthetic costs sum to `2504793`.
+**Run benchmark** compares warm query times with the inputs already available. Medians are milliseconds per full query set over six runs of 12 measured rounds each. The first three runs preceded the addition of the ten-set button. All six used the same WASM binary, timing loop and graphs. All 22 public-map outcomes and 512 synthetic costs matched in every round. The synthetic cost sum was 2,504,793.
 
-| Workload | Queries | JS | WASM with inputs loaded | WASM including input setup |
+| Workload | Original JS | Original WASM | JS validated once | Resident WASM |
 | --- | ---: | ---: | ---: | ---: |
-| City map | 11 | 2.90 | 1.75 | 3.20 |
-| New Bedford | 11 | 2.95 | 1.80 | 2.90 |
-| Synthetic, individual calls | 512 | 103.65 | 55.10 | 56.35 |
-| Synthetic, batch | 512 | 83.60 | 41.50 | 42.75 |
+| City map, 11 calls | 3.10 | 1.80 | 2.40 | 1.50 |
+| New Bedford, 11 calls | 3.00 | 1.80 | 2.50 | 1.50 |
+| Synthetic, 512 calls | 99.10 | 52.35 | 80.55 | 39.25 |
+| Synthetic, one batch of 512 | 80.65 | 39.45 | 81.25 | 39.45 |
 
-The first run’s map timings were substantially higher than the next two. With input setup included, the small map workloads showed no consistent advantage. The synthetic batch took about half the JS time. These results compare the two experimental kernels in one browser. They do not measure gameplay or full route planning.
+Median one-time WASM graph setup (pack, upload and validate) took 1.80 ms for City map, 1.30 ms for New Bedford and 1.45 ms for synthetic. The respective graph buffers occupied 361,632, 272,120 and 294,920 bytes, excluding query scratch and runtime memory. Setup varied substantially, reaching 11.70 ms for City map. A one-off query set can cost more than the warm timings suggest.
+
+**Time 10 sets per map with setup** measures ten passes through the same 11 fixture queries, including graph setup, query handling and release. The original export always copies and checks the graph per call. Comparing ten uploads with one isolates the benefit of keeping the input buffers. The resident export also avoids those internal graph copies and repeated graph validation. JS validates the graph once. Medians are milliseconds for the entire 110-query sequence over three runs of 12 measured rounds each.
+
+| Map | JS validated once | Original WASM, 10 uploads | Original WASM, 1 upload | Resident WASM, 1 upload |
+| --- | ---: | ---: | ---: | ---: |
+| City map | 65.75 | 81.40 | 38.90 | 31.60 |
+| New Bedford | 66.95 | 68.10 | 35.55 | 30.40 |
+
+Keeping the input buffers saved most of the time on the repeated workloads. The resident export improved on the single-upload original in 34 of 36 City map rounds and 29 of 36 New Bedford rounds. In the third New Bedford run its median was slower (67.00 vs 62.85 ms). The two benchmark modes ran separately under varying system load. Compare within each table. These repeated fixtures do not model a live gameplay workload.
 
 ## Limitations
 

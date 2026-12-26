@@ -123,7 +123,7 @@ test "route validation catches tampering" {
     let bad_cost_nodes: Vec<u64> = [0, 1]
     let bad_cost_edges: Vec<u64> = [0]
     let bad_cost = Route { cost: 99, nodes: bad_cost_nodes, edges: bad_cost_edges }
-    let cost_result = validate_route(graph, 0, 1, empty, bad_cost)
+    let cost_result = validate_route(borrow_graph(graph), 0, 1, empty, bad_cost)
     let cost_ok = match cost_result {
         .Some(error) => match error {
             .CostMismatch => true,
@@ -136,7 +136,7 @@ test "route validation catches tampering" {
     let closed_route_edges: Vec<u64> = [0]
     let closed_route = Route { cost: 5, nodes: closed_route_nodes, edges: closed_route_edges }
     let closed: Vec<u64> = [connection_key(0, 1)]
-    let closed_result = validate_route(graph, 0, 1, closed, closed_route)
+    let closed_result = validate_route(borrow_graph(graph), 0, 1, closed, closed_route)
     let closed_ok = match closed_result {
         .Some(error) => match error {
             .ClosedEdge { edge } => edge == 0,
@@ -148,7 +148,7 @@ test "route validation catches tampering" {
     let wrong_edge_nodes: Vec<u64> = [0, 2]
     let wrong_edge_edges: Vec<u64> = [0]
     let wrong_edge = Route { cost: 5, nodes: wrong_edge_nodes, edges: wrong_edge_edges }
-    let wrong_result = validate_route(graph, 0, 2, empty, wrong_edge)
+    let wrong_result = validate_route(borrow_graph(graph), 0, 2, empty, wrong_edge)
     let wrong_ok = match wrong_result {
         .Some(error) => match error {
             .PathMismatch => true,
@@ -275,4 +275,35 @@ test "benchmark export validates the batch and writes each cost" {
     assert bench_batch_export(2, graph.offsets, graph.edge_to, graph.edge_cost, bad, mut costs) == 0
     let zero: Vec<u64> = [0]
     assert bench_batch_export(2, graph.offsets, graph.edge_to, zero, pairs, mut costs) == 0
+}
+
+test "resident graph reuses storage but checks each query and closure" {
+    let offsets: Vec<u64> = [0, 2, 2, 3]
+    let targets: Vec<u64> = [1, 2, 1]
+    let weights: Vec<u64> = [4, 2, 3]
+    let closed: Vec<u64> = [connection_key(0, 1)]
+    let bad: Vec<u64> = [connection_key(1, 3)]
+    let none: Vec<u64> = []
+    assert validate_csr_export(3, offsets, targets, weights) == 1
+    assert resident_cost_export(3, offsets, targets, weights, 0, 1, none) == 4
+    assert resident_cost_export(3, offsets, targets, weights, 0, 1, closed) == 5
+    assert resident_cost_export(3, offsets, targets, weights, 1, 0, none) == std.u64.MAX
+    assert resident_cost_export(3, offsets, targets, weights, 1, 1, bad) == std.u64.MAX - 1
+    assert resident_cost_export(3, offsets, targets, weights, 3, 0, none) == std.u64.MAX - 1
+    assert resident_cost_export(3, offsets, targets, weights, 0, 3, none) == std.u64.MAX - 1
+    assert resident_cost_export(3, offsets, targets, weights, 0, 1, none) == 4
+    let pairs: Vec<u64> = [0, 1, 1, 0, 1, 1]
+    let costs: Vec<u64> = [0, 0, 0]
+    assert resident_batch_export(3, offsets, targets, weights, pairs, mut costs) == 1
+    assert costs[0] == 4 && costs[1] == std.u64.MAX && costs[2] == 0
+    let invalid_pairs: Vec<u64> = [0, 1, 1, 0, 0, 3]
+    assert resident_batch_export(3, offsets, targets, weights, invalid_pairs, mut costs) == 0
+    assert resident_batch_export(3, offsets, targets, weights, none, mut costs) == 0
+}
+
+test "resident setup rejects invalid offsets targets and weights" {
+    assert validate_csr_export(2, [0, 2, 1], [1], [7]) == 0
+    assert validate_csr_export(2, [0, 1, 1], [2], [7]) == 0
+    assert validate_csr_export(2, [0, 1, 1], [1], [0]) == 0
+    assert validate_csr_export(2, [0, 1, 1], [1], []) == 0
 }
