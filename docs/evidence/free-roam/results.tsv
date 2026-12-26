@@ -30,3 +30,6 @@ controlled-return	a5c4bae	localhost ms to walking on two service worker visits	1
 compact-walk	a5c4bae	1.5 Mbps ms to walking	5879,5811	5028,4880	keep	ABBA with 50 ms latency and fresh profiles
 compact-ready	a5c4bae	10 Mbps ms to controls	1638,1675	1471,1550	keep	same navigation and release builds
 compact-walk	a5c4bae	10 Mbps ms to walking	1972,2035	1798,2077	check	walking samples overlap at the higher rate
+prototype-grid	4d64300	live route p95 ms (Boston, Fall River, New Bedford)	2.8,2.6,0.8	2.8,2.3,0.7	discard	duplicate water classification with no Boston p95 gain
+blood-final-grid	4d64300	live route p95 ms vs packed JS	1.4,1.8,0.5	1.7,1.9,0.4	discard	6.2 to 18 ms setup and slower means on landmark routes in every city
+packed-routing	4d64300	separate game builds route p95 ms	2.9,2.8,1.2	1.2,2.2,0.7	keep	324 queries per city and build with 45 traffic cars, see ../live-routing/README.md

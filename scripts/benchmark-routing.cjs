@@ -116,6 +116,10 @@ async function main(){
    for(const i of [0,1,1,0]){
     urls[i].searchParams.set('city',city);
     const {cases,expected,...run}=await sample(browser,urls[i]);
+    assert.ok(expected[0]?.points.length,'Missing same-road route');
+    assert.equal(expected[14],null,'Out-of-range goal must be unreachable');
+    assert.ok(expected.some(route=>route?.walk>0),'Missing walk to destination');
+    assert.ok(expected.slice(20).every(route=>route?.points.length),'Missing landmark route');
     reference??={cases,expected};
     assert.deepEqual({cases,expected},reference);
     results[i].push(run);
