@@ -129,3 +129,36 @@ test('player-car wrapper: reports the car actually struck, not the nearest one',
  assert.equal(struck,cruiser);
  pd.step(v,{throttle:-1},DT,[cruiser,civilian,v]);assert.equal(v.hitVehicle,null,'cleared when nothing is hit');
 });
+
+test('fixed props match the live scan at cell edges, and streamed poles can move',()=>{
+ const props=[
+  {x:32.3,z:-.2,radius:.3,kind:'first lamp'},
+  {x:31.8,z:-.2,radius:.4,kind:'second lamp'},
+  {x:-32.1,z:-32,radius:.24,kind:'tree'},
+  {x:68,z:34,radius:2,kind:'planter'},
+ ];
+ const fixed=createCollisionWorld({props,fixedProps:props.length});
+ const live=createCollisionWorld({props});
+ const walk=(x,z,r)=>props.some(p=>Math.hypot(x-p.x,z-p.z)<p.radius+r);
+ assert.equal(fixed.hits(32,0,0),'first lamp');
+ assert.equal(fixed.blocksWalker(31.5,-.2,.35),true);
+ assert.equal(fixed.blocksWalker(64,34,2),false);
+ assert.equal(fixed.blocksWalker(62,34,4.01),true);
+ for(const [x,z] of [[31.99,-.01],[32,0],[32.01,.01],[-32,-32],[64,32],[300,300],[1000,1000]]){
+  for(const angle of [0,Math.PI/4,Math.PI/2]){
+   assert.equal(fixed.hits(x,z,angle),live.hits(x,z,angle));
+  }
+  for(const radius of [0,.35,1.2,4]){
+   assert.equal(fixed.blocksWalker(x,z,radius),walk(x,z,radius));
+  }
+ }
+ props.push({x:300,z:300,radius:.13,kind:'signal pole'});
+ assert.equal(fixed.hits(300,300,0),'signal pole');
+ assert.equal(fixed.blocksWalker(300,300,.35),true);
+ // Streaming replaces the tail in place, including when its length is unchanged.
+ props.splice(4,1,{x:1000,z:1000,radius:.13,kind:'signal pole'});
+ assert.equal(fixed.hits(300,300,0),null);
+ assert.equal(fixed.blocksWalker(300,300,.35),false);
+ assert.equal(fixed.hits(1000,1000,0),'signal pole');
+ assert.equal(fixed.blocksWalker(1000,1000,.35),true);
+});

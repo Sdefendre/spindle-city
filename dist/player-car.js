@@ -11,7 +11,9 @@ export function createPlayerDriving(Geo,city){
  // Geo.blocked, which only blocks water away from roads tagged as bridges.
  const tunnels=Geo.roads.filter(r=>r.tunnel!=='no');
  const allowsTunnel=(x,z)=>{const mx=x/S,my=z/S;return tunnels.some(r=>{const pad=r.width/2;return mx>r.box.x-pad&&mx<r.box.r+pad&&my>r.box.y-pad&&my<r.box.b+pad&&segmentDistance(mx,my,r.p)<pad})};
- const world=createCollisionWorld({buildings:Geo.buildings.map(b=>b.p.map(([x,y])=>({x:x*S,z:y*S}))),props:city.propColliders||[],blocked:(x,z)=>Geo.blocked(x/S,z/S),allowsTunnel});
+ // The signal renderer appends and replaces its colliders after this prefix.
+ const props=city.propColliders||[];
+ const world=createCollisionWorld({buildings:Geo.buildings.map(b=>b.p.map(([x,y])=>({x:x*S,z:y*S}))),props,fixedProps:props.length,blocked:(x,z)=>Geo.blocked(x/S,z/S),allowsTunnel});
  // Escape hatch: a car that starts a frame already overlapping something (entered
  // while touching a prop, teleported, or clipped by traffic) only checks its centre
  // point, so it can always drive or reverse back out instead of sticking.
