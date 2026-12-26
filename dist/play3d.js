@@ -1,3 +1,4 @@
+import {discoveryKey,discoveries,discoveryNotice,renderPassport,renderDiscoveries} from './passport.js';
 import {routeCue,formatDistance,assistedMotion,bypassObstacle} from './route-guide.js';
 import {terrainSampler,updateTerrainPanel} from './navigation-terrain.js';
 import {createGarage,finish} from './garage.js';
@@ -29,13 +30,14 @@ import {createPedestrianPhysics} from './pedestrian-physics.js';
 const isMobile=matchMedia('(pointer:coarse)').matches;
 const $=id=>document.getElementById(id),canvas=$('game'),config=window.activeCity,Geo=window.Geo;let city;
 // Optional local data. Never hold up startup or disable navigation if unavailable.
-fetch('assets/navigation-elevation.json').then(r=>r.ok?r.json():null).then(grids=>{
+if(Geo.data.elevation)Geo.elevation=terrainSampler(Geo.data.elevation,Geo.W,Geo.H);
+else fetch('assets/navigation-elevation.json').then(r=>r.ok?r.json():null).then(grids=>{
  Geo.elevation=terrainSampler(grids?.[config.id],Geo.W,Geo.H);
 }).catch(()=>{Geo.elevation=null});
 try{city=buildCity(canvas,Geo)}catch(e){$('play').disabled=true;$('play').textContent='3D graphics unavailable';$('loadStatus').textContent='This view needs WebGL 2. Open the game in a current browser with hardware acceleration enabled.';throw e}
 // Keep the original Fall River save key so existing discoveries survive; every
 // additional destination gets its own independent local progress record.
-const {renderer,scene,camera,sun}=city,character=makeDetailedCharacter(scene),mini=$('mini').getContext('2d'),S=1/1.5,KEY=config.id==='fall-river'?'spindle-city-real-map-v2':'spindle-city-real-map-v3:'+config.id;
+const {renderer,scene,camera,sun}=city,character=makeDetailedCharacter(scene),mini=$('mini').getContext('2d'),S=1/1.5,KEY=discoveryKey(config.id);
 const presentation=makePresentation(renderer,scene,camera),cockpit=makeCockpit(scene,camera),playerDriving=createPlayerDriving(Geo,city),driveFeel=createDriveFeel(camera);let lastHardHit=-9;
 presentation.setLamps(city.lamps);
 const audioEngine=createDrivingAudio(toast,Geo.waterAll),honk=()=>audioEngine.event('horn');let soundOn=readPreference('sound')==='on',mapStreet=false,mapPreview=null,touchThrottle=0,touchBrake=0,touchReverse=false,touchBoost=0,mapDrawTime=0;
@@ -65,9 +67,10 @@ function parkPlayerCarNear(spot){
  driveFeel.resetCar(model);model.parked=true;model.velocity=0;model.steer=0;model.x=px;model.y=py;model.heading=h;model.root.visible=true;
  model.root.position.set(px*S,.08,py*S);model.root.rotation.y=h;
 }
-for(const name of tourNames){const src=Geo.buildings.find(b=>b.name===name);if(!src)continue;let cx=(src.box.x+src.box.r)/2,cy=(src.box.y+src.box.b)/2,road=Geo.nearestRoad(cx,cy,true,true);const base=name==='Fall River City Hall'?[2070,3970]:(road&&Number.isFinite(road.x)?[road.x,road.y]:[cx,cy]);let spot=Geo.safePoint(base[0],base[1]);const btn=document.createElement('button');btn.textContent=name;btn.onclick=()=>{if(autoRoute)cancelAuto();mapPreview=null;if(vehicle){driveFeel.resetCar(vehicle);vehicle.parked=true;vehicle.velocity=0;vehicle.steer=0;vehicle.root.visible=true;vehicle=null}touchReverse=false;$('gearTouch').textContent='D';player.x=spot.x;player.y=spot.y;player.heading=Math.atan2(cx-player.x,cy-player.y);yaw=player.heading-Math.PI;pitch=-.12;parkPlayerCarNear(spot);cameraSnap=true;character.root.visible=!firstPerson;mapOpen=false;$('mapOverlay').classList.add('hidden');$('mode').textContent=firstPerson?'FIRST PERSON':'ON FOOT';toast(name+' · car parked nearby ('+keyName('e')+' to drive)')};tour.append(btn)}
-let saved={};try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')}catch{}let found=new Set((saved.found||[]).filter(n=>places.some(p=>p.name===n)));
-const highway=Geo.roads.find(r=>r.drive&&(r.id===config.highwayRoadId||config.highway.test(r.name)));const highwayPoint=highway?Geo.routePoint(highway,Math.min(80,highway.p.length*16)):null,downtown=places.find(p=>p.name===config.spawnPlace),downtownRoad=downtown&&Geo.nearestRoad(downtown.x,downtown.y,true),spawnHeading=downtownRoad?Math.PI/2-downtownRoad.angle:2.4;let spawn=Geo.safePoint(...(downtownRoad?[downtownRoad.x,downtownRoad.y]:config.fallbackSpawn)),player={x:spawn.x,y:spawn.y,heading:spawnHeading},yaw=spawnHeading-Math.PI,pitch=0,distance=4.9,firstPerson=false,started=false,paused=false,mapOpen=false,keys={},joy={x:0,y:0},touchRun=false,elapsed=0,phase=0,last=0,nearest=null,vehicle=null,toastTimer,uiTimer=0,cameraSnap=true;
+for(const name of tourNames){const src=Geo.buildings.find(b=>b.name===name);if(!src)continue;const poi=Geo.data.pois.find(p=>p.name===name&&p.look);
+ const [cx,cy]=poi?.look??[(src.box.x+src.box.r)/2,(src.box.y+src.box.b)/2],road=Geo.nearestRoad(cx,cy,true,true);const base=poi?.p??(name==='Fall River City Hall'?[2070,3970]:(road&&Number.isFinite(road.x)?[road.x,road.y]:[cx,cy]));let spot=Geo.safePoint(base[0],base[1]);const btn=document.createElement('button');btn.textContent=name;btn.onclick=()=>{if(autoRoute)cancelAuto();mapPreview=null;if(vehicle){driveFeel.resetCar(vehicle);vehicle.parked=true;vehicle.velocity=0;vehicle.steer=0;vehicle.root.visible=true;vehicle=null}touchReverse=false;$('gearTouch').textContent='D';player.x=spot.x;player.y=spot.y;player.heading=Math.atan2(cx-player.x,cy-player.y);yaw=player.heading-Math.PI;pitch=-.12;parkPlayerCarNear(spot);cameraSnap=true;character.root.visible=!firstPerson;mapOpen=false;$('mapOverlay').classList.add('hidden');$('mode').textContent=firstPerson?'FIRST PERSON':'ON FOOT';toast(name+' · car parked nearby ('+keyName('e')+' to drive)')};tour.append(btn)}
+const found=discoveries(config);
+const highway=Geo.roads.find(r=>r.drive&&(r.id===config.highwayRoadId||config.highway?.test(r.name)));const highwayPoint=highway?Geo.routePoint(highway,Math.min(80,highway.p.length*16)):null,downtown=places.find(p=>p.name===config.spawnPlace),downtownRoad=downtown&&Geo.nearestRoad(downtown.x,downtown.y,true),spawnHeading=downtownRoad?Math.PI/2-downtownRoad.angle:2.4;let spawn=Geo.safePoint(...(downtownRoad?[downtownRoad.x,downtownRoad.y]:config.fallbackSpawn)),player={x:spawn.x,y:spawn.y,heading:spawnHeading},yaw=spawnHeading-Math.PI,pitch=0,distance=4.9,firstPerson=false,started=false,paused=false,mapOpen=false,keys={},joy={x:0,y:0},touchRun=false,elapsed=0,phase=0,last=0,nearest=null,vehicle=null,toastTimer,uiTimer=0,cameraSnap=true;
 let autoRoute=null,currentRoadType='',roughSurface=false;
 // Controller: one stable active pad, polled every frame (also while paused or in menus).
 const padState=createPadState();let padFrame=readPad(padState,[]),padLookHold=0,padMenu=null,padStatusKey='',padWarned='',inputFocused=document.hasFocus();
@@ -89,13 +92,18 @@ const updateWalkers=walkerPool(scene,isMobile,warmTexture);
 const pedestrianPhysics=createPedestrianPhysics(scene,Geo,{mobile:isMobile});
 const wallDistance=createWallProbe(city.wallMeshes),target=new T.Vector3(),desired=new T.Vector3(),direction=new T.Vector3();
 function save(){try{localStorage.setItem(KEY,JSON.stringify({found:[...found]}))}catch{}}
-function refresh(){const n=found.size,total=places.length;$('count').textContent=n+' / '+total;$('progressBar').style.width=n/Math.max(1,total)*100+'%';$('placeList').replaceChildren(...places.map(p=>{let s=document.createElement('span');s.className='place'+(found.has(p.name)?' found':'');s.textContent=(found.has(p.name)?'✓ ':'◇ ')+p.name;return s}))}refresh();
+function refresh(){const n=found.size,total=places.length;$('count').textContent=n+' / '+total;$('progressBar').style.width=n/Math.max(1,total)*100+'%';renderDiscoveries($('placeList'),config,places,found)}refresh();
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),4500)}
 // City selection is an explicit destination change, not a simulated highway trip.
-function openCities(){keys={};joy={x:0,y:0};$('cityOverlay').classList.remove('hidden');$('cityChoices').querySelector('button:not([aria-current="true"])')?.focus()}
+function openCities(){renderPassport($('cityChoices'),Object.values(window.CITY_CONFIGS),config,found,changeCity);keys={};joy={x:0,y:0};$('cityOverlay').classList.remove('hidden');$('cityChoices').querySelector('button:not([aria-current="true"])')?.focus()}
 function closeCities(){$('cityOverlay').classList.add('hidden')}
-function changeCity(id){if(id===config.id){closeCities();return}try{localStorage.setItem(window.CITY_SELECTION_KEY,id)}catch{}location.reload()}
-for(const choice of Object.values(window.CITY_CONFIGS)){let button=document.createElement('button');button.className='city-choice';button.setAttribute('aria-current',String(choice.id===config.id));button.innerHTML=`<b>${choice.name}</b><span>${choice.id===config.id?'Current destination · ':''}${choice.id==='new-bedford'?'Historic district and working waterfront':'Waterfront, downtown and South End'}</span>`;button.onclick=()=>changeCity(choice.id);$('cityChoices').append(button)}
+function changeCity(id){
+ if(id===config.id){closeCities();return}
+ const url=new URL(location.href);
+ try{localStorage.setItem(window.CITY_SELECTION_KEY,id)}catch{}
+ url.searchParams.set('city',id);
+ location.assign(url);
+}
 $('cityButton').onclick=openCities;$('startCityButton').onclick=openCities;$('mapCityButton').onclick=()=>{mapOpen=false;$('mapOverlay').classList.add('hidden');openCities()};$('closeCities').onclick=closeCities;
 $('welcome').textContent=config.welcome;$('introCopy').innerHTML=config.intro+'<br>Walk, look around, and find your next corner.';$('mapTitle').textContent=config.name.toUpperCase()+" / EXPLORER'S MAP";$('clockCity').textContent=config.name.toUpperCase()+' · DAYLIGHT';
 function isBlocked(x,y,radius=.35){let r=radius*1.5;if([[0,0],[r,0],[-r,0],[0,r],[0,-r]].some(([dx,dy])=>Geo.blocked(x+dx,y+dy)))return true;for(let p of city.propColliders){if(Math.hypot(x*S-p.x,y*S-p.z)<p.radius+radius)return true}if(!vehicle)for(const person of crowd.pedestrians){if((person.c.root.visible||person.knocked)&&Math.hypot((x-person.x)*S,(y-person.y)*S)<radius+(person.knocked?.55:.27))return true;}for(let c of cars){if(c===vehicle)continue;let dx=(x-c.x)*S,dz=(y-c.y)*S,side=dx*Math.cos(c.heading)-dz*Math.sin(c.heading),forward=dx*Math.sin(c.heading)+dz*Math.cos(c.heading);if(Math.abs(side)<.94+radius*.6&&Math.abs(forward)<2.32+radius*.6)return true}return false}
@@ -210,7 +218,7 @@ function update(dt){phase+=dt;elapsed+=dt;let forward=(keys.w||keys.arrowup?1:0)
  updateWalkers(crowd.pedestrians,player,dt,tier);
  crowd.update(phase,dt,player,cars,vehicle,extrasContext.wanted?.state.stars,tier);const humanImpact=pedestrianPhysics.update(dt,vehicle,crowd.pedestrians,player);if(humanImpact){driveFeel.impact(humanImpact*.4);audioEngine.event('impact',humanImpact*.5)}
  const trafficNear=cars.filter(c=>c!==vehicle&&!c.parked).reduce((best,c)=>Math.min(best,Math.hypot((c.x-player.x)*S,(c.y-player.y)*S)),100);audioEngine.update({speed:vehicle?.velocity||0,throttle:forward,brake:padBrake>.02?padBrake:0,acceleration:vehicle?.drive?.acceleration||0,lateral:vehicle?.drive?.lateral||0,driving:!!vehicle,walking:!vehicle&&moving,running,x:player.x,y:player.y,nearTraffic:Math.max(0,1-trafficNear/35),inside:firstPerson&&!!vehicle,quality:extrasContext.quality,hour:extrasContext.extras?.state.hour,roadType:currentRoadType,rough:roughSurface,electric:!!vehicle?.evId,dt});
- nearest=null;for(const p of places){let d=Math.hypot(player.x-p.x,player.y-p.y);p.marker.rotation.y=phase;p.marker.position.y=2.7+Math.sin(phase*2)*.15;if(d<28){nearest=p;if(!found.has(p.name)){found.add(p.name);save();refresh();toast(found.size===places.length?'Every landmark discovered. Keep exploring!':p.name+' discovered · '+found.size+' / '+places.length)}}}
+ nearest=null;for(const p of places){let d=Math.hypot(player.x-p.x,player.y-p.y);p.marker.rotation.y=phase;p.marker.position.y=2.7+Math.sin(phase*2)*.15;if(d<28){nearest=p;if(!found.has(p.name)){found.add(p.name);save();refresh();toast(discoveryNotice(config,found,p.name))}}}
  uiTimer+=dt;if(uiTimer>.22){uiTimer=0;settings.captions(cars,vehicle,player,S);document.body.classList.toggle('driving',!!vehicle);document.body.classList.toggle('first-person',!!vehicle&&firstPerson);
   setText($('boostStatus'),boosting?'BOOST ACTIVE':(vehicle?.boostCharge??1)>.95?'BOOST READY':'BOOST RECHARGING');$('boostCharge').value=vehicle?.boostCharge??1;setText($('interactTouch'),vehicle?'EXIT':'DRIVE');
   let nearbyRoad=Geo.nearestRoad(player.x,player.y,true),near=Geo.nearestRoad(player.x,player.y,true,true);currentRoadType=nearbyRoad.r?.type||'';roughSurface=nearbyRoad.distance>(nearbyRoad.r?.width||0)/2;setText($('district'),near.r?.name||config.name.toUpperCase());

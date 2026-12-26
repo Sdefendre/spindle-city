@@ -49,7 +49,8 @@ test('records are sorted, bounded, and reject corrupt local storage',()=>{
 });
 test('shipped maps supply all four activities with distinct, in-bounds gates',async()=>{
  globalThis.window={};await import('../dist/assets/city-map.js');await import('../dist/assets/new-bedford-map.js');
- for(const [id,data] of [['fall-river',window.CITY_DATA],['new-bedford',window.NEW_BEDFORD_DATA]]){
+ await import('../dist/assets/boston-map.js');
+ for(const [id,data] of [['boston',window.BOSTON_DATA],['fall-river',window.CITY_DATA],['new-bedford',window.NEW_BEDFORD_DATA]]){
   const defs=buildActivities(id,data.roads,{x:100,y:100});assert.equal(defs.length,4);
   const pts=defs[1].objectives[1].points;assert.ok(pts.length>=4);
   for(const p of pts)assert.ok(p.x>20&&p.x<data.width-20&&p.y>20&&p.y<data.height-20);

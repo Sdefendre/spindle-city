@@ -139,12 +139,31 @@ body:not(.driving) .clock>small{font-size:14px;letter-spacing:.5px}
 .pad-warn{color:#ba5c10!important}
 select{width:100%;max-width:100%;padding:11px;border:1px solid var(--line);background:#f4f5f6;border-radius:8px;font-size:12px}
 .cityPanel #cityChoices{display:grid;gap:10px;margin:20px 0}
-.city-choice{text-align:left;padding:18px;border:1px solid var(--line);background:#f7f8f9;border-radius:10px}
+.passport-label{font-weight:700;letter-spacing:1.8px;font-size:10px;color:#266193}
+.city-choice{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;text-align:left;padding:16px;border:1px solid var(--line);background:#f7f8f9;border-radius:10px}
+.city-choice:hover{background:#eef2f6;border-color:#9babbf}
 .city-choice[aria-current=true]{border-color:var(--blue);background:#eef5fe}
-.city-choice b,.city-choice span{display:block}
-.city-choice b{font-size:19px;font-weight:500;margin-bottom:6px}
-.city-choice span{font-size:11px;color:var(--muted)}
-
+.city-label{font-size:12px;font-weight:450;color:#4e5c6c;line-height:1.4}
+.city-label b{display:block;font-size:18px;font-weight:600;color:var(--ink);margin-bottom:2px}
+.city-label small{font-size:10px;color:#145ca3;margin-left:8px;vertical-align:middle}
+.city-seal{display:grid;place-items:center;width:48px;aspect-ratio:1;border:1px dashed #93a5b8;border-radius:50%;color:#48657f}
+.city-seal svg{width:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.city-score{text-align:right;color:#48657f;font-size:12px;font-variant-numeric:tabular-nums}
+.city-score span{display:flex;gap:3px;margin-top:7px;justify-content:flex-end}
+.city-score i{width:8px;height:5px;border-radius:1px;background:#d2dce6}
+.city-score .visited{background:currentColor}
+.stamped .city-seal,.stamped .city-score{color:#147050}
+.stamped .city-seal{transform:rotate(-10deg);background:#e1f6eb;border:3px double currentColor}
+#placeList strong{width:100%;color:#3c4a5b;font-size:11px}
+#placeList strong:not(:first-child){margin-top:5px}
+@media(max-width:520px){
+ .city-choice{padding:13px 10px;gap:9px}
+ .city-seal{width:36px}
+ .city-seal svg{width:23px}
+ .city-label{font-size:11px}
+ .city-label b{font-size:16px}
+ .city-score i{width:6px}
+}
 .mapPanel{background:#f3f5f7;width:min(1200px,100%);max-height:94dvh;border-radius:14px;overflow:auto;padding:22px;box-shadow:0 24px 60px rgba(15,23,36,0.30)}
 .maphead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
 .maphead h2{font-size:24px;margin:4px 0}
@@ -183,7 +202,9 @@ select{width:100%;max-width:100%;padding:11px;border:1px solid var(--line);backg
 
 .cinematic #driveHud,.cinematic header,.cinematic #location,.cinematic #mission,.cinematic #bottom,.cinematic #prompt,.cinematic .grain,.cinematic #extrasHud,
 .cinematic #perfHud,.cinematic #soundCaption,.cinematic #touch,.cinematic #toast,.cinematic #missionHud,.cinematic #missionBanner,.cinematic #wantedHud,.cinematic .app-update{display:none!important}
-.attribution{position:fixed;bottom:calc(3px + env(safe-area-inset-bottom));right:max(8px,env(safe-area-inset-right));font-size:7px;color:#f4f5f6;text-shadow:0 1px 3px #0009;text-decoration:none;z-index:4}
+.attribution{position:fixed;bottom:calc(3px + env(safe-area-inset-bottom));right:max(8px,env(safe-area-inset-right));font-size:9px;color:#fff;background:#132238c9;padding:2px 5px;border-radius:3px;z-index:4;max-width:95vw;text-align:right}
+.attribution a{color:inherit;text-decoration:none}
+.attribution a:hover{text-decoration:underline}
 .app-update{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:30;background:#fff;padding:14px;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,0.24);font-size:12px}
 
 #boostStatus{display:none;font-size:8px;letter-spacing:1px;color:#c8e0ff;margin:0 0 6px}
@@ -301,3 +322,11 @@ body:not(.playing) #driveHud{display:none}
 #driveEV option{background:#152332;color:white}
 #start{overflow-y:auto;align-items:safe center}
 @media(max-height:530px){.ev-choice{margin-top:6px}.ev-choice select{min-height:34px}}
+
+/* Boston's source links wrap on phones. Leave the bottom pedal row clear. */
+@media(max-width:520px){
+ body:has(#bostonCredit:not([hidden])) #driveHud{bottom:calc(34px + env(safe-area-inset-bottom))}
+}
+@media(min-width:521px) and (max-height:500px){
+ .attribution{bottom:env(safe-area-inset-bottom);padding:0 4px;font-size:8px}
+}
