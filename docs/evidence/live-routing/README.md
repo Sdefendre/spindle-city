@@ -45,7 +45,7 @@ For example, the first New Bedford request took 2.9 ms on both candidate pages v
 
 ## Testing the prototype
 
-A separate comparison used the [original experiment](https://github.com/Sdefendre/spindle-city/tree/958204a0b86664c04160070190ee4746e1064b0c/experiments/blood-routing)
+A separate comparison used the [original experiment](https://github.com/Sdefendre/spindle-city/tree/8b1376613258f5295e1a143502bd3feb8c6a7d9f/experiments/blood-routing)
 with the current maps. We built its 22,375-byte WebAssembly module with Blood 0.0.23 and
 LLD 23.1.8. The six modes rotated order for each of the 27 requests over six passes per city
 during full cockpit rendering with live traffic. All 2,916 timed results matched, with zero
