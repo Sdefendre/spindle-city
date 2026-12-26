@@ -53,3 +53,22 @@ git diff --check
 ```
 
 All 34 focused tests and all 293 tests in the full suite passed.
+
+## Release retest against main
+
+The conflict after the street-loading change was limited to the service-worker version. The following tests use main at `283e0ef` and the resolved branch, each staged with `node scripts/release/pack.mjs`. The screenshots and clip show those staged builds. The earlier M4 mini study above records the separate draw-call experiment.
+
+Chromium on the M4 Pro used Metal and started at 22:00 in Boston. The desktop comparison alternated in ABBA order at 1280 × 800. Both builds used High, 100% resolution scale, 900 m draw distance, shadows, mirrors, sky, streetlights and post-processing. The HUD confirmed the night and weather. Each phase waited for the detailed traffic assets before timing. A separate raw-module diagnostic confirmed 45 moving cars in both releases.
+
+| Metric | Main | Candidate |
+| --- | ---: | ---: |
+| Median cold controls at 10 Mbps | 1.276 s | 1.271 s |
+| Median cold entry to the cockpit | 1.789 s | 1.786 s |
+| All cold entry samples | 1.747–1.942 s | 1.753–3.153 s |
+| Driving at 40 MPH, mean FPS | 118.2–118.3 | 118.1–118.3 |
+| Driving p95 frame interval | 8.9–9.3 ms | 9.1–9.2 ms |
+| Touch-emulated driving FPS | 113.9–114.6 | 113.5–113.9 |
+
+Cold runs used fresh Chromium profiles, 50 ms added latency, and the order ABBA/BAAB. The first candidate run had a slow cockpit transition. A follow-up with Chromium’s shader disk cache disabled measured 2.04 s versus 2.15 s median entry. The click-to-driving portion took 554 ms versus 649 ms in that follow-up. Changes in median load and frame cadence did not reproduce the first run's slower transition.
+
+Both releases accelerated to 20 MPH with the on-screen control in the touch run. Both also drove in rain with the truck selected. No browser or asset errors were recorded. The vehicle and weather matched within the rain comparison. The in-cockpit navigation has a night palette and the separate full-screen map retains its familiar daytime palette. Physical phones and sustained thermal performance remain outside the test.

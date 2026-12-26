@@ -1,0 +1,3 @@
+{"city":"Boston","hash":"7a8582a74a98f65778d4f8b2a5de3282eeebc36fdf6b9b77d6d965ed8da026d4","batches":7,"vertices":280092,"eliminatedNumbers":1400460,"baselineMs":23.4,"candidateMs":4.8}
+{"city":"Fall River","hash":"e53f64c69d0ec3d88dfb7bfa7dbfa0ec0bf4b5c684bb9a1ad2e3940c995fb3e5","batches":8,"vertices":243624,"eliminatedNumbers":1218120,"baselineMs":22.6,"candidateMs":6.1}
+{"city":"New Bedford","hash":"9eeb1cf6a435e244b675a38d0f1afb1056c278e1fb447b765f3a0860ab54cef6","batches":8,"vertices":165330,"eliminatedNumbers":826650,"baselineMs":14.6,"candidateMs":3.4}
