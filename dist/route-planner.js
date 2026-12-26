@@ -5,7 +5,6 @@ function roadDirections(r){return r.oneway==='-1'?[false,true]:r.oneway==='yes'|
 export function roadGraph(Geo){if(graphs.has(Geo))return graphs.get(Geo);const graph=new Map();
  const vertex=p=>{const key=pointKey(p);if(!graph.has(key))graph.set(key,{key,index:graph.size,x:p[0],y:p[1],edges:[]});return graph.get(key)};
  for(const road of Geo.roads){if(!road.drive||road.p.length<2)continue;const [forward,back]=roadDirections(road);for(let i=1;i<road.p.length;i++){const a=vertex(road.p[i-1]),b=vertex(road.p[i]),distance=Math.hypot(a.x-b.x,a.y-b.y);if(!distance)continue;if(forward)a.edges.push({from:a,to:b,cost:distance,road});if(back)b.edges.push({from:b,to:a,cost:distance,road})}}graphs.set(Geo,graph);return graph}
-const connection=(a,b)=>(a.key??pointKey([a.x,a.y]))+'>'+(b.key??pointKey([b.x,b.y]));
 
 // Only inspect segments on candidate paths. Most city edges are never traversed
 // during a trip, and checking every building and water crossing up front is costly.
@@ -48,9 +47,16 @@ export function planRoadRoute(Geo,start,end,{approach=false}={}){
  // A landmark beside a viaduct needs a local street stop, not a motorway
  // shoulder where the only legal continuation can lead out of the map.
  const localStop=approach&&/^(motorway|trunk)/.test(dest.road.type)&&Geo.blocked?.(dest.x,dest.y);
- const closed=new Set();
+ // Snapped endpoints can coincide with graph nodes. Use the same rounded
+ // keys for both, and keep each blocked direction local to this request.
+ function id(p){
+  if(p.index!=null)return p.index;
+  const key=pointKey([p.x,p.y]);
+  return graph.get(key)?.index??key;
+ }
+ const closed=new Map();
  for(let attempt=0;attempt<10;attempt++){
-  const route=search(graph,source,dest,end,approach,localStop,closed);
+  const route=search(graph,source,dest,end,approach,localStop,closed,id);
   if(!route||!approach||!Geo.blocked)return route;
   const hit=obstruction(Geo,route.points);
   if(!hit)return route;
@@ -68,9 +74,11 @@ export function planRoadRoute(Geo,start,end,{approach=false}={}){
     return {points,distance,walk:gap/1.5};
    }
   }
-  const key=connection(a,b);
-  if(closed.has(key))break;
-  closed.add(key);
+  const from=id(a),to=id(b);
+  if(!closed.has(from))closed.set(from,new Set());
+  const exits=closed.get(from);
+  if(exits.has(to))break;
+  exits.add(to);
  }
  return null;
 }
@@ -80,24 +88,33 @@ export function planRoadRoute(Geo,start,end,{approach=false}={}){
 // first discovery. No paths or closures are cached between requests.
 const workspaces=new WeakMap();
 function workspace(graph){
- if(!workspaces.has(graph))workspaces.set(graph,{
-  costs:new Float64Array(graph.size),previous:new Array(graph.size),order:[],
-  heap:[],priorities:[],
- });
- return workspaces.get(graph);
+ if(workspaces.has(graph))return workspaces.get(graph);
+ // Pack the static adjacency list once in original edge order. Live
+ // traffic continues to use the same objects with its own lane metadata.
+ const nodes=[...graph.values()],count=nodes.length;
+ const offsets=new Uint32Array(count+1);
+ for(let i=0;i<count;i++)offsets[i+1]=offsets[i]+nodes[i].edges.length;
+ const targets=new Uint32Array(offsets[count]),weights=new Float64Array(targets.length);
+ let j=0;
+ for(const node of nodes)for(const edge of node.edges){
+  targets[j]=edge.to.index;weights[j++]=edge.cost;
+ }
+ const state={nodes,offsets,targets,weights,costs:new Float64Array(count),
+  previous:new Int32Array(count),order:new Uint32Array(count),heap:[],priorities:[]};
+ workspaces.set(graph,state);
+ return state;
 }
 
-function search(graph,source,dest,end,approach,localStop,closed){
+function search(graph,source,dest,end,approach,localStop,closed,id){
  const [sf,sb]=roadDirections(source.road),[df,db]=roadDirections(dest.road);
- const {costs,previous,order,heap,priorities}=workspace(graph);
+ const {nodes,offsets,targets,weights,costs,previous,order,heap,priorities}=workspace(graph);
  costs.fill(Infinity);
  let size=0,discovered=0;
  // Keep the original heap's tie order. A cheaper path can replace the
  // recorded cost while its older queue entry is still waiting to be popped.
- function push(node,cost,parent){
-  const index=node.index;
+ function push(index,cost,parent){
   if(cost>=costs[index])return;
-  if(approach&&costs[index]===Infinity)order[discovered++]=node;
+  if(approach&&costs[index]===Infinity)order[discovered++]=index;
   costs[index]=cost;
   previous[index]=parent;
   let i=size++;
@@ -106,7 +123,7 @@ function search(graph,source,dest,end,approach,localStop,closed){
    if(priorities[p]<=cost)break;
    heap[i]=heap[p];priorities[i]=priorities[p];i=p;
   }
-  heap[i]=node;priorities[i]=cost;
+  heap[i]=index;priorities[i]=cost;
  }
  function pop(){
   const top=heap[0],last=heap[--size],cost=priorities[size];
@@ -120,20 +137,21 @@ function search(graph,source,dest,end,approach,localStop,closed){
   heap[i]=last;priorities[i]=cost;
   return top;
  }
- const open=(a,b)=>!closed.size||!closed.has(connection(a,b));
- if(sf&&open(source,source.b))push(source.b,(1-source.t)*source.length,null);
- if(sb&&open(source,source.a))push(source.a,source.t*source.length,null);
- const endA=df&&!localStop&&open(dest.a,dest)?dest.a:null;
- const endB=db&&!localStop&&open(dest.b,dest)?dest.b:null;
- let winner=null,winnerCost=Infinity;
+ const open=(a,b)=>!closed.size||!closed.get(id(a))?.has(id(b));
+ if(sf&&open(source,source.b))push(source.b.index,(1-source.t)*source.length,-1);
+ if(sb&&open(source,source.a))push(source.a.index,source.t*source.length,-1);
+ const endA=df&&!localStop&&open(dest.a,dest)?dest.a.index:-1;
+ const endB=db&&!localStop&&open(dest.b,dest)?dest.b.index:-1;
+ let winner=-1,winnerCost=Infinity;
  while(size&&priorities[0]<winnerCost){
   const cost=priorities[0],node=pop();
-  if(cost!==costs[node.index])continue;
+  if(cost!==costs[node])continue;
   const tail=node===endB?(1-dest.t)*dest.length:node===endA?dest.t*dest.length:Infinity;
   if(cost+tail<winnerCost){winner=node;winnerCost=cost+tail}
-  for(const edge of node.edges){
-   const next=cost+edge.cost;
-   if(next<winnerCost&&open(node,edge.to))push(edge.to,next,node);
+  const skip=closed.size?closed.get(node):null;
+  for(let j=offsets[node];j<offsets[node+1];j++){
+   const next=cost+weights[j],to=targets[j];
+   if(next<winnerCost&&(!skip||!skip.has(to)))push(to,next,node);
   }
  }
  // Both anchors can lie on the same directed road segment.
@@ -141,20 +159,22 @@ function search(graph,source,dest,end,approach,localStop,closed){
  const direct=!localStop&&same&&open(source,dest)&&((sf&&dest.t>=source.t)||(sb&&dest.t<=source.t))?Math.abs(dest.t-source.t)*source.length:Infinity;
  if(direct<winnerCost)return{points:[{x:source.x,y:source.y},{x:dest.x,y:dest.y}],distance:direct,...(approach&&dest.distance>28?{walk:dest.distance/1.5}:{})};
  // Parks and trails can be closest to an isolated service road. The
- // navigator and missions can request a reachable landmark approach.
+ // navigator can request a reachable landmark approach.
  let endpoint=dest;
- if(!winner&&approach){
+ if(winner<0&&approach){
   let closest=450;
   // Equal gaps keep the first discovered node, as in the original Map.
   for(let i=0;i<discovered;i++){
-   const node=order[i],distance=Math.hypot(node.x-end.x,node.y-end.y);
+   const node=nodes[order[i]],dx=node.x-end.x,dy=node.y-end.y;
+   if(Math.abs(dx)>=closest||Math.abs(dy)>=closest)continue;
+   const distance=Math.hypot(dx,dy);
    if(distance>=closest||!node.edges.some(e=>!/^motorway|^trunk/.test(e.road.type)))continue;
-   closest=distance;winner=node;winnerCost=costs[node.index];endpoint={...node,distance};
+   closest=distance;winner=node.index;winnerCost=costs[node.index];endpoint={...node,distance};
   }
  }
- if(!winner)return null;
+ if(winner<0)return null;
  const path=[];
- for(let n=winner;n;n=previous[n.index])path.push({x:n.x,y:n.y});
+ for(let n=winner;n>=0;n=previous[n])path.push({x:nodes[n].x,y:nodes[n].y});
  path.reverse();
  const points=[{x:source.x,y:source.y},...path,{x:endpoint.x,y:endpoint.y}].filter((p,i,a)=>!i||Math.hypot(p.x-a[i-1].x,p.y-a[i-1].y)>.1);
  return{points,distance:winnerCost,...(approach&&endpoint.distance>28?{walk:endpoint.distance/1.5}:{})};

@@ -35,7 +35,7 @@ test('assistance accelerates gradually, anticipates a corner and stops without o
  }
 });
 
-import {planRoadRoute} from '../dist/route-planner.js';
+import {planRoadRoute,roadGraph} from '../dist/route-planner.js';
 test('landmark approach stops on a reachable street while precise missions reject disconnected roads',()=>{
  const roads=[[[0,0],[120,0]],[[120,90],[210,90]]].map(p=>({p,width:10,drive:true,type:'residential'}));
  const geo={roads,nearestRoad:(x,y)=>({r:roads[y?1:0],distance:0})};
@@ -117,4 +117,21 @@ test('fallback uses discovery order and cannot inherit a previous destination or
  assert.equal(first.distance,10);
  assert.deepEqual(planRoadRoute(geo,b,a,{approach:true}).points,[b]);
  assert.deepEqual(planRoadRoute(geo,a,b,{approach:true}),first);
+});
+
+test('vertex zero remains usable and routing leaves live traffic edges intact',()=>{
+ const roads=[[[0,0],[30,0]],[[-30,0],[0,0]],[[50,0],[60,0]]]
+  .map(p=>({p,width:10,drive:true,type:'residential',oneway:'yes'}));
+ const geo={roads,nearestRoad:x=>({r:roads[x<0?1:x<40?0:2],distance:0})};
+ const a={x:-15,y:0},zero={x:0,y:0},b={x:10,y:0},c={x:55,y:0};
+ const graph=roadGraph(geo),nodes=[...graph.values()],edge=nodes[0].edges[0];
+ nodes.forEach((node,i)=>assert.equal(node.index,i));
+ edge.junction={signal:true};
+ assert.deepEqual(planRoadRoute(geo,a,b),{distance:25,points:[a,zero,b]});
+ assert.deepEqual(planRoadRoute(geo,a,zero),{distance:15,points:[a,zero]});
+ assert.equal(planRoadRoute(geo,zero,c),null);
+ assert.deepEqual(planRoadRoute(geo,a,b),{distance:25,points:[a,zero,b]});
+ assert.equal(roadGraph(geo),graph);
+ assert.equal(nodes[0].edges[0],edge);
+ assert.equal(edge.junction.signal,true);
 });
