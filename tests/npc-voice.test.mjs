@@ -9,7 +9,7 @@ import {actor} from '../dist/voice-cast.js';
 test('every authored line has a compressed Kokoro recording with a matching script',()=>{
  const script=execFileSync(process.execPath,['scripts/voices/lines.mjs']);
  const lines=JSON.parse(script);
- assert.equal(new Set(lines.map(line=>line.path)).size,24*8);
+ assert.equal(new Set(lines.map(line=>line.path)).size,24*18);
  assert.equal(new Set(lines.map(line=>line.voice)).size,9);
  assert.equal(createHash('sha256').update(script).digest('hex'),readFileSync('scripts/voices/script.sha256','utf8').trim());
  for(const {path} of lines)assert.ok(statSync('dist/'+path).size>1400,path);
@@ -73,27 +73,27 @@ test('generated answers use the same cast and discard stale worker results',asyn
  assert.ok(voice.speaking);
 });
 
-test('early opening clips match each spawn and are used once without refetching',async t=>{
+test('early opening clips match each spawn and are reused without refetching',async t=>{
  for(const [city,i] of [['boston',0],['fall-river',1],['new-bedford',2]]){
   await t.test(city,async sub=>{
    const {voice,requests,sources}=setup(sub,city);
-   assert.equal(requests.length,5);
+   assert.equal(requests.length,13);
    voice.prepareHello(i);
    for(const [n,key] of ['hello','greeting'].entries()){
     assert.ok(requests[n].url.href.endsWith('/0'+i+'/'+key+'.mp3'));
     const play=voice.speak({i},'Hi',key);
     requests[n].finish();await play;
    }
-   assert.equal(requests.length,5);
+   assert.equal(requests.length,13);
    assert.equal(sources.length,2);
    const again=voice.speak({i},'Hi','greeting');
-   assert.equal(requests.length,6);
-   requests[5].finish();await again;
+   assert.equal(requests.length,13);
+   await again;
    const cityClip=city.replace('-','');
    voice.prepareTopics(i,cityClip);
    const answer=voice.speak({i},'Hello',cityClip);
    requests[3].finish();await answer;
-   assert.equal(requests.length,6);
+   assert.equal(requests.length,13);
   });
  }
 });
@@ -101,7 +101,7 @@ test('early opening clips match each spawn and are used once without refetching'
 test('an alternate walker preserves the hint and a late clip stays silent after leaving',async t=>{
  const {voice,requests,sources}=setup(t,'boston');
  voice.prepareHello(4);
- assert.match(requests[5].url.href,/04\/hello\.mp3$/);
+ assert.match(requests[13].url.href,/04\/hello\.mp3$/);
  const play=voice.speak({i:4},'Hi','hello');
  voice.stop();
  for(const req of requests)req.finish();
@@ -109,22 +109,38 @@ test('an alternate walker preserves the hint and a late clip stays silent after 
  assert.equal(sources.length,0);
  await voice.speak({i:0},'Hi','hello');
  assert.equal(sources.length,1);
- assert.equal(requests.length,7);
+ assert.equal(requests.length,15);
 });
 
-test('only audible conversations warm their three replies and never mix up locals',async t=>{
+test('only audible conversations warm their replies and never mix up locals',async t=>{
  const {voice,engine,requests,sources}=setup(t);
  engine.muted=true;
  voice.prepareTopics(0,'boston');
  assert.equal(requests.length,0);
  engine.muted=false;
  voice.prepareTopics(0,'boston');
- assert.equal(requests.length,3);
+ assert.equal(requests.length,11);
  const play=voice.speak({i:0},'Beacon Hill.','boston');
  requests[1].finish();await play;
- assert.equal(requests.length,3);
+ assert.equal(requests.length,11);
  const next=voice.speak({i:1},'Drive safely.','drive');
- assert.match(requests[3].url.href,/01\/drive\.mp3$/);
- requests[3].finish();await next;
+ assert.match(requests[11].url.href,/01\/drive\.mp3$/);
+ requests[11].finish();await next;
  assert.equal(sources.length,2);
+});
+
+test('quick answers match the spoken script for every local in every city',async()=>{
+ const {buildConversation}=await import('../dist/conversation-core.js');
+ const {quickReply}=await import('../dist/quick-chat.js');
+ const {clipPath}=await import('../dist/voice-cast.js');
+ const lines=JSON.parse(execFileSync(process.execPath,['scripts/voices/lines.mjs']));
+ const scripts=new Map(lines.map(({path,text})=>[path,text]));
+ for(const city of ['boston','newbedford','fallriver'])for(let id=0;id<24;id++){
+  const value=buildConversation({config:{id:city},ped:{id}});
+  for(const q of ['Hi','How are you','Things to do','Road advice','This town','What are you into','Breakfast','Thanks','Bye','Tell me a joke','Remember me','unknown']){
+   const {key,text}=quickReply(value,q);
+   assert.ok(text);
+   assert.equal(scripts.get(clipPath(id,key==='name'?'name-'+city:key)),text);
+  }
+ }
 });

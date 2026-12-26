@@ -1,7 +1,7 @@
 name: CI
 
-# Syntax-checks every shipped module and runs the unit tests. No dependencies are
-# installed: dist/ is the source and the tests use only node:test.
+# dist/ is the source and tests use only node:test. The separate publication
+# check also validates the pinned, build-only bundler against the full graph.
 on:
   pull_request:
   push:
@@ -46,3 +46,8 @@ jobs:
 
       - name: Unit tests
         run: node --test tests/*.mjs
+
+      - name: Check the Pages startup bundle
+        run: |
+          npm ci --prefix scripts/release --ignore-scripts --no-audit --no-fund
+          node scripts/release/pack.mjs "$RUNNER_TEMP"

@@ -1,10 +1,4 @@
 const city=window.activeCity;
-// Start the opening lines and replies alongside the map, before the 3D downloads.
-// Audio is optional and must never delay loading the city.
-Promise.all([import('./npc-voice.js'),import('./preferences.js')]).then(([voice,prefs])=>{
- if(prefs.readPreference('sound')==='on')voice.warmOpening(city.id);
-}).catch(()=>{});
-import('./character-assets.js').then(m=>m.warmCharacters(city.id)).catch(()=>{});
 async function loadCity(){
  if(!window[city.mapKey])await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=city.mapAsset;script.onload=resolve;script.onerror=()=>reject(new Error('Could not load '+city.name+' map data.'));document.head.append(script)});
  window.CITY_DATA=window[city.mapKey];
@@ -19,4 +13,11 @@ async function loadCity(){
  document.querySelectorAll('[data-city-state]').forEach(el=>el.textContent=city.state);
  document.querySelectorAll('[data-city-short]').forEach(el=>el.textContent=city.short);
 }
-loadCity().then(()=>import('./play3d.js')).catch(error=>{console.error(error);document.getElementById('play').disabled=true;document.getElementById('play').textContent='Unable to start 3D';document.getElementById('loadStatus').textContent='3D could not start in this browser. Try Chrome or Safari with WebGL enabled, then reload.';});
+loadCity().then(async()=>{
+ // The map and game code get the connection first. Start the closest
+ // speaker's lines before background scenery. Never await a media file.
+ const [voice,prefs,actors]=await Promise.all([import('./npc-voice.js'),import('./preferences.js'),import('./character-assets.js')]);
+ if(prefs.readPreference('sound')==='on')voice.warmOpening(city.id);
+ actors.warmCharacters(city.id);
+ return import('./play3d.js');
+}).catch(error=>{console.error(error);document.getElementById('play').disabled=true;document.getElementById('play').textContent='Unable to start 3D';document.getElementById('loadStatus').textContent='3D could not start in this browser. Try Chrome or Safari with WebGL enabled, then reload.';});

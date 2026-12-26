@@ -1,11 +1,13 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20261226-expression';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20261226-instant';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
-const SHELL=['./index.html','./style.css','./app.js','./passport.js','./photo.css','./hud.css','./manifest.webmanifest','./traffic-core.js','./lanes.js','./signals.js','./vehicle-core.js','./fleet.js','./route-guide.js','./traffic-models.js','./garage.js','./ev-selector.js','./conversation-core.js','./conversation.js','./npc-brain.js','./npc-voice.js','./speech-motion.js','./character-assets.js','./voice-cast.js','./encounters.js','./settings-core.js','./settings.js','./sky.js','./streetscape.js','./shopfronts.js','./weather.js','./photo.js','./hud.js','./audio.js','./radio.js','./preferences.js','./driving-view.js','./navigation-terrain.js'];
-const CODE=/\.(?:m?js|css|html|webmanifest)$/i,ASSET=/\.(?:png|jpe?g|webp|gif|svg|ico|glb|gltf|bin|ktx2|json|m4a|mp3|ogg|wav|woff2?)$/i;
+// Don't redownload the source module graph while the player is entering
+// the city. Code visited during play is still cached by networkFirst.
+const SHELL=['./index.html','./style.css','./app.js','./photo.css','./hud.css','./manifest.webmanifest'];
+const CODE=/\.(?:m?js|css|html|webmanifest)$/i,ASSET=/\.(?:png|jpe?g|webp|gif|svg|ico|glb|gz|gltf|bin|ktx2|json|m4a|mp3|ogg|wav|woff2?)$/i;
 const MAX_ASSETS=48,MAX_BYTES=4*1024*1024;
 // Never store errors, partial (206), opaque or redirected responses (e.g. a hosting sign-in redirect).
 const storable=response=>response&&response.status===200&&response.type==='basic'&&!response.redirected;
@@ -49,6 +51,10 @@ self.addEventListener('fetch',event=>{const request=event.request;
  if(request.method!=='GET'||request.headers.has('range'))return;
  const url=new URL(request.url);if(url.origin!==location.origin||!url.href.startsWith(SCOPE))return;
  if(request.mode==='navigate'){const page=url.origin+url.pathname;if(page===SCOPE||page===INDEX)event.respondWith(networkFirst(event,request,INDEX));return}
+ // Pages uses a fresh content hash for every distinct game bundle.
+ if(/\/game-[A-Z0-9]{8}\.js$/.test(url.pathname)){
+  event.respondWith(caches.match(request.url,{cacheName:SHELL_CACHE}).then(hit=>hit||networkFirst(event,request,request.url)));return;
+ }
  if(CODE.test(url.pathname))event.respondWith(networkFirst(event,request,request.url));
  else if(ASSET.test(url.pathname))event.respondWith(staleWhileRevalidate(event,request));
 });
