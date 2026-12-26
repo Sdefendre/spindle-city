@@ -314,7 +314,7 @@ function flushDrivingRoadLayer(c,segCount,compact,dash){
  c.setLineDash(EMPTY_DASH);
 }
 
-export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=null,speed=0,units='mph',assist=false,road='',compact=false}={}){
+export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=null,speed=0,units='mph',assist=false,road='',compact=false,labels=true}={}){
  if(!(w>0&&h>0))return;
  const ctxState=getDisplayContextState(c,w,h,compact);
  c.fillStyle=ctxState.bg;
@@ -545,6 +545,7 @@ export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=nul
  }
 
  drawCar(0,0,px,py,heading,true,false);
+ if(!labels)return;
 
  const fonts=ctxState.fonts;
  c.fillStyle='#171a20';c.font=fonts.speed;c.fillText(String(speedValue(speed,units)),w*.045,h*.17);
