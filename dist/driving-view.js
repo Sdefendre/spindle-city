@@ -787,7 +787,7 @@ function drawStaticCachedTiles(c,geoIdx,Geo,w,h,ox,oy,scale){
 // Other modules (missions, waypoints) draw on top of the street map through these hooks.
 // Each receives (ctx, {ox,oy,scale,w,h,full}) where screen = o + map * scale.
 export const navOverlays=new Set();
-export function drawNavigation(c,w,h,{player,Geo,places=[],found=new Set(),route=null,full=false,police=[]}={}){
+export function drawNavigation(c,w,h,{player,Geo,places=[],found=new Set(),route=null,full=false,police=[],markerScale=1}={}){
  if(!(w>0&&h>0))return;
  if(!Geo||!player){c.fillStyle='#e8ebed';c.fillRect(0,0,w,h);return}
  const range=full?Math.max(Geo.W,Geo.H*w/h):520,scale=w/range;
@@ -836,6 +836,7 @@ export function drawNavigation(c,w,h,{player,Geo,places=[],found=new Set(),route
 
  const x=ox+player.x*scale,y=oy+player.y*scale;
  c.save();c.translate(x,y);c.rotate(-player.heading);
+ if(markerScale!==1)c.scale(markerScale,markerScale);
  c.beginPath();c.moveTo(0,8);c.lineTo(-5,-6);c.lineTo(5,-6);c.closePath();
  c.fillStyle='#147bf3';c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke();c.restore();
 }

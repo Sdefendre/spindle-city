@@ -7,6 +7,7 @@ import {makeCockpit} from '../dist/cockpit.js';
 import {driverView,steeringInput} from '../dist/cockpit-view.js';
 import {makeRain} from '../dist/weather.js';
 import {makeWheel} from '../dist/cockpit-wheel.js';
+import {drawNavigation} from '../dist/driving-view.js';
 
 const vehicles=[...Object.keys(models).map(evId=>({evId})),...classes.map(spec=>({spec}))];
 
@@ -29,6 +30,44 @@ test('each body has an eye height and keeps its wheel in frame in portrait',()=>
   }
  }
  assert.equal(ids.size,vehicles.length);
+});
+
+test('the entire moving rim stays below the horizon and inside the driver view at full lock',()=>{
+ const point=new T.Vector3();
+ for(const aspect of [1280/800,390/844])for(const car of vehicles){
+  const seat=driverView(car,aspect),camera=new T.PerspectiveCamera(68,aspect,.08,900);
+  camera.rotation.x=-seat.down;camera.updateMatrixWorld();
+  const wheel=makeWheel(seat.id);
+  wheel.root.position.add(new T.Vector3(seat.shift,-seat.back*.18,-seat.back));
+  for(const turn of [-1,-.75,-.5,-.25,0,.25,.5,.75,1]){
+   wheel.update(turn,1);
+   wheel.root.updateMatrixWorld();
+   const bounds=new T.Box3();
+   wheel.root.children[0].traverse(o=>{
+    if(!o.isMesh)return;
+    const p=o.geometry.attributes.position;
+    for(let i=0;i<p.count;i++){
+     bounds.expandByPoint(point.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld).project(camera));
+    }
+   });
+   const label=seat.id+' aspect '+aspect+' steer '+turn;
+   assert.ok(bounds.min.x>-1&&bounds.max.x<1,label);
+   assert.ok(bounds.min.y>-1&&bounds.max.y<0,label);
+  }
+ }
+});
+
+test('dashboard marker scales about the actual player without moving or scaling the main map',()=>{
+ const events=[];
+ const c={
+  fillRect(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},stroke(){},fill(){},
+  save(){events.push('save')},restore(){events.push('restore')},
+  translate(x,y){events.push([x,y])},rotate(a){events.push(a)},scale(x,y){events.push([x,y])}
+ };
+ const state={Geo:{},player:{x:87,y:92,heading:.73}};
+ drawNavigation(c,520,480,{...state,markerScale:3});
+ drawNavigation(c,520,480,state);
+ assert.deepEqual(events,['save',[260,240],-.73,[3,3],'restore','save',[260,240],-.73,'restore']);
 });
 
 test('wheel turns in the commanded direction and eases back independently of frame rate',()=>{

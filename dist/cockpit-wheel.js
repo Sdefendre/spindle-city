@@ -1,39 +1,35 @@
 import * as T from './vendor/three.module.js';
+import {panel,surface} from './cockpit-trim.js';
 
-// Camera-local driving controls.  Deliberately logo-free: the silhouettes and
-// control language make the variants readable without borrowing branded art.
-const CENTER = new T.Vector3(-.105, -.365, -.59);
+const CENTER=new T.Vector3(-.105,-.324,-.59);
+const material=(color,roughness=.5,extra={})=>new T.MeshStandardMaterial({color,roughness,...extra});
+const soft=material(0x15171b,.76,{emissive:0x0b0e12});
+const graphite=material(0x373c42,.39,{metalness:.25,emissive:0x1a1c20});
+const satin=material(0xa6a9ab,.31,{metalness:.57,emissive:0x54595e});
+const enamel=material(0x101216,.23,{metalness:.25});
+const ink=new T.LineBasicMaterial({color:0xc6d5da});
+const leather=material(0x292b2f,.55,{emissive:0x141517});
 
-function leatherTexture() {
-  const size=128,data=new Uint8Array(size*size*4);
-  for(let i=0;i<size*size;i++){
-    const v=32+Math.round(Math.sin(i*13.721)*3);
-    data.set([v,v+3,v+6,255],4*i);
-  }
-  const texture = new T.DataTexture(data,size,size);
-  texture.wrapS = texture.wrapT = T.RepeatWrapping;
-  texture.repeat.set(7, 2);
-  texture.colorSpace = T.SRGBColorSpace;
-  texture.magFilter=T.LinearFilter;
-  texture.needsUpdate=true;
-  return texture;
+// One UV repeat covers a hand width. The perforations are on the grip
+// faces and the two thread runs sit either side of the inner seam.
+function gripMap(){
+ return surface(128,128,(x,y,noise)=>{
+  if(Math.abs(y-49)<2)return 44;
+  if((Math.abs(y-44)<2||Math.abs(y-54)<2)&&x%10<7)return 237;
+  const hole=((x+4*Math.floor(y/8))%8-4)**2+(y%8-4)**2;
+  return 138+noise*42-(hole<3?76:0);
+ });
 }
+const grip=material(0x56585c,.52,{emissive:0x111214});
+const knurl=material(0xdddddd,.36,{metalness:.42,emissive:0x34383d});
+const pad=material(0x43464b,.68,{vertexColors:true,emissive:0x121418});
 
-const leather = new T.MeshPhysicalMaterial({ color: '#ffffff', emissive:0x171d25, roughness: .48, metalness: .03, clearcoat: .12, clearcoatRoughness: .7, map: leatherTexture() });
-const soft = new T.MeshStandardMaterial({ color: '#111315', emissive:0x0e141a, roughness: .78 });
-const graphite = new T.MeshStandardMaterial({ color: '#2d3135', emissive:0x192029, roughness: .37, metalness: .38 });
-const satin = new T.MeshStandardMaterial({ color: '#737b81', roughness: .3, metalness: .75 });
-const control = new T.MeshStandardMaterial({ color: '#24282c', roughness: .28, metalness: .2 });
-const controlFace = new T.MeshStandardMaterial({ color: '#565e64', roughness: .31, metalness: .33 });
-const glyphInk = new T.LineBasicMaterial({color:0xbce2ed});
-const indicator = new T.MeshStandardMaterial({ color: '#a9d9e2', emissive: '#4fa8bf', emissiveIntensity: .22, roughness: .25 });
-
-function mesh(geometry, material, x = 0, y = 0, z = 0, parent) {
-  const item = new T.Mesh(geometry, material);
-  item.position.set(x, y, z);
-  item.receiveShadow = true;
-  parent?.add(item);
-  return item;
+function mesh(geometry,material,x,y,z,parent){
+ const item=new T.Mesh(geometry,material);
+ item.position.set(x,y,z);
+ item.receiveShadow=true;
+ parent.add(item);
+ return item;
 }
 
 function tube(points, radius, material, parent, segments = 48) {
@@ -44,92 +40,125 @@ function loopTube(points, radius, material, parent, segments = 56) {
   return mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points, true, 'centripetal'), segments, radius, 8, true), material, 0, 0, 0, parent);
 }
 
-function roundedPad(w, h, depth, material, parent, x, y, z) {
-  const shape = new T.Shape(); const r = Math.min(w, h) * .22;
-  shape.moveTo(-w / 2 + r, -h / 2); shape.lineTo(w / 2 - r, -h / 2);
-  shape.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); shape.lineTo(w / 2, h / 2 - r);
-  shape.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2); shape.lineTo(-w / 2 + r, h / 2);
-  shape.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); shape.lineTo(-w / 2, -h / 2 + r);
-  shape.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
-  const item = mesh(new T.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSegments: 2, bevelSize: .004, bevelThickness: .003, curveSegments: 6 }), material, x, y, z, parent);
-  item.geometry.translate(0, 0, -depth / 2);
-  return item;
+// Shape the thumb rests on the inside of the rim, keeping its outside
+// diameter fixed. The sport wheel has a shorter, flatter lower arc.
+function rimGeometry(sport){
+ const g=new T.TorusGeometry(.163,.020,20,96);
+ const {position:p,uv}=g.attributes;
+ for(let i=0;i<p.count;i++){
+  const a=2*Math.PI*uv.getX(i),c=Math.cos(a),s=Math.sin(a);
+  const rest=Math.exp(-(((s-.38)/.16)**2));
+  const inside=(.183-Math.hypot(p.getX(i),p.getY(i)))/.04;
+  const r=.183-(.04+.013*rest+.004*c*c)*inside;
+  const y=sport?s*.97*r+.014*Math.max(0,-s)**14:s*r;
+  p.setXYZ(i,c*r,.004+y,p.getZ(i)*(1+.18*rest)+.006*rest);
+  uv.setX(i,uv.getX(i)*10);
+ }
+ g.computeVertexNormals();
+ return g;
 }
 
-function addScroll(parent, x, y) {
-  const wheel = mesh(new T.CylinderGeometry(.011, .011, .021, 14), controlFace, x, y, .036, parent);
-  wheel.rotation.x = Math.PI / 2;
-  // One fine groove reads as a thumb wheel without the visual bulk of a gear.
-  mesh(new T.BoxGeometry(.018, .0015, .0015), graphite, x, y, .047, parent);
-}
-
-function glyph(parent, x, y, kind) {
-  const dx = kind==='left' ? -.005 : .005;
-  const pts = kind==='wave'
-    ? [-.006,-.003,0, -.002,.003,0, .002,-.003,0, .006,.003,0]
-    : [0,.005,0, dx,0,0, 0,-.005,0];
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
-  const mark = new T.Line(geometry, glyphInk);
-  mark.position.set(x, y, .049);
-  parent.add(mark);
-}
-
-function addControlPods(parent, wide = false) {
-  const edge = wide ? .122 : .102;
-  const podW = wide ? .088 : .076;
-  for (const side of [-1, 1]) {
-    roundedPad(podW, .043, .012, control, parent, side * edge, .011, .028);
-    addScroll(parent, side * (edge - .003), .011);
-    glyph(parent, side * (edge + .021), .021, side < 0 ? 'left' : 'right');
-    glyph(parent, side * (edge + .021), -.001, 'wave');
+// Loft a gently crowned horn cover with a tapered bottom, a rolled edge
+// and baked contact shading where the cover meets the switch surrounds.
+function hornCover(w,h){
+ const positions=[],colors=[],faces=[],uv=[],n=48;
+ const signed=x=>Math.sign(x)*Math.sqrt(Math.abs(x));
+ for(const [r,z,light] of [[1,.014,.12],[1,.033,.33],[.96,.043,.58],[.87,.048,.91],[.64,.051,1],[.001,.053,1]]){
+  for(let j=0;j<n;j++){
+   const t=j*2*Math.PI/n,y=r*signed(Math.sin(t)),x=r*signed(Math.cos(t))*(.87+.13*y);
+   const i=positions.length/3;
+   positions.push(w*x,h*y,z);
+   const shade=light*(.82+.18*y);
+   colors.push(shade,shade,shade);
+   uv.push(x+1,y+1);
+   if(i>=n){
+    const k=j===n-1?i+1-n:i+1;
+    faces.push(i-n,k-n,i,k-n,k,i);
+   }
   }
+ }
+ const center=positions.length/3-n;
+ for(let j=1;j<n-1;j++)faces.push(center,center+j,center+j+1);
+ const g=new T.BufferGeometry();
+ g.setIndex(faces);
+ g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ g.computeVertexNormals();
+ return g;
 }
 
-function addHub(parent, width = .17, height = .105) {
-  // Broad, soft horn pad with a recessed perimeter rather than a generic box.
-  roundedPad(width, height, .024, soft, parent, 0, -.011, .023);
-  roundedPad(width * .90, height * .84, .006, graphite, parent, 0, -.011, .038);
-  // A small satin inlay on the horn pad.
-  for (const side of [-1,1]) {
-    const glint=mesh(new T.BoxGeometry(.018,.0025,.0015),satin,.008*side,-.008,.045,parent);
-    glint.rotation.z=side*.24;
-  }
+function addHub(parent,wide){
+ const h=wide?.044:.061,w=wide?.093:.084;
+ mesh(hornCover(w,h),pad,0,-.009,0,parent);
+ // Flush metal inlay, above a small debossed horn symbol.
+ const mark=new T.Shape();
+ mark.moveTo(-.019,.004).lineTo(0,-.001).lineTo(.019,.004).lineTo(.014,-.002)
+  .lineTo(0,-.007).lineTo(-.014,-.002).closePath();
+ mesh(new T.ExtrudeGeometry(mark,{depth:.001,bevelSize:.0006,bevelThickness:.0006,bevelSegments:2}),satin,0,0,.053,parent);
+ const icon=[[-7,0],[-3,0],[1,3],[1,-3],[-3,-1],[-7,-1],[-7,0],[4,2],[5,0],[4,-2]];
+ const verts=[];
+ for(const i of [0,1,2,3,4,5,7,8])for(const p of [icon[i],icon[i+1]])verts.push(p[0]*.001,p[1]*.001,0);
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+ const horn=new T.LineSegments(geo,new T.LineBasicMaterial({color:0x555a60}));
+ horn.position.set(0,-.009-.47*h,.0528);parent.add(horn);
 }
 
-function addColumn(root, stalks = true) {
-  const column = new T.Group(); root.add(column);
-  const shaft = mesh(new T.CylinderGeometry(.035, .046, .23, 14), soft, 0, -.045, -.115, column);
-  shaft.rotation.x = Math.PI / 2 + .28;
-  const collar = mesh(new T.CylinderGeometry(.06, .052, .042, 16), graphite, 0, -.07, -.205, column);
-  collar.rotation.x = Math.PI / 2 + .28;
-  if (!stalks) return;
-  for (const [side, y] of [[-1, -.034], [1, -.073]]) {
-    const stalk = mesh(new T.CylinderGeometry(.009, .011, .105, 10), graphite, side * .092, y, -.18, column);
-    stalk.rotation.z = side * Math.PI / 2;
-    const tip = mesh(new T.CylinderGeometry(.012, .012, .027, 10), controlFace, side * .15, y, -.18, column);
-    tip.rotation.z = side * Math.PI / 2;
-    mesh(new T.RingGeometry(.007, .009, 12), indicator, side * .161, y, -.18, column).rotation.y = Math.PI / 2;
-  }
+function spoke(parent,shape,mat,depth,z,bevel=.002){
+ const geometry=new T.ExtrudeGeometry(shape,{depth,bevelSize:bevel,bevelThickness:bevel,bevelSegments:3,curveSegments:6});
+ mesh(geometry,mat,0,0,z,parent);
 }
 
-function roundWheel(parent, sport = false) {
-  // 326 mm grip centreline + 40 mm wrapped rim = a believable ~.37 m wheel.
-  const rim = mesh(new T.TorusGeometry(.163, .020, 9, 56), leather, 0, .004, 0, parent);
-  rim.scale.y = sport ? .96 : 1;
-  // A hairline seam is integrated into the leather—intentionally charcoal, not a bright trim ring.
-  mesh(new T.TorusGeometry(.163, .00115, 5, 56), soft, 0, .004, .0202, parent).scale.y = sport ? .96 : 1;
-  // Two continuous horizontal spurs connect the control pods cleanly into the rim.
-  for (const side of [-1, 1]) {
-    roundedPad(.105, .038, .016, graphite, parent, side * .108, .008, .013);
-    roundedPad(.08, .003, .003, satin, parent, side * .102, -.012, .024);
+function switches(parent,wide){
+ const x=wide?.119:.105;
+ const roller=new T.CylinderGeometry(.010,.010,.021,24);
+ knurl.map??=surface(64,32,(u,v)=>u%4===0?86:v<3||v>28?235:176);
+ const marks=new T.BufferGeometry();
+ marks.setAttribute('position',new T.Float32BufferAttribute([
+  -.017,.004,0, -.021,0,0, -.021,0,0, -.017,-.004,0,
+   .017,.004,0, .021,0,0, .021,0,0, .017,-.004,0
+ ],3));
+ for(const side of [-1,1]){
+  const wing=new T.Group();wing.scale.x=side;parent.add(wing);
+  const end=wide?.164:.148;
+  const bar=new T.Shape();
+  bar.moveTo(.028,.031).lineTo(end,.035).lineTo(end,-.024)
+   .quadraticCurveTo(.096,-.03,.063,-.055).lineTo(.028,-.048).closePath();
+  spoke(wing,bar,graphite,.021,-.004,.004);
+  const lip=new T.Shape();
+  lip.moveTo(.055,-.043).quadraticCurveTo(.086,-.019,end,-.018)
+   .lineTo(end,-.024).quadraticCurveTo(.095,-.027,.057,-.054).closePath();
+  spoke(wing,lip,satin,.003,.021,.001);
+  if(!wide){
+   const fork=new T.Shape();
+   fork.moveTo(.036,-.032).lineTo(.069,-.032).quadraticCurveTo(.06,-.099,.039,-.146)
+    .lineTo(.015,-.153).quadraticCurveTo(.041,-.096,.036,-.032);
+   spoke(wing,fork,graphite,.017,-.002,.003);
+   const edge=new T.Shape();
+   edge.moveTo(.052,-.043).quadraticCurveTo(.044,-.11,.023,-.147).lineTo(.016,-.15)
+    .quadraticCurveTo(.032,-.103,.037,-.046).closePath();
+   spoke(wing,edge,satin,.002,.018,.001);
   }
-  // Split lower spokes join the rim, leaving an elegant open lower centre.
-  for (const side of [-1, 1]) {
-    const spoke = roundedPad(.044, .112, .018, graphite, parent, side * .074, -.078, .012);
-    spoke.rotation.z = side * .48;
-  }
-  addHub(parent, .149, .103); addControlPods(parent);
+  mesh(panel(.063,.038,.006,.012,.002),enamel,x,.007,.024,wing);
+  mesh(panel(.025,.018,.003,.006,.001),soft,x,.007,.029,wing);
+  mesh(roller,knurl,x,.007,.028,wing).rotation.z=Math.PI/2;
+  const keys=new T.LineSegments(marks,ink);keys.position.set(x,.007,.032);wing.add(keys);
+ }
+ addHub(parent,wide);
+}
+
+function addColumn(root,stalks){
+ const column=new T.Group();root.add(column);
+ // The flared boot meets the knee bolster. Stalks are fixed to the column.
+ mesh(new T.CylinderGeometry(.05,.077,.24,36),soft,0,-.034,-.132,column).rotation.x=Math.PI/2;
+ if(!stalks)return;
+ for(const side of [-1,1]){
+  const arm=mesh(new T.CylinderGeometry(.008,.011,.109,12),soft,side*.12,.005,-.103,column);
+  arm.rotation.z=-side*1.32;
+  mesh(panel(.056,.019,.017,.008,.003),graphite,side*.178,.018,-.102,column);
+  mesh(new T.CylinderGeometry(.014,.014,.004,16),satin,side*.19,.018,-.102,column).rotation.z=Math.PI/2;
+ }
 }
 
 function yokeWheel(parent, cyber = false) {
@@ -142,11 +171,6 @@ function yokeWheel(parent, cyber = false) {
     tube([new T.Vector3(-r, .075, 0), new T.Vector3(-r, -.04, 0), new T.Vector3(-.102, -.135, 0), new T.Vector3(.102, -.135, 0), new T.Vector3(r, -.04, 0), new T.Vector3(r, .075, 0)], .023, leather, parent, 46);
     for (const side of [-1, 1]) mesh(new T.SphereGeometry(.023, 10, 8), leather, side * r, .075, 0, parent);
   }
-  for (const side of [-1, 1]) {
-    const spoke = roundedPad(cyber ? .119 : .112, .080, .019, graphite, parent, side * (cyber ? .108 : .09), -.025, .012);
-    spoke.rotation.z = side * -.18;
-  }
-  addHub(parent, cyber ? .17 : .16, .075); addControlPods(parent, true);
 }
 
 /**
@@ -162,11 +186,17 @@ export function makeWheel(id = 'y') {
 
   const steering = new T.Group();
   root.add(steering);
-  const isX = id === 'x';
-  const isTruck = id === 'truck';
-  if (isX) { yokeWheel(steering, false); addColumn(root, false); }
-  else if (isTruck) { yokeWheel(steering, true); addColumn(root, false); }
-  else { roundWheel(steering, id === 'three' || id === 'coupe'); addColumn(root, id !== 'three'); }
+  grip.map??=gripMap();
+  pad.map??=surface(96,96,(x,y,noise)=>181+noise*65);
+  const wide=id==='x'||id==='truck';
+  if(wide){
+    yokeWheel(steering,id==='truck');
+    // Allow the corners to sweep past the sill and console on full lock.
+    steering.scale.setScalar(id==='truck'?.84:.924);
+  }
+  else mesh(rimGeometry(id==='three'||id==='coupe'),grip,0,0,0,steering);
+  switches(steering,wide);
+  addColumn(root,!wide&&id!=='three');
 
   let displayedSteer = 0;
   return {
