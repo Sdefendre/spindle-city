@@ -12,3 +12,9 @@ Adapted from [Andrej Karpathy’s autoresearch program](https://github.com/karpa
 The fixed Boston run used Chromium on an Apple M4 Pro with Metal, 1280 × 800, a five-second warm-up and three 3.5-second samples. The free-roam candidate removed hidden minimap work without changing median frame time. Startup took 154–254 ms longer on these two paired runs. The comparison covers the whole free-roam build at that stage, so it does not isolate the cause of the startup difference. These timings do not predict performance on a phone. Dialogue and audio were verified separately from the muted driving benchmark.
 
 A separate playback check tested the greeting, opening line, topic, custom reply and leaving. Scripted lines use 24 kHz mono MP3s at 56 kbps. Only free chat requests model files. Voice generation and text inference run off the main thread. This project uses the experiment procedure, without the autoresearch GPU training workload.
+
+## Slow audio experiment
+
+Cold, competing downloads delayed a greeting until the resident had walked away. In a fresh 1280 × 800 Chromium context with the service worker blocked, Playwright delayed each voice MP3 request for five seconds before continuing it to a local server. Sound was on. Walk from the Boston spawn to Avery, wait for each line to finish, press T, then select the first topic. Compare the talk prompt becoming visible, T and the topic click with Web Audio source starts. The three paired measurements in the log are single observations under this artificial delay. They are not estimates for public networks.
+
+Keep the speculative opening pair (44,994 bytes in Boston) with the map download. Only request the three topic responses when a conversation opens with sound on. Check the speaker again at spawn. The comparison excludes one run with an active service worker that bypassed the delay. A separate real-time [recording](../greetings/talk.mp4) includes the game mix without an artificial delay.

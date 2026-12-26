@@ -24,7 +24,8 @@ async function getWeights(onProgress){
  let deadline;
  function keepAlive(){
   clearTimeout(deadline);
-  deadline=setTimeout(()=>controller.abort(),45000);
+  // The initial connection can queue behind city assets on a cold start.
+  deadline=setTimeout(()=>controller.abort(),total?45000:180000);
  }
  const chunks=[];
  let total=0;
