@@ -29,8 +29,9 @@ export function initConversation({config,places,player,voice,onOpen,onClose,onLi
   if(status.textContent!==message)status.textContent=message;
   clearTimeout(timer);
   if((s.busy||speech)&&dialog.open)timer=setTimeout(refresh,400);
-  enable.hidden=!s.canEnable;
-  enable.textContent=voice.muted?'Open-ended AI · 116 MB':'Open-ended AI · 232 MB';
+  const addVoice=s.ready&&voice.canEnableSpeech;
+  enable.hidden=!s.canEnable&&!addVoice;
+  enable.textContent=addVoice?'AI voice · 116 MB':voice.muted?'Open-ended AI · 116 MB':'Open-ended AI · 232 MB';
   input.disabled=el('form button').disabled=waiting;
  }
  function say(line,key){
