@@ -1,0 +1,60 @@
+// Phase 4 uses the game's own WebGL page. Only the response bodies for
+// index.html and play3d.js change. Never register a worker or serve a checkout.
+import { createServer } from 'node:http';
+import { execFileSync } from 'node:child_process';
+import { createReadStream, readFileSync } from 'node:fs';
+import { extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = new URL('../../../', import.meta.url);
+const base = 'experiments/blood-routing/';
+const files = new Map();
+const mime = {
+  '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
+  '.html': 'text/html', '.json': 'application/json', '.jpg': 'image/jpeg',
+  '.png': 'image/png', '.hdr': 'application/octet-stream', '.glb': 'model/gltf-binary',
+};
+const tracked = execFileSync('git', ['ls-files', '-z', '--', 'dist/'], {
+  cwd: fileURLToPath(root), encoding: 'utf8',
+});
+for (const name of tracked.split('\0')) {
+  if (/^dist\/(?:[\w-]+\.(?:js|css)|vendor\/[\w.-]+\.js|assets\/(?:[\w-]+-map\.js|navigation-elevation\.json|(?:materials|models)\/[\w./-]+\.(?:glb|jpg|png|hdr)))$/.test(name)
+      && !['dist/app.js', 'dist/sw.js'].includes(name)) {
+    files.set('/' + name, new URL(name, root));
+  }
+}
+for (const name of ['live-bench', 'live-stats', 'collision-index', 'planner-bench', 'route-adapter', 'game-graph']) {
+  const path = base + 'js/' + name + '.mjs';
+  files.set('/' + path, new URL(path, root));
+}
+files.set('/', new URL(base + 'live.html', root));
+
+function read(path) { return readFileSync(new URL(path, root), 'utf8'); }
+const index = read('dist/index.html')
+  .replace('<link rel="manifest" href="manifest.webmanifest">', '')
+  .replace('<script src="app.js" defer></script>', '');
+const play = read('dist/play3d.js');
+if (index.includes('src="app.js"') || !play.includes('requestAnimationFrame(frame)')) {
+  throw new Error('Check the game bootstrap before benchmarking');
+}
+
+// The first frame is already queued. Its recursive scheduling will pick up
+// this wrapper, which calls the original frame with its original timestamp.
+const instrumented = play + `
+import { wrapGameFrame } from '/experiments/blood-routing/js/live-bench.mjs';
+frame = wrapGameFrame(frame, extrasContext, renderer, () => phase);
+`;
+const server = createServer((req, res) => {
+  const path = req.url;
+  const file = files.get(path);
+  const body = path === '/dist/play3d.js' ? instrumented : path === '/dist/index.html' ? index : null;
+  if (req.method !== 'GET' || (!file && !body)) return res.writeHead(404).end();
+  res.writeHead(200, {
+    'Content-Type': mime[extname(file?.pathname ?? path)], 'Cache-Control': 'no-store',
+    'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp',
+    'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-ancestors 'self'",
+  });
+  if (body) return res.end(body);
+  createReadStream(file).on('error', () => res.destroy()).pipe(res);
+});
+server.listen(0, '127.0.0.1', () => console.log('http://127.0.0.1:' + server.address().port + '/'));
