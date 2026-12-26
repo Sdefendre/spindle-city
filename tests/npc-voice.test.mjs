@@ -165,3 +165,33 @@ test('speech metadata uses decoded byte counts without buffering model streams',
   assert.equal(response.bodyUsed,false);
  }
 });
+
+test('unmute keeps an enabled text model usable without silently loading voice weights',async t=>{
+ const {voice,engine}=setup(t),old=globalThis.Worker,workers=[];
+ globalThis.Worker=class {
+  constructor(){workers.push(this)}
+  postMessage(){}
+  terminate(){}
+ };
+ t.after(()=>{if(old)globalThis.Worker=old;else delete globalThis.Worker});
+ engine.muted=true;
+ voice.enable();
+ assert.ok(voice.readyForChat);
+ assert.equal(voice.canEnableSpeech,false);
+ engine.muted=false;
+ assert.ok(voice.readyForChat);
+ assert.ok(voice.canEnableSpeech);
+ await voice.speak({i:3},'A text-only answer.');
+ assert.equal(workers.length,0);
+ voice.enable();
+ assert.equal(workers.length,1);
+ assert.equal(voice.readyForChat,false);
+ assert.equal(voice.canEnableSpeech,false);
+ workers[0].onerror();
+ assert.ok(voice.readyForChat);
+ assert.ok(voice.canEnableSpeech);
+ voice.enable();
+ workers[1].onmessage({data:{ready:true}});
+ assert.ok(voice.readyForChat);
+ assert.equal(voice.canEnableSpeech,false);
+});
