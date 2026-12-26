@@ -392,7 +392,10 @@ body:has(#scConversation[open]) #driveHud{display:none}
 .sc form:not([hidden]),.sc .foot{display:flex;align-items:center;gap:8px;margin-top:12px}
 .sc input{min-width:0;flex:1;padding:0 10px;user-select:text;font-size:16px}
 .sc .foot{justify-content:space-between;font-size:12px;color:#b4cbce}
-.sc .enable,.sc form button{background:#9ff0d8;color:#0e2931;white-space:nowrap}
+.sc form button{background:#9ff0d8;color:#0e2931;white-space:nowrap}
+.sc .enable{font-size:12px;white-space:nowrap;color:#a9d9e6;min-height:34px;background:none;padding:4px 10px}
+.sc input::placeholder{color:#b4cbce}
+.sc input:focus-visible{outline:2px solid #9ae6d1}
 .sc .enable:hover,.sc form button:hover{background:#c5ffeb}
 .sc .walk{width:100%;background:none;border:none;color:#a3efdd}
 @media(max-width:700px) and (orientation:portrait){

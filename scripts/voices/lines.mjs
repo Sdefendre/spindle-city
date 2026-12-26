@@ -11,6 +11,8 @@ for(let id=0;id<24;id++){
    for(const key of ['neighborhood','drive'])add(key,story.topics[key]);
   }
   add(city,story.topics.city);
+  add('name-'+city,story.extras.name);
+  if(city==='boston')for(const [key,text] of Object.entries(story.extras))if(key!=='name')add(key,text);
  }
 }
 console.log(JSON.stringify(lines));

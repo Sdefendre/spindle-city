@@ -1,5 +1,8 @@
 // Optional, isolated from the frame loop. Only model assets cross the network.
 import {KokoroTTS,env} from './vendor/kokoro/kokoro.web.js';
+import {speechResponse} from './speech-response.js';
+const fetchAsset=self.fetch.bind(self);
+self.fetch=(...args)=>fetchAsset(...args).then(speechResponse);
 env.wasmPaths=new URL('./vendor/kokoro/',import.meta.url).href;
 let engine,percent=-1;
 function progress_callback(info){

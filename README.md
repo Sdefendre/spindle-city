@@ -8,7 +8,7 @@
 
 ![Spindle City at night: a brick street lit by streetlights, HUD hidden](docs/evidence/night-lights/after/desktop.png)
 
-Spindle City is a static Three.js game set on real OpenStreetMap streets in Fall River, New Bedford and Boston, Massachusetts. Walk the sidewalks, choose one of four EVs, drive the mapped roads, follow a GPS route, meet locals and watch the city go from daylight to streetlights. There is no build step, no bundler and no server: `dist/` is the source, and any static file host can serve it.
+Spindle City is a static Three.js game set on real OpenStreetMap streets in Fall River, New Bedford and Boston, Massachusetts. Walk the sidewalks, choose one of four EVs, drive the mapped roads, follow a GPS route, meet locals and watch the city go from daylight to streetlights. Any static file host can serve `dist/` directly. The Pages workflow also bundles the initial game modules to reduce startup requests.
 
 Fall River is **Spindle City**, New Bedford is **Harbor City** and Boston is **Hub City**. Each destination has its own map, residents and discoveries.
 
@@ -45,12 +45,12 @@ This is a playable prototype, not a finished game. What is missing is listed in 
 | Traffic | Cars turn, queue at signals, stop for walkers and honk when blocked. Walkers wait at curbs and run from speeding vehicles. |
 | Pedestrians | Sidewalk crowds with recycling around the player, plus cannon-es knock-down physics and up to seven nearby animated models from tevy and MakeHuman. |
 | Navigation | Minimap, full driving display, seven landmarks per city, discovery progress saved locally, highway access buttons, auto drive over a directed road graph. |
-| Conversations | Locals greet you on approach. Pick a topic or enable an on-device model for free chat. |
+| Conversations | Locals greet you on approach. Type a question or pick a topic immediately. Open-ended generation is optional. |
 | Weather | Clear, overcast, evening rain and morning fog follow the game clock. Fully wet roads reduce braking force by 20%, including reverse-key braking. Leave extra stopping distance until the road dries. Force a front with `?weather=clear`, `overcast`, `rain` or `fog`. |
 | Time of day | A 20-minute game day, `N` skips three hours, night streetlights run as a deferred screen-space pass (`?lights=off` to compare). |
 | Input | Keyboard, touch (stick, pedals, gear, boost, run, interact) and W3C standard gamepads. |
 | Presentation | Quality presets (auto / high / balanced / mobile), contact AO, optics pass, filmic tonemapping, `C` for a HUD-free cinematic view. |
-| Install | Web manifest and service worker for an installable Home Screen app. The shell is cached; models, maps and audio are not, so it is not fully offline. |
+| Install | Web manifest and service worker for an installable Home Screen app. The shell and a limited set of assets are cached. Full offline play is unavailable. |
 
 More screenshots and clips live in [`docs/evidence/`](docs/evidence/).
 
@@ -122,7 +122,7 @@ Any stick or trigger input cancels auto drive. After a connect, reconnect, overl
 | Local speech and chat | Kokoro-82M, kokoro-js 1.2.1 + ONNX Runtime, SmolLM2-135M-Instruct and wllama 4.1.0. See [notices](CREDITS.md#optional-on-device-conversations). |
 | Physics | cannon-es, vendored in `dist/vendor/` (MIT), for pedestrian knock-downs |
 | Map data | OpenStreetMap and OpenCities, prepared offline as local ODbL map assets |
-| App code | Plain ES modules and Canvas 2D. No bundler, no package.json, no framework |
+| App code | Plain ES modules and Canvas 2D. Pages uses esbuild 0.28.2 at publication time only. |
 | Audio | WebAudio synthesis for the car and road, plus licensed clips on the deployed site |
 | PWA | `manifest.webmanifest` and a hand-written service worker |
 | Tests | The Node.js built-in test runner (`node:test`) |
@@ -182,7 +182,9 @@ The service worker asks the server to validate page and code requests even when 
 
 Choose **Start on foot** and walk toward the person ahead. They greet you when you get close. Press **T** or tap their name to talk. Use the topic buttons for immediate replies and **Walk away** or **Esc** to leave. Speech follows the sound switch and master level. Kokoro voices are streamed as small, pre-rendered MP3s. Subtitles work without audio.
 
-**Enable AI** adds a text field for your own questions. The first use downloads roughly 116 MB for chat, including a pinned four-bit [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) and a WebAssembly runtime. With sound on, another 116 MB loads the same Kokoro speech model to read new replies in a worker. You can use the topic buttons and hear their replies during the download. The browser caches weights when storage allows. Inference runs on your device and uses the current conversation's last exchange. Closing a conversation clears its history. Small models can repeat themselves or invent details. For directions use the map.
+**Quick chat** is ready when the conversation opens. A small in-game classifier matches words, word pairs and letter sequences to example questions. Try asking a local their name, what they do for fun or where to get coffee. The resident answers from their recorded lines. Questions outside the supported topics can get a fallback reply.
+
+**Open-ended AI** generates new answers on this device. The first use downloads roughly 116 MB for chat, including a pinned four-bit [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) and a WebAssembly runtime. With sound on, another 116 MB loads the same Kokoro speech model to read new replies in a worker. You can keep typing questions and hear quick replies during the download. Opt in each session to start these models. The browser caches weights when storage allows. Inference runs on your device and uses the current conversation's last exchange. Closing a conversation clears its history. Small models can repeat themselves or invent details. For directions use the map.
 
 Walk up to a civilian car and press **E** or tap **DRIVE**. Step out the same way. You can switch among compacts, pickups, cargo vans, sports coupes and the four EVs. Use **V** for a driver's view. Repair or respray for free. There are no jobs, timers, fares or police chases.
 
@@ -288,5 +290,5 @@ done
 The first two scripts use Cycles for storefront and foliage textures. For
 vehicles, supply the credited source GLBs named by their Sketchfab UID in
 the originals folder. The converter exports scaled, simplified meshes to
-`dist/assets/models/ev/`. The game loads the selected model on demand.
+`dist/assets/models/ev/`. You can drive while the selected exterior streams in. The loaded mesh replaces a temporary body without moving the car.
 See [vehicle sources and changes](dist/assets/models/ev/CREDITS.txt).

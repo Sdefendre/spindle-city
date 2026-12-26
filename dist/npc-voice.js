@@ -6,7 +6,10 @@ import {actor,clipPath} from './voice-cast.js';
 let opening;
 export function warmOpening(city){
  const id={boston:0,'fall-river':1,'new-bedford':2}[city];
- if(Number.isInteger(id))opening=prepare(id,['hello','greeting','neighborhood',city.replace('-',''),'drive']);
+ if(Number.isInteger(id)){
+  const place=city.replace('-','');
+  opening=prepare(id,['hello','greeting','neighborhood',place,'drive','name-'+place,'food','mood','hobby','joke','bye','thanks','unsure']);
+ }
 }
 function prepare(id,keys){
  const clips=new Map();
@@ -29,8 +32,8 @@ export function makeVoice(engine){
  }
  function prepareTopics(id,city){
   if(engine.muted||!engine.mix.master)return;
-  const keys=['neighborhood',city,'drive'];
-  topics=first?.id===id&&keys.every(k=>first.clips.has(k))?first:prepare(id,keys);
+  const keys=['neighborhood',city,'drive','name-'+city,'food','mood','hobby','joke','bye','thanks','unsure'];
+  if(topics?.id!==id)topics=first?.id===id?first:prepare(id,keys);
  }
  function stop(){
   turn++;
@@ -104,10 +107,9 @@ export function makeVoice(engine){
    const start=first?.id===person.i?first:alternate;
    const batch=key==='hello'||key==='greeting'?start:topics;
    if(batch?.id===person.i&&batch.clips.has(key)){
-    const prepared=batch.clips.get(key);
-    // decodeAudioData consumes its ArrayBuffer, so use each response once.
-    batch.clips.delete(key);
-    bytes=await prepared;
+    // Keep only compressed bytes for the first and most recent residents.
+    // decodeAudioData detaches its input, so give it a separate copy.
+    bytes=(await batch.clips.get(key))?.slice(0);
     if(signal.aborted)return;
    }
    if(!bytes){
@@ -128,6 +130,8 @@ export function makeVoice(engine){
   return reply?'Voicing reply…':'';
  }
  return {speak,stop,prepareHello,prepareTopics,enable,status,destroy(){stop();reset()},get speaking(){return !!playing},
+  get muted(){return engine.muted||!engine.mix.master},
+  get readyForChat(){return ready||engine.muted||!engine.mix.master},
   get mouth(){
    if(!playing||playing.context.state!=='running')return 0;
    return mouthOpening(playing.buffer,playing.context.currentTime-lineStart);

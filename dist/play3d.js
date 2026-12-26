@@ -12,7 +12,7 @@ import {speedLimit} from './vehicle-core.js';
 import {makeCivilian} from './fleet.js';
 import {buildCity,makeCharacter,T} from './city3d.js';
 import {bindEVSelector,savedEV} from './ev-selector.js';
-import {loadEV,makePlayerSuv} from './vehicles.js';
+import {loadEV,makePlayerSuv,upgradeEV} from './vehicles.js';
 import {initSettings} from './settings.js';
 import {makePresentation} from './presentation.js';
 import {makeDetailedCharacter} from './character-model.js';
@@ -89,10 +89,13 @@ function offscreen(c){
  return p.z>1||Math.abs(p.x)>1.3||Math.abs(p.y)>1.3;
 }
 const fleet=createFleet(Geo,cars,i=>makeCivilian(city,i),rand,finish);
-let evId=savedEV();
-try{await loadEV(evId)}catch{evId=evId==='y'?'three':'y';await loadEV(evId)}
+const evId=savedEV();
 const initialEV=makePlayerSuv(city,settings.tier,evId);
 let carStart=Geo.nearestRoad(spawn.x+12,spawn.y+5,true),carHeading=Math.PI/2-carStart.angle,curb=Math.max(0,Math.min(3.6,(carStart.r?.width||0)*S/2-1.1))/S,carX=carStart.x-Math.cos(carHeading)*curb,carY=carStart.y+Math.sin(carHeading)*curb;if(Geo.blocked(carX,carY)){carX=carStart.x;carY=carStart.y}cars.push({root:initialEV,x:carX,y:carY,heading:carHeading,parked:true,speed:0,velocity:0,evId,model:initialEV.name});
+const playerEV=cars.at(-1);
+loadEV(evId).then(()=>{
+ if(playerEV.evId===evId&&upgradeEV(playerEV.root,city,settings.tier,evId))finish(playerEV);
+}).catch(()=>{/* The selected car can still drive with the lightweight exterior. */});
 const crowd=createPedestrians(scene,Geo,rand);crowd.update(0,0,player);
 function warmTexture(map,cutout){if(!started&&(isMobile||(cutout&&renderer.shadowMap.enabled)))renderer.initTexture(map)}
 const updateWalkers=walkerPool(scene,isMobile,warmTexture,config.id);

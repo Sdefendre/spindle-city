@@ -15,3 +15,9 @@ starter-topic	f4bb506	ms from first topic click to source start	472	24	keep	8387
 brows	f4bb506	portrait texture inspection	cutoff 0.5	cutoffs 0.25 and 0.1	discard	remaining sharp dark edges on hair
 brows	f4bb506	portrait texture inspection	cutoff 0.5	blended hair	keep	visible individual brow shapes
 speech-shape	initial trial	extreme pose inspection	height alone	separate upper and lower lip indices	keep	height alone stretched the upper lip
+initial-content	5b6ed71	Boston transfer bytes for the opening pair of characters	10453480	2870068	keep	original bones and animation, WebP textures up to 1024 px and gzip
+startup-requests	5b6ed71	completed resource entries when controls enable	92,92	6,6	keep	excludes the navigation and outstanding requests
+ready	5b6ed71	ms from navigation until walk is available	2437,2345	1594,1613	keep	10 Mbps and 50 ms latency, fresh profiles in ABBA order
+walking	5b6ed71	ms from navigation through click and playing state	3142,2815	1892,1918	keep	same paired sessions
+chat-retrieval	initial word overlap	Hey can you tell me a joke	name	joke	keep	discard broad greeting rule in favor of weighted similarity
+spoken-questions	5b6ed71	ms from initiating Ask to observing audio start	requires optional models	33,38	keep	name and coffee after walking to Avery, no model requests

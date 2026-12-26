@@ -88,7 +88,7 @@ export function createDrivingAudio(notify=()=>{},water=[]){
    master=ctx.createGain();master.gain.value=0;const limit=ctx.createDynamicsCompressor();limit.threshold.value=-16;limit.knee.value=16;limit.ratio.value=5;master.connect(limit).connect(ctx.destination);
    music=ctx.createGain();sfx=ctx.createGain();music.connect(master);sfx.connect(master);radio=createRadio(music);
    const noise=noiseBuffer();nodes={road:bed(noise,'lowpass',900),wind:bed(noise,'highpass',700),motor:oscillator('triangle',84),motor2:oscillator('sine',310),reverse:oscillator('sine',620),squeal:oscillator('sine',970)};
-   for(const [key,file] of Object.entries(files))fetch('assets/audio/'+file).then(r=>{if(!r.ok)throw new Error(file);return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b)).then(buffer=>{buffers[key]=buffer;if(cutoff[key])nodes[key]=bed(buffer,'lowpass',cutoff[key])}).catch(()=>{});
+   for(const [key,file] of Object.entries(files))fetch('assets/audio/'+file,{priority:'low'}).then(r=>{if(!r.ok)throw new Error(file);return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b)).then(buffer=>{buffers[key]=buffer;if(cutoff[key])nodes[key]=bed(buffer,'lowpass',cutoff[key])}).catch(()=>{});
   }
   try{await ctx.resume()}catch{unlocked=false;return false}
   unlocked=ctx.state==='running';applyMix();

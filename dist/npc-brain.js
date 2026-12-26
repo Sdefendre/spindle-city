@@ -2,7 +2,6 @@
 // The GGUF is split into static parts to stay below the host's file size limit.
 const weights=new URL('./vendor/wllama/smollm2/part-',import.meta.url).href;
 const size=105454432;
-const saved='spindle-city-npc-chat-v1';
 
 export function dialoguePrompt(person,question,history=[]){
  const prompt=`You are ${person.name}, a ${person.role} in ${person.city}. ${person.persona}. Nearby is ${person.landmark}. A passerby is speaking to you. Reply in character, in first person. Give one short, friendly sentence. No markdown.`;
@@ -63,7 +62,6 @@ export function makeBrain(){
   try{
    await instance.loadModel([file],{n_threads:1,n_ctx:768,n_batch:96});
    engine=instance;
-   try{localStorage.setItem(saved,'on')}catch{}
   }catch(e){await instance.exit().catch(()=>{});throw e}
  }
  function enableAI(){
@@ -77,7 +75,7 @@ export function makeBrain(){
  function getStatus(){
   if(engine)return {text:'SmolLM2 · On this device',ready:true};
   if(pending)return {text:progress<100?'Downloading SmolLM2 · '+progress+'%':'Starting SmolLM2…',busy:true};
-  return {text:failed?'Download unavailable. Topics still work.':'Free chat · 116 MB + 116 MB for voice',canEnable:true};
+  return {text:failed?'Quick chat · Download failed':'Quick chat ready',canEnable:true};
  }
  async function ask(person,question,history){
   if(!engine||busy)throw Error('Dialogue model busy');
@@ -88,8 +86,5 @@ export function makeBrain(){
    return text.match(/^.*?[.!?](?=\s|$)/)?.[0]||text;
   }finally{busy=false}
  }
- function restore(){
-  try{if(localStorage.getItem(saved)==='on')return enableAI()}catch{}
- }
- return {enableAI,getStatus,ask,restore};
+ return {enableAI,getStatus,ask};
 }

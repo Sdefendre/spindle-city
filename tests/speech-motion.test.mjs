@@ -64,11 +64,14 @@ test('character warmup shares one transfer per actor and retries a failed downlo
  const seen=[];
  t.mock.method(globalThis,'fetch',async url=>{
   seen.push(url);
-  return {ok:url.endsWith(walkerAsset),arrayBuffer:async()=>new ArrayBuffer(16)};
+  return {ok:url.endsWith('npc_woman_casual.glb.gz'),arrayBuffer:async()=>{
+   const data=readFileSync(new URL(url));
+   return data.buffer.slice(data.byteOffset,data.byteOffset+data.length);
+  }};
  });
  warmCharacters();warmCharacters();
- const loader={parseAsync:async data=>data.byteLength,loadAsync:async src=>'retry '+src};
- assert.equal(await loadCharacter(loader,NPC_VARIANTS.womanCasual.src),16);
+ const loader={parseAsync:async data=>new TextDecoder().decode(new Uint8Array(data,0,4)),loadAsync:async src=>'retry '+src};
+ assert.equal(await loadCharacter(loader,NPC_VARIANTS.womanCasual.src),'glTF');
  assert.equal(await loadCharacter(loader,playerAsset),'retry '+playerAsset);
  assert.equal(seen.length,2);
 });

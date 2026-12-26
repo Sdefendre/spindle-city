@@ -1,3 +1,4 @@
+import {residentLines} from './local-lines.js';
 // DOM-free dialogue. The high setting has 24 pedestrians, so every city ships 24 locals.
 const PEOPLE={
 fallriver:{names:['Maya Santos', 'Nina Cordeiro', 'Derrick Leal', 'Tessa Pacheco', 'Cal Brooks', 'Luz Medeiros', 'Owen Duarte', 'Rita Silva', 'Frankie Goulart', 'Pia Moniz', 'Andre Bettencourt', 'Jules Correia', 'Theo Cabral', 'Marisol Tavares', 'Grant Macedo', 'Celia Rocha', 'Vincent Faria', 'Imani Lopes', 'Rory Raposo', 'Bea Viveiros', 'Sonia Mello', 'Evan Arruda', 'Nico Soares', 'Dana Ferreira'],landmark:'the mills and the Taunton River',welcome:['The river keeps the weather honest.','The mills look stern, but the people are friendly.','A hill is just a viewpoint with bad publicity.','You are never far from a good bakery here.'],place:['the riverwalk after sunset','a table near the old mill windows','a corner store with an opinion about every road','the overlook when the city lights come on'],tips:['Brake before the hill, not halfway down it.','The tight streets reward patience more than horsepower.','Give the buses room; they know the corners better than we do.','If a street looks too steep, it is probably scenic.']},
@@ -6,8 +7,7 @@ boston:{names:['Avery Chen','Samira Hayes','Noah Flynn','Priya Desai','Miles O�
 const ROLES=['barista','bike mechanic','library aide','harbor hand','community gardener','night-shift nurse','architectural sketcher','music teacher','delivery cyclist','retired ferry mate','museum volunteer','line cook','transit dispatcher','dog walker','union electrician','ceramics student','bookshop clerk','youth coach','florist','software tester','photography student','city planner','carpenter','radio producer'];
 const INTERESTS=['birdwatching','old maps','pickup basketball','window boxes','vinyl records','neighborhood history','street photography','kayaking','bread baking','public art','weather reports','tiny diners','bridge design','live jazz','repair cafés','running routes','local theater','garden swaps','ferry schedules','used paperbacks','night skies','good soup','bus routes','bad puns'];
 const SPECIALTIES=['finding a quiet view','spotting a decent lunch counter','reading the weather off the water','navigating old streets','keeping a bike alive','knowing which block is lively','finding public art','choosing the calm route','hearing a good band early','locating reliable coffee','explaining local history','avoiding construction','catching the best light','finding an open bench','telling a hill from a cliff','choosing a walkable detour','seeing the small details','making newcomers feel oriented','picking a scenic turn','finding a late bite','recognizing a useful shortcut','knowing when to slow down','making the waterfront feel close','rescuing a day with a joke'];
-// Fixed speech copy for offline TTS baking. Only `city` varies by city; every
-// other word is stable for a pedestrian ID no matter where it is spawned.
+// Only introductions and the city observation change between maps.
 const STORIES=[
  ['Hey, how’s it going?', 'I’ve been up since four pulling espresso shots. Tell me you’re here for a walk.', 'Take your coffee down to the water. I saw a heron there this morning.', 'Go easy on the turns. I’ve lost two coffees on this block.', 'Oh, hey! Did you ever spot that heron?'],
  ['Nice to see a new face.', 'I’ve got a shoebox full of receipts from places that closed down. Even the bike shop next door.', 'There is always a quieter block nearby.', 'Leave space for people with groceries.', 'You again. I found another receipt in my coat.'],
@@ -74,6 +74,7 @@ export function buildConversation({config={},places=[],player={},ped={}}={}){
  const raw=safePed(ped),key=cityKey({...config,name:raw.city||config.name});
  const local=profile(key,ped),near=nearbyPlace(places,player),lines=STORIES[local.i];
  const story={
+  extras:residentLines(local),
   hello:lines[0],greeting:lines[1],returnHello:lines[4],
   topics:{neighborhood:lines[2],city:CITY_TOPIC[key][local.i%4],drive:lines[3]},
  };

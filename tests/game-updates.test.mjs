@@ -140,3 +140,12 @@ test('long-lived games check again when visible without polling hidden tabs',asy
  g.advance(300000);g.timers[0]();
  assert.deepEqual(g.events,['check','check']);
 });
+
+test('only cache hits for the same content hash can skip a network check',async()=>{
+ const {load,requests,cache}=worker();
+ cache.set(scope+'game-ABCD2345.js','current bundle');
+ assert.equal(await load('game-ABCD2345.js'),'current bundle');
+ assert.equal(requests.length,0);
+ await load('game-ABCD2346.js');
+ assert.deepEqual(requests,[[scope+'game-ABCD2346.js','no-cache']]);
+});

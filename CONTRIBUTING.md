@@ -12,8 +12,8 @@ python3 -m http.server 8000 -d dist
 # then open http://localhost:8000
 ```
 
-`npx serve dist` works too. There is no install step, no `package.json` and no build: `dist/` is both
-the source and the deployable site. ES modules need an HTTP origin, so opening `index.html` directly
+`npx serve dist` works too. Local play requires no build or dependency installation. The source
+in `dist/` is a complete static site. ES modules need an HTTP origin, so opening `index.html` directly
 from disk will not work. WebGL 2 is required.
 
 Tests use the Node.js built-in runner (Node 22):
@@ -21,6 +21,24 @@ Tests use the Node.js built-in runner (Node 22):
 ```sh
 node --test tests/*.mjs
 ```
+
+## Preview the Pages release
+
+Pages uses a pinned esbuild package under `scripts/release/` to reduce requests on a cold visit.
+The release tool writes a content-hashed module and updates only the staged HTML. Chat and speech
+weights stay outside the bundle. CI checks the compressed size. To preview the same packaging, run
+
+```sh
+stage=$(mktemp -d)
+cp -R dist/. "$stage/"
+npm ci --prefix scripts/release --ignore-scripts --no-audit --no-fund
+node scripts/release/pack.mjs "$stage"
+python3 -m http.server 8768 -d "$stage"
+```
+
+Rebuild compact characters with `python3 scripts/pack-characters.py` if the original rigs change.
+It uses Pillow and cwebp. Rebuild the recorded speech with `scripts/voices/render.py` after changing
+spoken lines. Both sets of generated assets are checked in.
 
 ## How the code is organised
 
