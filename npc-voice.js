@@ -1,3 +1,4 @@
+import {mouthOpening} from './speech-motion.js';
 import {actor,clipPath} from './voice-cast.js';
 
 // A hint for the usual starting sidewalk. walkStart confirms the actual
@@ -5,7 +6,7 @@ import {actor,clipPath} from './voice-cast.js';
 let opening;
 export function warmOpening(city){
  const id={boston:0,'fall-river':1,'new-bedford':2}[city];
- if(Number.isInteger(id))opening=prepare(id,['hello','greeting']);
+ if(Number.isInteger(id))opening=prepare(id,['hello','greeting','neighborhood',city.replace('-',''),'drive']);
 }
 function prepare(id,keys){
  const clips=new Map();
@@ -20,13 +21,16 @@ function prepare(id,keys){
 // the speech worker. Reuse the game's unlocked audio context on touch devices.
 export function makeVoice(engine){
  let worker,loading=false,ready=false,failed=false,percent=0,deadline;
- let turn=0,playing=null,request=null,reply=null,first=opening,topics;
+ let turn=0,lineStart=0,playing=null,request=null,reply=null,first=opening,alternate,topics;
  opening=null;
  function prepareHello(id){
-  if(first?.id!==id)first=prepare(id,['hello','greeting']);
+  // Another resident can greet us before we reach the spawn target.
+  if(first?.id!==id&&alternate?.id!==id)alternate=prepare(id,['hello','greeting']);
  }
  function prepareTopics(id,city){
-  if(!engine.muted&&engine.mix.master)topics=prepare(id,['neighborhood',city,'drive']);
+  if(engine.muted||!engine.mix.master)return;
+  const keys=['neighborhood',city,'drive'];
+  topics=first?.id===id&&keys.every(k=>first.clips.has(k))?first:prepare(id,keys);
  }
  function stop(){
   turn++;
@@ -42,6 +46,7 @@ export function makeVoice(engine){
   const source=bus.context.createBufferSource();
   source.buffer=buffer;source.connect(bus);
   source.onended=()=>{source.disconnect();if(playing===source)playing=null};
+  lineStart=bus.context.currentTime;
   source.start();playing=source;
  }
  function reset(){
@@ -96,7 +101,8 @@ export function makeVoice(engine){
   try{
    const signal=request.signal;
    let bytes;
-   const batch=key==='hello'||key==='greeting'?first:topics;
+   const start=first?.id===person.i?first:alternate;
+   const batch=key==='hello'||key==='greeting'?start:topics;
    if(batch?.id===person.i&&batch.clips.has(key)){
     const prepared=batch.clips.get(key);
     // decodeAudioData consumes its ArrayBuffer, so use each response once.
@@ -121,5 +127,10 @@ export function makeVoice(engine){
   if(failed)return 'AI voice unavailable';
   return reply?'Voicing reply…':'';
  }
- return {speak,stop,prepareHello,prepareTopics,enable,status,destroy(){stop();reset()},get speaking(){return !!playing}};
+ return {speak,stop,prepareHello,prepareTopics,enable,status,destroy(){stop();reset()},get speaking(){return !!playing},
+  get mouth(){
+   if(!playing||playing.context.state!=='running')return 0;
+   return mouthOpening(playing.buffer,playing.context.currentTime-lineStart);
+  }
+ };
 }
