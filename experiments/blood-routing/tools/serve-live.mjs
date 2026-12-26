@@ -1,4 +1,4 @@
-// Phase 4 uses the game's own WebGL page. Only the response bodies for
+// Phases 4 and 5 use the game's own WebGL page. Only the response bodies for
 // index.html and play3d.js change. Never register a worker or serve a checkout.
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
@@ -23,7 +23,7 @@ for (const name of tracked.split('\0')) {
     files.set('/' + name, new URL(name, root));
   }
 }
-for (const name of ['live-bench', 'live-stats', 'collision-index', 'planner-bench', 'route-adapter', 'game-graph']) {
+for (const name of ['live-bench', 'live-stats', 'moving-bench', 'collision-index', 'planner-bench', 'route-adapter', 'game-graph']) {
   const path = base + 'js/' + name + '.mjs';
   files.set('/' + path, new URL(path, root));
 }
@@ -34,15 +34,22 @@ const index = read('dist/index.html')
   .replace('<link rel="manifest" href="manifest.webmanifest">', '')
   .replace('<script src="app.js" defer></script>', '');
 const play = read('dist/play3d.js');
-if (index.includes('src="app.js"') || !play.includes('requestAnimationFrame(frame)')) {
+const spawn = 'fleet(player,extrasContext.quality,0);';
+if (index.includes('src="app.js"') || !play.includes('requestAnimationFrame(frame)') ||
+    play.split(spawn).length !== 2) {
   throw new Error('Check the game bootstrap before benchmarking');
 }
 
 // The first frame is already queued. Its recursive scheduling will pick up
 // this wrapper, which calls the original frame with its original timestamp.
-const instrumented = play + `
+// Only Phase 5 changes the initial spawn. Populate the fleet around the new
+// position and let the game's existing physics handle every subsequent step.
+const instrumented = play.replace(spawn, `
+import { placeCar } from '/experiments/blood-routing/js/moving-bench.mjs';
+const trial = parent.trial && placeCar(extrasContext, parent.trial, value => { touchThrottle = value; });
+${spawn}`) + `
 import { wrapGameFrame } from '/experiments/blood-routing/js/live-bench.mjs';
-frame = wrapGameFrame(frame, extrasContext, renderer, () => phase);
+frame = wrapGameFrame(frame, extrasContext, renderer, () => phase, trial);
 `;
 const server = createServer((req, res) => {
   const path = req.url;

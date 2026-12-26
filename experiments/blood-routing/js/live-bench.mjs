@@ -2,6 +2,7 @@ import { planRoadRoute, roadGraph } from '../../../dist/route-planner.js';
 import { indexCollisions } from './collision-index.mjs';
 import { requests, check, round } from './planner-bench.mjs';
 import { schedule, summarize } from './live-stats.mjs';
+import { prepareMoving, snapshot } from './moving-bench.mjs';
 
 function prepare({ Geo: geo, player, places }) {
   const cases = requests(geo);
@@ -31,21 +32,24 @@ function prepare({ Geo: geo, player, places }) {
   return { run, reference, jobs, setupMs, bytes: index.stats.bytes, replayCount };
 }
 
-export function wrapGameFrame(frame, game, renderer, clock) {
+export function wrapGameFrame(frame, game, renderer, clock, trial) {
   const gl = renderer.getContext();
   const info = renderer.info.render;
   const rows = [];
-  let warm = 0, startedAt, bench, pending;
+  let warm = 0, startedAt, bench, pending, departure;
+  const tier = trial?.quality ?? 'balanced';
   const positions = new Map();
   const canvas = renderer.domElement;
 
   function validate() {
     if (document.hidden || game.paused || game.mapOpen || !game.started || !game.vehicle || !game.cockpit ||
-        game.quality !== 'balanced' || gl.isContextLost()) throw new Error('Game state changed during replay');
+        game.quality !== tier || gl.isContextLost()) throw new Error('Game state changed during replay');
   }
 
   function sample(t, job, begin) {
     const { mode, i } = job;
+    const { x, y } = game.player;
+    if (trial) snapshot(job, game.player);
     positions.clear();
     for (const car of game.cars) {
       if (car !== game.vehicle && !car.parked && car.route) positions.set(car, car.pos);
@@ -60,13 +64,20 @@ export function wrapGameFrame(frame, game, renderer, clock) {
     for (const [car, pos] of positions) {
       if (Number.isFinite(car.pos) && car.pos !== pos) moving++;
     }
-    if (clock() <= phase || info.frame - renders < 2 || !info.calls || !moving) {
+    if (clock() <= phase || info.frame - renders < (tier === 'mobile' ? 1 : 2) || !info.calls || !moving) {
       throw new Error('Missing simulation, WebGL draws or moving traffic at frame ' + rows.length);
     }
     pending = {
       begin, result, mode, i, moving, passes: info.frame - renders,
       route: mode === 'control' ? 0 : round(planned - start), work: round(end - start),
     };
+    if (trial) {
+      const travel = Math.hypot(game.player.x - x, game.player.y - y);
+      if (!(travel > 0 && game.vehicle.velocity > 0) || game.vehicle.drive.collision) {
+        throw new Error('Player stopped or collided at sample ' + rows.length);
+      }
+      pending.travel = round(travel);
+    }
   }
 
   function tick(t) {
@@ -83,21 +94,33 @@ export function wrapGameFrame(frame, game, renderer, clock) {
     validate();
     if (warm++ < 120 || now - startedAt < 2000) return frame(t);
     if (!bench) {
-      bench = prepare(game);
+      bench = trial ? prepareMoving(game, trial) : prepare(game);
+      departure = clock();
       parent.progress('Comparing route requests during gameplay…');
       return frame(t);
+    }
+    if (trial) {
+      if (game.vehicle.drive.collision) throw new Error('Collision during the moving trial');
+      trial.throttle(game.vehicle.velocity < 5 ? .55 : 0);
+      if (clock() - departure < .9) return frame(t);
     }
     if (!pending) return sample(t, bench.jobs[rows.length], now);
 
     // The next callback closes the interval. Compare outside that interval
     // and render a normal game frame before the next sample.
     const { begin, result, ...row } = pending;
-    if (row.mode !== 'control') check(result, bench.reference[row.i], row.mode + ' ' + row.i);
+    if (row.mode !== 'control') {
+      if (trial) bench.jobs[rows.length].pair[row.mode] = result;
+      else check(result, bench.reference[row.i], row.mode + ' ' + row.i);
+    }
     row.interval = round(now - begin);
     rows.push(row);
     pending = null;
     if (rows.length < bench.jobs.length) return frame(t);
 
+    // Replay every moving snapshot through the unmodified game oracle
+    // after the last interval. Never charge a third search to a timed frame.
+    const motion = bench.verify?.();
     const debug = gl.getExtension('WEBGL_debug_renderer_info');
     const gpu = debug && gl.getParameter(debug.UNMASKED_RENDERER_WEBGL);
     const { reference, setupMs, bytes, replayCount } = bench;
@@ -109,7 +132,7 @@ export function wrapGameFrame(frame, game, renderer, clock) {
       renderer: /Apple M4/i.test(gpu) ? 'Apple M4' : /SwiftShader/i.test(gpu) ? 'SwiftShader' : 'other',
       found: reference.filter(Boolean).length, walking: reference.filter(r => r?.walk !== undefined).length,
       resources: resources.length, setupMs, bytes, replayCount, landmarks: game.places.length,
-      ...summarize(rows), rows,
+      ...motion, ...summarize(rows), rows,
     });
   }
 

@@ -2,18 +2,29 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Spindle City · Phase 4</title>
+<title>Spindle City · Live routing</title>
 <style>
   :root { color-scheme: light dark; font: 16px/1.45 system-ui, sans-serif }
   body { margin: 1rem auto; max-width: 960px }
-  button { padding: .5rem .85rem; font: inherit }
+  button, select { padding: .5rem .85rem; font: inherit }
   iframe { display: block; border: 0; pointer-events: none }
   pre { overflow-wrap: anywhere; white-space: pre-wrap }
 </style>
-<h1>Phase 4 · Live traffic and 3D rendering</h1>
-<p>Use a fresh private window. Choose a map and leave the tab visible. The game runs at
-  960 × 540 with balanced graphics, a stationary player and active traffic.
-  Each pass covers the Phase 3 requests and the game's landmark menu.</p>
+<h1>Live traffic and 3D rendering</h1>
+<p>Choose a test and map in a fresh private window. Keep the tab visible.
+  Phase 4 uses a stationary car and Balanced graphics. Phase 5 tests all seven
+  landmark requests from a moving car at the selected quality.</p>
+<select id="origin" aria-label="Test and starting area">
+  <option value="">Phase 4 · Stationary</option>
+  <option value="0">Phase 5 · Start A</option>
+  <option value="1">Phase 5 · Start B</option>
+  <option value="2">Phase 5 · Start C</option>
+</select>
+<select id="quality" aria-label="Phase 5 graphics" disabled>
+  <option value="mobile">Mobile</option>
+  <option value="balanced" selected>Balanced</option>
+  <option value="high">High</option>
+</select>
 <button data-city="fall-river">City map</button>
 <button data-city="new-bedford">New Bedford</button>
 <p role="status">Ready</p>
@@ -24,6 +35,9 @@
   const stage = document.querySelector('#stage');
   const output = document.querySelector('pre');
   const buttons = document.querySelectorAll('button');
+  const origin = document.querySelector('#origin');
+  const quality = document.querySelector('#quality');
+  origin.onchange = () => { quality.disabled = !origin.value; };
   let timer;
   window.progress = message => { statusLine.textContent = message; };
   window.finish = (error, result) => {
@@ -33,14 +47,18 @@
       result.summary.control.frameP95 + ' · Original ' + result.summary.original.frameP95 +
       ' · Indexed ' + result.summary.indexed.frameP95);
     output.textContent = error || JSON.stringify(result, null, 2);
+    origin.disabled = false;
+    quality.disabled = !origin.value;
     for (const button of buttons) button.disabled = false;
   };
   for (const button of buttons) button.onclick = () => {
     for (const b of buttons) b.disabled = true;
+    origin.disabled = quality.disabled = true;
+    window.trial = origin.value ? { origin: Number(origin.value), quality: quality.value } : null;
     output.textContent = '';
     // Dedicated loopback origin and private profile, never a game save.
     localStorage.setItem('spindle-city-selected-city-v1', button.dataset.city);
-    localStorage.setItem('spindle-settings-v1', JSON.stringify({ quality: 'balanced' }));
+    localStorage.setItem('spindle-settings-v1', JSON.stringify({ quality: window.trial?.quality ?? 'balanced' }));
     localStorage.setItem('spindle-city-sound', 'off');
     progress('Starting the game…');
     const frame = document.createElement('iframe');
