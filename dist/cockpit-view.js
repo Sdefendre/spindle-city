@@ -5,7 +5,7 @@ export function driverView(vehicle,aspect){
  const id=vehicle.evId||civilians[vehicle.spec?.name]||'compact';
  // In portrait, move the eye back instead of stretching the steering wheel.
  const narrow=Math.max(0,Math.min(1,(1.12-aspect)/.66));
- return {id,height:heights[id],down:.13-.04*narrow,side:.36,back:.065+.45*narrow,shift:-.075+.036*narrow};
+ return {id,height:heights[id],down:.13-.04*narrow,side:.36,back:.065+.45*narrow,shift:-.075+.025*narrow};
 }
 
 export function steeringInput(angle){

@@ -25,13 +25,13 @@ function screenMesh(w,h,ctx){
  const texture=new T.CanvasTexture(ctx.canvas);
  texture.colorSpace=T.SRGBColorSpace;
  const group=new T.Group();
- const r=.011,a=w/2,b=h/2;
+ const r=.016,a=w/2,b=h/2;
  const shape=new T.Shape();
  shape.moveTo(-a+r,-b).lineTo(a-r,-b).quadraticCurveTo(a,-b,a,-b+r)
   .lineTo(a,b-r).quadraticCurveTo(a,b,a-r,b).lineTo(-a+r,b)
   .quadraticCurveTo(-a,b,-a,b-r).lineTo(-a,-b+r).quadraticCurveTo(-a,-b,-a+r,-b);
  const frame=new T.ExtrudeGeometry(shape,{depth:.012,bevelSize:.009,bevelThickness:.004,bevelSegments:3});
- const bezel=new T.Mesh(frame,new T.MeshStandardMaterial({color:0x101316,metalness:.47,roughness:.32}));
+ const bezel=new T.Mesh(frame,new T.MeshStandardMaterial({color:0x242629,metalness:.49,roughness:.29,emissive:0x0b0d11}));
  bezel.position.z=-.012;group.add(bezel);
  const glass=new T.ShapeGeometry(shape),{position,uv}=glass.attributes;
  for(let i=0;i<position.count;i++)uv.setXY(i,.5+position.getX(i)/w,.5+position.getY(i)/h);
@@ -45,15 +45,15 @@ function dial(ctx,state,x,y,centered=false){
  const gear=reverse?'R':Math.abs(speed)>.05?'D':'P';
  ctx.textAlign=centered?'center':'left';
  ctx.fillStyle=night?'#f9fbff':'#18212c';
- ctx.font='500 122px system-ui';
+ ctx.font='600 122px system-ui';
  ctx.fillText(String(speedValue(speed,units)),x,y);
- ctx.font='650 24px system-ui';
+ ctx.font='650 29px system-ui';
  ctx.fillStyle=night?'#a7bbcc':'#354757';
  ctx.fillText(units.toUpperCase(),x,y+38);
  ctx.textAlign='left';
  for(const [i,mode] of ['P','R','N','D'].entries()){
-  ctx.fillStyle=gear===mode?(reverse?'#e34445':night?'#82ede2':'#111b23'):night?'#687281':'#a5abb2';
-  ctx.font=gear===mode?'800 31px system-ui':'500 29px system-ui';
+  ctx.fillStyle=gear===mode?(reverse?'#e34445':night?'#82ede2':'#111b23'):night?'#687281':'#677583';
+  ctx.font=gear===mode?'800 34px system-ui':'600 30px system-ui';
   ctx.fillText(mode,30+i*43,47);
  }
 }
@@ -62,23 +62,31 @@ function drawCenter(buffers,state,accent){
  const {center:ctx,drive,map}=buffers;
  const {night,assist,time,road}=state;
  drawDrivingDisplay(drive,455,580,{...state,compact:true,labels:false});
- drawNavigation(map,569,580,state);
+ // The centre screen is scaled down to about a quarter of its canvas size.
+ drawNavigation(map,569,580,{...state,markerScale:3});
  ctx.drawImage(drive.canvas,0,0);
  ctx.drawImage(map.canvas,455,0);
+ // Preserve road contrast on the small glass display in bright daylight.
+ if(!night){
+  ctx.globalCompositeOperation='multiply';
+  ctx.drawImage(map.canvas,455,0);
+  ctx.globalCompositeOperation='source-over';
+ }
  if(night){
   ctx.fillStyle='rgba(3,14,22,.75)';ctx.fillRect(0,0,1024,580);
  }
  dial(ctx,state,27,175);
- ctx.fillStyle=night?'#152026':'#fcfdff';
- ctx.fillRect(455,0,569,64);
- ctx.fillStyle=night?'#f5faff':'#17232a';ctx.font='600 28px system-ui';
- ctx.fillText(road||'Navigation',482,42,384);
- ctx.textAlign='right';ctx.fillText(time,997,42);ctx.textAlign='left';
+ ctx.fillStyle=night?'#152026':'#f7f9fb';
+ ctx.fillRect(455,0,569,68);
+ ctx.fillStyle=night?'#394957':'#bdc6ce';ctx.fillRect(453,0,3,580);ctx.fillRect(455,68,569,3);
+ ctx.fillStyle=night?'#f5faff':'#17232a';ctx.font='650 34px system-ui';
+ ctx.fillText(road||'Navigation',482,46,360);
+ ctx.textAlign='right';ctx.fillText(time,997,46,131);ctx.textAlign='left';
  // A dark status rail remains readable across both day and night exposures.
  ctx.fillStyle='#111820';ctx.fillRect(0,580,1024,60);
- ctx.fillStyle=assist?'#79e5cf':'#d9e3e9';ctx.font='600 24px system-ui';
- ctx.fillText(assist?'Auto drive':'Manual',28,620);
- ctx.fillStyle='#aebfcb';ctx.textAlign='right';ctx.fillText('Navigation',996,620);ctx.textAlign='left';
+ ctx.fillStyle=assist?'#79e5cf':'#d9e3e9';ctx.font='600 30px system-ui';
+ ctx.fillText(assist?'Auto drive':'Manual',28,622);
+ ctx.fillStyle='#aebfcb';ctx.textAlign='right';ctx.fillText('Navigation',996,622);ctx.textAlign='left';
  ctx.fillStyle=night?'#73c9ee':accent;
  ctx.fillRect(455,577,569,5);
 }
