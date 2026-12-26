@@ -1,4 +1,4 @@
-import {background} from './background-assets.js';
+import {background,prioritize} from './background-assets.js';
 export const playerAsset='assets/models/fall-river-player.glb';
 export const walkerAsset='assets/models/npcs/npc_woman_casual.glb';
 export const workwearAsset='assets/models/npcs/npc_man_workwear.glb';
@@ -27,6 +27,7 @@ export function warmCharacters(city){
   const url=canonical(path);
   if(!pending.has(url))pending.set(url,transfer(url).catch(()=>null));
  }
+ prioritize(pending.get(canonical(start)));
 }
 
 export async function loadCharacter(loader,path){

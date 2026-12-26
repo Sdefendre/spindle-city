@@ -26,16 +26,21 @@ export function encounters(){
  return {update,get near(){return talkingTo},leave(){talkingTo=null}};
 }
 
-// Spawn a short stroll from a real walker on a clear stretch of sidewalk.
+// One step outside greeting range. Start the clearance checks
+// outside the walker’s own collision radius and include the spawn point.
 export function walkStart(people,player,blocked){
  const ordered=people.filter(p=>p.active&&!p.crossing&&!p.knocked).sort((a,b)=>
   Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y));
  for(const p of ordered){
   for(const side of [p.direction,-p.direction]){
    const dx=p.tx*side,dy=p.ty*side;
+   const distance=6;
    let clear=true;
-   for(let d=1.8;d<=8.6;d+=.6)if(blocked(p.x+d*dx,p.y+d*dy)){clear=false;break}
-   if(clear)return {x:p.x+8.4*dx,y:p.y+8.4*dy,heading:Math.atan2(-dx,-dy),ped:p};
+   for(let i=3;i<=10;i++){
+    const d=distance*i/10;
+    if(blocked(p.x+d*dx,p.y+d*dy)){clear=false;break}
+   }
+   if(clear)return {x:p.x+distance*dx,y:p.y+distance*dy,heading:Math.atan2(-dx,-dy),ped:p};
   }
  }
  return null;

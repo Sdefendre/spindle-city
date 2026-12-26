@@ -33,3 +33,12 @@ compact-walk	a5c4bae	10 Mbps ms to walking	1972,2035	1798,2077	check	walking sam
 prototype-grid	4d64300	live route p95 ms (Boston, Fall River, New Bedford)	2.8,2.6,0.8	2.8,2.3,0.7	discard	duplicate water classification with no Boston p95 gain
 blood-final-grid	4d64300	live route p95 ms vs packed JS	1.4,1.8,0.5	1.7,1.9,0.4	discard	6.2 to 18 ms setup and slower means on landmark routes in every city
 packed-routing	4d64300	separate game builds route p95 ms	2.9,2.8,1.2	1.2,2.2,0.7	keep	324 queries per city and build with 45 traffic cars, see ../live-routing/README.md
+map-rows	83b49b9	gzip bytes	269403	262024	discard	row packing changed serialized field order
+map-columns	83b49b9	gzip bytes	269403	251242	keep	same bytes after JSON reserialization, including vertex and field order
+material-delay	83b49b9	3 Mbps first resident GLB ms	19350	19349	discard	3.5 second hold on surface maps alone did not help
+post-rotation	83b49b9	2x DPR forward FPS first pair	93	93	discard	no reliable gain from shader rotation, large machine load swings
+street-blocks	83b49b9	triangles submitted per driving frame	2066813	1238777	keep	1280x800, 50 more draw calls, same geometry and shadows
+walk-hello	83b49b9	10 Mbps ms to non-silent hello	3167,3993	2508,3156	keep	80 ms latency, includes a shorter walk, see ../boston-stream/
+first-resident	83b49b9	10 Mbps ms to GLB transfer complete	5819,5630	2690,2710	keep	voice does not wait for the model
+walk-frames	83b49b9	forward driving frames in 3.5 s	406,406	406,407	check	full traffic, 1280x800, p95 within 0.1 ms, no sustained FPS gain claimed
+start-and-talk	83b49b9	10 Mbps 50 ms first hello ms	2978,2884	2168,2257	keep	START_TALK=1, controls slightly earlier, walking times overlap

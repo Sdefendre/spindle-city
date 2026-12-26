@@ -25,3 +25,11 @@ export async function loadMap(city,globals=window,load=insert){
  if(!read())throw Error('Missing map data for '+city.name);
  return read();
 }
+
+// Share the same map validation and raw-asset fallback on Pages and in dist/.
+// Pages can finish this while the much larger renderer module is in flight.
+export async function prepareCity(city,globals=window,load=insert){
+ const data=await loadMap(city,globals,load);
+ globals.CITY_DATA=data;
+ if(globals.Geo?.data!==data)globals.Geo=globals.createGeography(data);
+}

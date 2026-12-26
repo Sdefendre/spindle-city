@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {gzipSync} from 'node:zlib';
 import {compactBoston} from '../scripts/release/boston.mjs';
-import {loadMap} from '../dist/load-map.js';
+import {loadMap,prepareCity} from '../dist/load-map.js';
 
 function decoded(script){
  const window={};
@@ -66,4 +66,31 @@ test('wrong-city or incomplete scripts cannot replace the Boston map',async()=>{
 test('the original unlabelled Fall River map remains usable',async()=>{
  const data={...fixture,city:undefined};
  assert.equal(await loadMap({id:'fall-river',mapKey:'CITY_DATA'},{CITY_DATA:data}),data);
+});
+
+test('interleaved map shapes preserve field order, empty layers and scaled trees',()=>{
+ const map={roads:[{name:'A',p:[[1,3]]},{p:[],oneway:'no'},{name:'B',p:[[.1,0]]}],
+  buildings:[],upper:[],areas:[],water:[],trees:[[1.1,4,2.27],[3.2,1,1.84]]};
+ const pack=()=>compactBoston('window.BOSTON_DATA='+JSON.stringify(map)+';');
+ assert.equal(decoded(pack()),JSON.stringify(map));
+ map.trees[1].push(4);
+ assert.throws(pack,/scaled Boston tree/);
+ map.trees=[[3.14,2,1]];
+ assert.throws(pack,/grid/);
+});
+
+test('early city preparation and local boot reuse the selected map and geography',async()=>{
+ const requests=[],indexed=[];
+ const globals={createGeography:data=>{indexed.push(data);return {data}}};
+ const load=async src=>{
+  requests.push(src);
+  if(src===city.compactMap)throw Error('retired script');
+  globals.BOSTON_DATA=fixture;
+ };
+ await prepareCity(city,globals,load);
+ await prepareCity(city,globals,load);
+ assert.deepEqual(requests,[city.compactMap,city.mapAsset]);
+ assert.deepEqual(indexed,[fixture]);
+ assert.equal(globals.CITY_DATA,fixture);
+ assert.equal(globals.Geo.data,fixture);
 });
