@@ -1,3 +1,4 @@
+import {background} from './background-assets.js';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
@@ -51,7 +52,7 @@ export function addStreetAssets(scene,mobile,sites,lens){
   const points=sites[key];
   if(!points.length)return;
   const nearby=spatialIndex(points),limit=limits[2];
-  loader.load('assets/models/street/'+key+'.glb',({scene:asset})=>{
+  background(()=>loader.loadAsync('assets/models/street/'+key+'.glb')).then(({scene:asset})=>{
    const parts=[];
    asset.traverse(o=>{
     if(!o.isMesh)return;
@@ -95,7 +96,7 @@ export function addStreetAssets(scene,mobile,sites,lens){
     }
    }
    updates.push(update);
-  },undefined,()=>console.warn('Optional street model unavailable',key));
+  }).catch(()=>console.warn('Optional street model unavailable',key));
  }
  load('entry',[10,18,30],60,frame);
  load('apartment',[100,180,280],58,frame);

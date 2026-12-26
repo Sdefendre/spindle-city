@@ -42,11 +42,11 @@ function chirp(bus,night,level,quality){
 export function createDrivingAudio(notify=()=>{},water=[]){
  const key='spindle-audio-v1';let saved;
  try{saved=JSON.parse(localStorage.getItem(key))}catch{}
- let mix=audioSettings(saved),music,sfx,radio,inCar=false;
+ let mix=audioSettings(saved),music,sfx,radio,inCar=false,chat=false;
  function applyMix(){
   if(!ctx)return;
   gain(master.gain,active&&!muted?.65*mix.master:0);
-  gain(music.gain,mix.music);gain(sfx.gain,mix.sfx);
+  gain(music.gain,mix.music*(chat?.1:1));gain(sfx.gain,mix.sfx*(chat?.18:1));
   if(!active||muted||!mix.master||!mix.music)radio(0);
  }
  function setMix(values){
@@ -88,7 +88,7 @@ export function createDrivingAudio(notify=()=>{},water=[]){
    master=ctx.createGain();master.gain.value=0;const limit=ctx.createDynamicsCompressor();limit.threshold.value=-16;limit.knee.value=16;limit.ratio.value=5;master.connect(limit).connect(ctx.destination);
    music=ctx.createGain();sfx=ctx.createGain();music.connect(master);sfx.connect(master);radio=createRadio(music);
    const noise=noiseBuffer();nodes={road:bed(noise,'lowpass',900),wind:bed(noise,'highpass',700),motor:oscillator('triangle',84),motor2:oscillator('sine',310),reverse:oscillator('sine',620),squeal:oscillator('sine',970)};
-   for(const [key,file] of Object.entries(files))fetch('assets/audio/'+file).then(r=>{if(!r.ok)throw new Error(file);return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b)).then(buffer=>{buffers[key]=buffer;if(cutoff[key])nodes[key]=bed(buffer,'lowpass',cutoff[key])}).catch(()=>{});
+   for(const [key,file] of Object.entries(files))fetch('assets/audio/'+file,{priority:'low'}).then(r=>{if(!r.ok)throw new Error(file);return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b)).then(buffer=>{buffers[key]=buffer;if(cutoff[key])nodes[key]=bed(buffer,'lowpass',cutoff[key])}).catch(()=>{});
   }
   try{await ctx.resume()}catch{unlocked=false;return false}
   unlocked=ctx.state==='running';applyMix();
@@ -166,7 +166,7 @@ export function createDrivingAudio(notify=()=>{},water=[]){
    source.connect(g).connect(sfx);source.start();
   }
  }
- return{unlock,setActive,setMuted,update,event,tune,setMix,get mix(){return {...mix}},get effects(){return sfx},get ready(){return unlocked&&ctx.state==='running'},get muted(){return muted}};
+ return{unlock,setActive,setMuted,update,event,tune,setMix,setChat(value){chat=value;applyMix()},get dialogue(){return master},get mix(){return {...mix}},get effects(){return sfx},get ready(){return unlocked&&ctx.state==='running'},get muted(){return muted}};
 }
 
 // Map coordinates match the player, including on bridges. Cull distant

@@ -1,3 +1,4 @@
+import {background} from './background-assets.js';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 
@@ -19,7 +20,7 @@ export function fitTrafficGeometry(geometry,width,height){
 }
 function source([name,width,height]){
  if(!sources.has(name)){
-  const task=new GLTFLoader().loadAsync('assets/models/traffic/'+name+'.glb').then(({scene})=>{
+  const task=background(()=>new GLTFLoader().loadAsync('assets/models/traffic/'+name+'.glb')).then(({scene})=>{
    const mesh=scene.getObjectByProperty('isMesh',true);
    const map=mesh.material.map;
    map.anisotropy=4;

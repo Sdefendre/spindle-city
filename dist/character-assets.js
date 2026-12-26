@@ -1,0 +1,55 @@
+import {background} from './background-assets.js';
+export const playerAsset='assets/models/fall-river-player.glb';
+export const walkerAsset='assets/models/npcs/npc_woman_casual.glb';
+export const workwearAsset='assets/models/npcs/npc_man_workwear.glb';
+export const firstWalker=city=>city==='new-bedford'?'manWorkwear':'womanCasual';
+const pending=new Map();
+const canonical=path=>new URL(path,import.meta.url).href;
+const compact=new Set([walkerAsset,workwearAsset,playerAsset].map(canonical));
+
+// Decode the precompressed, self-contained GLB only when needed. Some hosts
+// already expand .gz at the HTTP layer, so check the gzip signature first.
+async function transfer(path){
+ const file=path.split('/').pop();
+ const url=new URL('assets/models/compact/'+file+'.gz',import.meta.url);
+ const response=await fetch(url.href,{priority:'high'});
+ if(!response.ok)return null;
+ const bytes=await response.arrayBuffer(),header=new Uint8Array(bytes);
+ if(header[0]!==31||header[1]!==139)return bytes;
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+ return new Response(stream).arrayBuffer();
+}
+
+export function warmCharacters(city){
+ if(typeof DecompressionStream!=='function')return;
+ const start=firstWalker(city)==='manWorkwear'?workwearAsset:walkerAsset;
+ for(const path of [start,playerAsset]){
+  const url=canonical(path);
+  if(!pending.has(url))pending.set(url,transfer(url).catch(()=>null));
+ }
+}
+
+export async function loadCharacter(loader,path){
+ const url=canonical(path);
+ const ahead=pending.get(url);
+ if(!ahead&&url!==canonical(playerAsset))return background(()=>decode(loader,path,url));
+ return decode(loader,path,url,ahead);
+}
+async function decode(loader,path,url,ahead){
+ if(compact.has(url)&&typeof DecompressionStream==='function'){
+  const download=ahead??transfer(url);
+  pending.delete(url);
+  try{
+   const bytes=await download;
+   if(bytes)return await loader.parseAsync(bytes,new URL('.',url).href);
+  }catch{/* Older decoders and incomplete transfers can use the originals. */}
+ }
+ return loader.loadAsync(path);
+}
+
+// A hard alpha mask loses fine hair at portrait distances.
+export function softenFacialHair(material){
+ if(!/^(eyebrows|eyelashes|beard)$/i.test(material.name))return;
+ material.transparent=true;material.alphaTest=.02;
+ material.depthWrite=false;material.forceSinglePass=true;
+}

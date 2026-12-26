@@ -1,3 +1,5 @@
+import {loadCharacter,walkerAsset,workwearAsset,firstWalker,softenFacialHair} from './character-assets.js';
+import {createFace} from './speech-motion.js';
 import * as T from './vendor/three.module.js';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {makeCharacter} from './character.js';
@@ -7,24 +9,27 @@ import {makeCharacter} from './character.js';
 export const MAX_CONCURRENT_RIGGED_NPCS = 3;
 
 export const NPC_VARIANTS = Object.freeze({
-  casualWalker: {src:'assets/models/npcs/casual-walker.glb',height:1.82},
-  hiker: {src:'assets/models/npcs/hiker.glb',height:1.75},
-  dogWalker: {src:'assets/models/npcs/dog-walker.glb',height:1.83},
-  roadWorker: {src:'assets/models/npcs/road-worker.glb',height:1.87},
+  casualWalker: {src:'assets/models/npcs/casual-walker.glb',height:1.82,facingOffset:0},
+  hiker: {src:'assets/models/npcs/hiker.glb',height:1.75,facingOffset:0},
+  dogWalker: {src:'assets/models/npcs/dog-walker.glb',height:1.83,facingOffset:0},
+  roadWorker: {src:'assets/models/npcs/road-worker.glb',height:1.87,facingOffset:0},
   womanCasual: Object.freeze({
     label: 'Woman in casual clothes',
-    src: new URL('./assets/models/npcs/npc_woman_casual.glb', import.meta.url).href,
+    src: new URL(walkerAsset, import.meta.url).href,
     height: 1.68,
+    facingOffset: 0,
   }),
   manWorkwear: Object.freeze({
     label: 'Man in workwear',
-    src: new URL('./assets/models/npcs/npc_man_workwear.glb', import.meta.url).href,
+    src: new URL(workwearAsset, import.meta.url).href,
     height: 1.80,
+    facingOffset: 0,
   }),
   manJacket: Object.freeze({
     label: 'Man in a jacket',
     src: new URL('./assets/models/npcs/npc_man_jacket.glb', import.meta.url).href,
     height: 1.74,
+    facingOffset: 0,
   }),
 });
 
@@ -33,8 +38,8 @@ const sourceLoads = new Map();
 let reservedRigSlots = 0;
 
 function findClip(clips, kind) {
-  const names = kind === 'idle' ? /\b(idle|stand|breath)\b/i : /\b(walk|walking)\b/i;
-  return clips.find((clip) => names.test(clip.name)) || null;
+  const names = kind === 'idle' ? /\b(idle|stand|breath|talk)\b/i : /\b(walk|walking|stroll)\b/i;
+  return clips.find((clip) => names.test(clip.name)) || (kind==='idle'?clips[0]:null);
 }
 
 /** Clone skinned meshes with independent bones, equivalent to SkeletonUtils.clone(). */
@@ -65,11 +70,47 @@ function prepareShadow(renderer, object, camera, shadowCamera, geometry, depth) 
   if (!depth.alphaTest && !depth.alphaHash) depth.map = null;
 }
 
-export function prepareNPCModel(model, height, warmTexture) {
+// These bounds come from the local npc_woman_casual GLB, before its normal
+// height scale. They deliberately cover only the centre torso under the blouse:
+// arms, shorts/legs, neck, and face remain on the authored skin mesh.
+const WOMAN_CASUAL_BLOUSE = Object.freeze({minY:.82,maxY:1.27,maxX:.19,minZ:-.075,maxZ:.15});
+function coveredByWomanCasualBlouse(position, index) {
+ const {minY,maxY,maxX,minZ,maxZ}=WOMAN_CASUAL_BLOUSE;
+ const x=position.getX(index),y=position.getY(index),z=position.getZ(index);
+ return Math.abs(x)<maxX&&y>minY&&y<maxY&&z>minZ&&z<maxZ;
+}
+
+/** Remove only fully concealed torso skin triangles from the casual-woman rig. */
+export function removeWomanCasualCoveredSkin(model) {
+ let removed=0;
+ model.traverse((node)=>{
+  if(!node.isMesh||!node.geometry?.index)return;
+  const materials=Array.isArray(node.material)?node.material:[node.material];
+  if(!materials.some(material=>/skin|body/i.test(material?.name||'')))return;
+  const position=node.geometry.getAttribute('position'),source=node.geometry.index.array;
+  if(!position||source.length%3)return;
+  const kept=[];let removedHere=0;
+  for(let i=0;i<source.length;i+=3){
+   const concealed=coveredByWomanCasualBlouse(position,source[i])&&coveredByWomanCasualBlouse(position,source[i+1])&&coveredByWomanCasualBlouse(position,source[i+2]);
+   if(concealed){removed++;removedHere++;continue;}
+   kept.push(source[i],source[i+1],source[i+2]);
+  }
+  if(!removedHere)return;
+  // A clone scopes the index change to this rig instance: other NPC variants
+  // and the source cached by GLTFLoader retain their original geometry.
+  const geometry=node.geometry.clone();
+  geometry.setIndex(kept);geometry.computeBoundingSphere();
+  node.geometry=geometry;
+ });
+ return removed;
+}
+
+export function prepareNPCModel(model, height, warmTexture, facingOffset=0) {
   const box = new T.Box3().setFromObject(model);
   const size = box.getSize(new T.Vector3());
   if (size.y > 0) model.scale.multiplyScalar(height / size.y);
   model.position.y -= new T.Box3().setFromObject(model).min.y;
+  model.rotation.y=facingOffset;
   model.traverse((node) => {
     if (!node.isMesh) return;
     node.castShadow = true;
@@ -77,6 +118,17 @@ export function prepareNPCModel(model, height, warmTexture) {
     node.receiveShadow = true;
     node.frustumCulled = true;
     for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+      if (!material) continue;
+      // The source rigs contain authored PBR maps. Preserve those maps and tune
+      // their response for the city's soft outdoor environment instead of
+      // flattening them into the old procedural-crowd look.
+      material.envMapIntensity = material.envMapIntensity || .72;
+      const name=(material.name||'').toLowerCase();
+      if (/skin|face|body/.test(name)) { material.roughness=Math.min(material.roughness??.55,.52); material.metalness=0; }
+      else if (/hair|beard/.test(name)) material.roughness=Math.max(material.roughness??.7,.72);
+      else material.roughness=Math.max(material.roughness??.7,.58);
+      softenFacialHair(material);
+      material.needsUpdate=true;
       if (material?.map) {
         material.map.colorSpace = T.SRGBColorSpace;
         warmTexture?.(material.map, !!(material.alphaTest || material.alphaHash));
@@ -86,11 +138,33 @@ export function prepareNPCModel(model, height, warmTexture) {
   });
 }
 
+function presenceRig(model){
+ const found={head:null,neck:null,chest:null,spine:null,shoulders:[]};
+ model.traverse(node=>{if(!node.isBone)return;const n=node.name.toLowerCase();
+  if(!found.head&&/(^|[_ .])head/.test(n))found.head=node;
+  else if(!found.neck&&/neck/.test(n))found.neck=node;
+  else if(!found.chest&&/(chest|upperchest)/.test(n))found.chest=node;
+  else if(!found.spine&&/spine/.test(n))found.spine=node;
+  if(/shoulder|clavicle/.test(n))found.shoulders.push(node);
+ });
+ const rest=new Map();for(const bone of [found.head,found.neck,found.chest,found.spine,...found.shoulders])if(bone)rest.set(bone,bone.rotation.clone());
+ return {found,rest};
+}
+function animatePresence(rig,time,talking=false,lookYaw=0){
+ if(!rig)return;const breath=Math.sin(time*1.65),nod=talking?Math.sin(time*3.1)*.045:Math.sin(time*.72)*.012;
+ for(const [bone,base] of rig.rest)base.copy(bone.rotation);
+ if(rig.found.chest)rig.found.chest.rotation.x+=breath*.009+(talking?Math.sin(time*4.4)*.012:0);
+ if(rig.found.spine)rig.found.spine.rotation.z+=breath*.006;
+ if(rig.found.neck)rig.found.neck.rotation.x+=nod;
+ if(rig.found.head){rig.found.head.rotation.x+=nod;rig.found.head.rotation.y+=T.MathUtils.clamp(lookYaw,-.52,.52);}
+ if(talking)rig.found.shoulders.forEach((bone,i)=>{bone.rotation.z+=(i?1:-1)*Math.sin(time*2.3)*.012;});
+}
+
 function loadSource(variant) {
   if (!sourceLoads.has(variant)) {
     const config = NPC_VARIANTS[variant];
     if (!config) return Promise.reject(new Error(`Unknown NPC variant: ${variant}`));
-    sourceLoads.set(variant, loader.loadAsync(config.src));
+    sourceLoads.set(variant, loadCharacter(loader,config.src));
   }
   return sourceLoads.get(variant);
 }
@@ -126,6 +200,7 @@ export function createNPC(scene, {
   let lastTime = null;
   let disposed = false;
   let rigged = false;
+  let talking=false,lookYaw=0,presence=null,face;
   const actions = {};
   const chooseAction = (walking, fade = 0.18) => {
     const next = (walking ? actions.walk : actions.idle) || actions.idle || actions.walk;
@@ -148,7 +223,8 @@ export function createNPC(scene, {
     const source = gltf.scene || gltf.scenes?.[0];
     if (!source) throw new Error(`NPC model has no scene: ${variant}`);
     model = cloneRig(source);
-    prepareNPCModel(model, config.height, warmTexture);
+    if(variant==='womanCasual')removeWomanCasualCoveredSkin(model);
+    prepareNPCModel(model, config.height, warmTexture, config.facingOffset||0);
     root.add(model);
     for (const child of fallbackChildren) child.visible = false;
     mixer = new T.AnimationMixer(model);
@@ -157,6 +233,7 @@ export function createNPC(scene, {
       if (clip) actions[name] = mixer.clipAction(clip);
     }
     chooseAction(false, 0);
+    presence=presenceRig(model);
     rigged = true;
     onLoad?.({model, animations: gltf.animations || [], variant});
     return true;
@@ -171,12 +248,20 @@ export function createNPC(scene, {
     ready,
     variant,
     get isRigged() { return rigged; },
-    update(time, walking = false, running = false) {
-      if (!mixer) return fallback.update(time, walking, running);
+    setPresentation({talk=false,lookYaw:nextLookYaw=0,mouth=0}={}) {
+      talking=!!talk;lookYaw=Number.isFinite(nextLookYaw)?nextLookYaw:0;
+      if(model&&talk&&face===undefined)face=createFace(model,variant);
+      face?.(talk?mouth:0);
+    },
+    update(time, walking = false, running = false, presentation) {
+      if(presentation)this.setPresentation(presentation);
+      if (!mixer) return fallback.update(time, walking, running,{talking,lookYaw});
       const delta = lastTime === null ? 0 : Math.min(0.05, Math.max(0, time - lastTime));
       lastTime = time;
       chooseAction(walking);
+      if(presence)for(const [bone,base] of presence.rest)bone.rotation.copy(base);
       mixer.update(delta*(running?1.65:1));
+      animatePresence(presence,time,talking,lookYaw);
     },
     dispose() {
       if (disposed) return;
@@ -216,11 +301,15 @@ export function assignWalkers(slots,people,player,limit){
   slot.original.root.visible=false;
   person.c=slot.rig;
   person.c.root.scale.setScalar(person.scale);
+  person.c.root.position.copy(slot.original.root.position);
+  person.c.root.visible=true;
  }
 }
 
-export function walkerPool(scene,mobile,warmTexture){
- const variants=['casualWalker','hiker','dogWalker','roadWorker','womanCasual','manJacket','manWorkwear'];
+export function walkerPool(scene,mobile,warmTexture,city){
+ const variants=['womanCasual','manJacket','manWorkwear','hiker','dogWalker','roadWorker','casualWalker'];
+ const primary=variants.indexOf(firstWalker(city));
+ variants.unshift(...variants.splice(primary,1));
  const slots=variants.slice(0,mobile?4:7).map(variant=>{
   const rig=createNPC(scene,{variant,warmTexture,maxRigged:variants.length});
   rig.root.visible=false;

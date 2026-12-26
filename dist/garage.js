@@ -1,4 +1,4 @@
-import {hit,repairCost,service} from './vehicle-core.js';
+import {hit,service} from './vehicle-core.js';
 import {navOverlays} from './driving-view.js';
 
 const paints=[null,'#237995','#bc4435','#f4b843'];
@@ -48,7 +48,7 @@ export function createGarage(g){
  navOverlays.add((c,t)=>{
   const x=t.ox+shop.x*t.scale,y=t.oy+shop.y*t.scale;
   c.save();c.fillStyle='#087354';c.fillRect(x-8,y-8,16,16);c.font='bold 12px system-ui';c.fillStyle='white';c.fillText('+',x-5,y+4);
-  if(t.full){c.fillStyle='#073d31';c.fillText('Repair & paint',x+11,y+4)}c.restore();
+  if(t.full){c.fillStyle='#073d31';c.fillText('Repair & respray',x+11,y+4)}c.restore();
  });
  const hud=document.createElement('div');hud.id='carHealth';hud.hidden=true;
  hud.style.cssText='background:#101820da;color:white;border-radius:6px;padding:6px 9px;margin:0 0 7px auto;width:fit-content;font:700 11px system-ui';
@@ -63,24 +63,19 @@ export function createGarage(g){
  const nearby=()=>Math.hypot(player.x-shop.x,player.y-shop.y)<14;
  function label(){
   const v=g.vehicle;
-  button.textContent=v&&(nearby()||v.destroyed)?`${nearby()?'Repair & paint':'Roadside repair'} · $${repairCost}`:`Route to garage · $${repairCost}`;
+  button.textContent=v&&(nearby()||v.destroyed)?(nearby()?'Repair & respray':'Roadside repair'):'Route to garage';
  }
  new MutationObserver(label).observe(document.getElementById('mapOverlay'),{attributes:true,attributeFilter:['class']});label();
  button.onclick=()=>{
-  const v=g.vehicle,w=g.wanted;
+  const v=g.vehicle;
   if(!v||!nearby()&&!v.destroyed){
-   if(!g.missions)return;
-   g.missions.setWaypoint(shop);g.closeMap();return;
+   g.extras?.setWaypoint(shop);g.closeMap();return;
   }
-  if(!w||w.state.busted||!g.extras)return;
-  const result=service(v,g.extras.state.cash,w.state,nearby()?visit:null,g.missions?.activeId,clock);
-  if(!result){button.textContent=`Need $${repairCost} · earn cash on a job`;return}
-  g.extras.addCash(-result.cost);finish(v);
-  if(result.stars<w.state.stars)w.relieve(w.state.stars-result.stars);
-  g.closeMap();toast(`Repaired & resprayed · −$${result.cost}`);
+  const result=service(v,{respray:nearby()});
+  if(!result)return;
+  finish(v);g.closeMap();toast(result.resprayed?'Repaired & resprayed':'Roadside repair complete');
  };
- const visit={};
- let lastCar=null,wasNear=false,clock=0;
+ let lastCar=null,wasNear=false;
  return {shop,update(t){
   const v=g.vehicle;
   if(v&&hit(v,v.drive?.impact)){
@@ -95,8 +90,8 @@ export function createGarage(g){
     hud.firstChild.textContent=health?`${v.evId?'EV':v.spec?.name||'SUV'} · ${health}%`:'WRECKED';
    }
   }
-  clock=t;const inside=nearby();if(!inside)visit.cooled=false;
-  const near=!!v&&inside;if(near&&!wasNear)toast(`Garage · open map to repair & respray for $${repairCost}`);wasNear=near;
+  const inside=nearby();
+  const near=!!v&&inside;if(near&&!wasNear)toast('Garage · open map to repair & respray');wasNear=near;
   emit(v,t,g.quality);
  }};
 }

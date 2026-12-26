@@ -1,0 +1,197 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,statSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {makeVoice,warmOpening} from '../dist/npc-voice.js';
+import {actor} from '../dist/voice-cast.js';
+
+test('every authored line has a compressed Kokoro recording with a matching script',()=>{
+ const script=execFileSync(process.execPath,['scripts/voices/lines.mjs']);
+ const lines=JSON.parse(script);
+ assert.equal(new Set(lines.map(line=>line.path)).size,24*18);
+ assert.equal(new Set(lines.map(line=>line.voice)).size,9);
+ assert.equal(createHash('sha256').update(script).digest('hex'),readFileSync('scripts/voices/script.sha256','utf8').trim());
+ for(const {path} of lines)assert.ok(statSync('dist/'+path).size>1400,path);
+});
+
+function setup(t,city){
+ const sources=[],requests=[];
+ const bus={context:{
+  createBufferSource(){
+   const source={connect(target){assert.equal(target,bus)},start(){this.started=true},stop(){this.stopped=true},disconnect(){}};
+   sources.push(source);return source;
+  },
+  createBuffer(){return {copyToChannel(data){this.samples=data}}},
+  decodeAudioData:async bytes=>bytes
+ }};
+ const engine={dialogue:bus,muted:false,mix:{master:.8}};
+ const fetch=globalThis.fetch;
+ globalThis.fetch=(url,{signal})=>new Promise(resolve=>requests.push({
+  url,signal,finish:()=>resolve({ok:true,arrayBuffer:async()=>[1,2,3]})
+ }));
+ if(city)warmOpening(city);
+ const voice=makeVoice(engine);
+ t.after(()=>{globalThis.fetch=fetch;voice.destroy()});
+ return {engine,voice,sources,requests};
+}
+test('late MP3 responses cannot speak over a new turn or survive a mute',async t=>{
+ const {engine,voice,sources,requests}=setup(t);
+ const old=voice.speak({i:1},'Hi','hello');
+ const current=voice.speak({i:1},'Good day','greeting');
+ assert.ok(requests[0].signal.aborted);
+ assert.match(requests[1].url.href,/01\/greeting.mp3$/);
+ requests[1].finish();await current;
+ requests[0].finish();await old;
+ assert.equal(sources.length,1);assert.ok(voice.speaking);
+ voice.stop();assert.ok(sources[0].stopped);
+ engine.muted=true;
+ await voice.speak({i:1},'Hi','hello');
+ assert.equal(requests.length,2);assert.equal(voice.speaking,false);
+});
+
+test('generated answers use the same cast and discard stale worker results',async t=>{
+ const {voice,sources}=setup(t),old=globalThis.Worker;
+ let worker;
+ globalThis.Worker=class {
+  constructor(){worker=this}
+  postMessage(message){this.job=message}
+  terminate(){}
+ };
+ t.after(()=>{if(old)globalThis.Worker=old;else delete globalThis.Worker});
+ voice.enable();
+ await voice.speak({i:3},'Tell you what.');
+ worker.onmessage({data:{ready:true}});
+ const {id,options}=worker.job;
+ assert.deepEqual(options,actor(3));
+ voice.stop();
+ worker.onmessage({data:{id,audio:new Float32Array(2),sampling_rate:24000}});
+ assert.equal(sources.length,0);
+ await voice.speak({i:3},'Great weather.');
+ worker.onmessage({data:{id:worker.job.id,audio:new Float32Array(3),sampling_rate:24000}});
+ assert.equal(sources[0].buffer.samples.length,3);
+ assert.ok(voice.speaking);
+});
+
+test('early opening clips match each spawn and are reused without refetching',async t=>{
+ for(const [city,i] of [['boston',0],['fall-river',1],['new-bedford',2]]){
+  await t.test(city,async sub=>{
+   const {voice,requests,sources}=setup(sub,city);
+   assert.equal(requests.length,13);
+   voice.prepareHello(i);
+   for(const [n,key] of ['hello','greeting'].entries()){
+    assert.ok(requests[n].url.href.endsWith('/0'+i+'/'+key+'.mp3'));
+    const play=voice.speak({i},'Hi',key);
+    requests[n].finish();await play;
+   }
+   assert.equal(requests.length,13);
+   assert.equal(sources.length,2);
+   const again=voice.speak({i},'Hi','greeting');
+   assert.equal(requests.length,13);
+   await again;
+   const cityClip=city.replace('-','');
+   voice.prepareTopics(i,cityClip);
+   const answer=voice.speak({i},'Hello',cityClip);
+   requests[3].finish();await answer;
+   assert.equal(requests.length,13);
+  });
+ }
+});
+
+test('an alternate walker preserves the hint and a late clip stays silent after leaving',async t=>{
+ const {voice,requests,sources}=setup(t,'boston');
+ voice.prepareHello(4);
+ assert.match(requests[13].url.href,/04\/hello\.mp3$/);
+ const play=voice.speak({i:4},'Hi','hello');
+ voice.stop();
+ for(const req of requests)req.finish();
+ await play;
+ assert.equal(sources.length,0);
+ await voice.speak({i:0},'Hi','hello');
+ assert.equal(sources.length,1);
+ assert.equal(requests.length,15);
+});
+
+test('only audible conversations warm their replies and never mix up locals',async t=>{
+ const {voice,engine,requests,sources}=setup(t);
+ engine.muted=true;
+ voice.prepareTopics(0,'boston');
+ assert.equal(requests.length,0);
+ engine.muted=false;
+ voice.prepareTopics(0,'boston');
+ assert.equal(requests.length,11);
+ const play=voice.speak({i:0},'Beacon Hill.','boston');
+ requests[1].finish();await play;
+ assert.equal(requests.length,11);
+ const next=voice.speak({i:1},'Drive safely.','drive');
+ assert.match(requests[11].url.href,/01\/drive\.mp3$/);
+ requests[11].finish();await next;
+ assert.equal(sources.length,2);
+});
+
+test('quick answers match the spoken script for every local in every city',async()=>{
+ const {buildConversation}=await import('../dist/conversation-core.js');
+ const {quickReply}=await import('../dist/quick-chat.js');
+ const {clipPath}=await import('../dist/voice-cast.js');
+ const lines=JSON.parse(execFileSync(process.execPath,['scripts/voices/lines.mjs']));
+ const scripts=new Map(lines.map(({path,text})=>[path,text]));
+ for(const city of ['boston','newbedford','fallriver'])for(let id=0;id<24;id++){
+  const value=buildConversation({config:{id:city},ped:{id}});
+  for(const q of ['Hi','How are you','Things to do','Road advice','This town','What are you into','Breakfast','Thanks','Bye','Tell me a joke','Remember me','unknown']){
+   const {key,text}=quickReply(value,q);
+   assert.ok(text);
+   assert.equal(scripts.get(clipPath(id,key==='name'?'name-'+city:key)),text);
+  }
+ }
+});
+
+test('speech metadata uses decoded byte counts without buffering model streams',async()=>{
+ const {speechResponse}=await import('../dist/speech-response.js');
+ const {gzipSync}=await import('node:zlib');
+ const config=readFileSync('dist/vendor/kokoro/model/config.json');
+ const compressed=gzipSync(config).length;
+ assert.ok(compressed>config.length);
+ const headers={'content-type':'application/json','content-encoding':'gzip','content-length':compressed};
+ const result=await speechResponse(new Response(config,{headers}));
+ assert.equal(Number(result.headers.get('content-length')),config.length);
+ assert.equal(result.headers.has('content-encoding'),false);
+ assert.deepEqual(await result.json(),JSON.parse(config));
+ for(const response of [
+  new Response('model',{headers:{...headers,'content-type':'application/octet-stream'}}),
+  new Response(config,{headers:{'content-type':'application/json'}}),
+  new Response('unavailable',{headers,status:404})
+ ]){
+  assert.equal(await speechResponse(response),response);
+  assert.equal(response.bodyUsed,false);
+ }
+});
+
+test('unmute keeps an enabled text model usable without silently loading voice weights',async t=>{
+ const {voice,engine}=setup(t),old=globalThis.Worker,workers=[];
+ globalThis.Worker=class {
+  constructor(){workers.push(this)}
+  postMessage(){}
+  terminate(){}
+ };
+ t.after(()=>{if(old)globalThis.Worker=old;else delete globalThis.Worker});
+ engine.muted=true;
+ voice.enable();
+ assert.ok(voice.readyForChat);
+ assert.equal(voice.canEnableSpeech,false);
+ engine.muted=false;
+ assert.ok(voice.readyForChat);
+ assert.ok(voice.canEnableSpeech);
+ await voice.speak({i:3},'A text-only answer.');
+ assert.equal(workers.length,0);
+ voice.enable();
+ assert.equal(workers.length,1);
+ assert.equal(voice.readyForChat,false);
+ assert.equal(voice.canEnableSpeech,false);
+ workers[0].onerror();
+ assert.ok(voice.readyForChat);
+ assert.ok(voice.canEnableSpeech);
+ voice.enable();
+ workers[1].onmessage({data:{ready:true}});
+ assert.ok(voice.readyForChat);
+ assert.equal(voice.canEnableSpeech,false);
+});

@@ -1,8 +1,9 @@
+import {loadMap} from './load-map.js';
 const city=window.activeCity;
 async function loadCity(){
- if(!window[city.mapKey])await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=city.mapAsset;script.onload=resolve;script.onerror=()=>reject(new Error('Could not load '+city.name+' map data.'));document.head.append(script)});
- window.CITY_DATA=window[city.mapKey];
- if(!window.Geo||window.Geo.data!==window.CITY_DATA)window.Geo=window.createGeography(window.CITY_DATA);
+ window.CITY_DATA=await loadMap(city);
+ if(window.Geo?.data!==window.CITY_DATA)window.Geo=window.createGeography(window.CITY_DATA);
+ document.getElementById('bostonCredit').hidden=city.id!=='boston';
  const brandTitle=(city.brand||'SPINDLE CITY').replace(/\b\w+/g,w=>w[0]+w.slice(1).toLowerCase());
  document.title=`${brandTitle} Drive | ${city.name}`;
  const brandH1=document.querySelector('.brand h1');if(brandH1?.firstChild)brandH1.firstChild.nodeValue=city.brand||'SPINDLE CITY';
@@ -12,4 +13,11 @@ async function loadCity(){
  document.querySelectorAll('[data-city-state]').forEach(el=>el.textContent=city.state);
  document.querySelectorAll('[data-city-short]').forEach(el=>el.textContent=city.short);
 }
-loadCity().then(()=>import('./play3d.js')).catch(error=>{console.error(error);document.getElementById('play').disabled=true;document.getElementById('play').textContent='Unable to start 3D';document.getElementById('loadStatus').textContent='3D could not start in this browser. Try Chrome or Safari with WebGL enabled, then reload.';});
+loadCity().then(async()=>{
+ // The map and game code get the connection first. Start the closest
+ // speaker's lines before background scenery. Never await a media file.
+ const [voice,prefs,actors]=await Promise.all([import('./npc-voice.js'),import('./preferences.js'),import('./character-assets.js')]);
+ if(prefs.readPreference('sound')==='on')voice.warmOpening(city.id);
+ actors.warmCharacters(city.id);
+ return import('./play3d.js');
+}).catch(error=>{console.error(error);document.getElementById('play').disabled=true;document.getElementById('play').textContent='Unable to start 3D';document.getElementById('loadStatus').textContent='3D could not start in this browser. Try Chrome or Safari with WebGL enabled, then reload.';});

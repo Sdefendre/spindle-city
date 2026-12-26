@@ -21,6 +21,7 @@ on:
     branches: [main]
     paths:
       - 'dist/**'
+      - 'scripts/release/**'
   workflow_dispatch:
 
 permissions:
@@ -69,6 +70,14 @@ jobs:
             --exclude 'terrain.js' \
             --exclude 'trees.js' \
             dist/ deploy/
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bundle the initial game modules in the staging tree
+        run: |
+          npm ci --prefix scripts/release --ignore-scripts --no-audit --no-fund
+          node scripts/release/pack.mjs deploy
 
       - name: Commit and push only if something changed
         id: publish

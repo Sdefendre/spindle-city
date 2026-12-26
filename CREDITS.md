@@ -11,6 +11,16 @@ The attribution is also shown in the game itself. Compact extracts and provenanc
 `dist/assets/new-bedford-map-source.json`; `scripts/prepare-map.py` rebuilds them from OSM API XML
 extracts. The maps are game approximations, not a navigation tool.
 
+### Boston
+
+The [Boston map database](dist/assets/boston-map.js) is a derivative of [OpenCities Boston](https://github.com/william-wei-zhu/opencities/tree/8361d4a316e2835ee2ced17022f0feace73baf36/places/us/boston) by [william-wei-zhu](https://github.com/william-wei-zhu) and OpenCities contributors and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). It is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [source record](dist/assets/boston-map-source.json) lists the revision, street snapshot time, bounds and source licenses.
+
+The [importer](scripts/prepare-opencities.py) projects and clips outlines, separates elevated sections, thins tree locations, samples the terrain grid and combines the scene with OpenStreetMap street geometry from Overpass. The game adds its own façade materials, landmark details and road approaches. No OpenCities viewer, soundtrack or remote service runs in the game.
+
+- [City of Boston Planning Department, Buildings with Roof Breaks](https://data.boston.gov/dataset/boston-buildings-with-roof-breaks) supplies roof outlines and heights under the [PDDL](https://opendatacommons.org/licenses/pddl/1-0/).
+- [USGS 3DEP](https://www.usgs.gov/3d-elevation-program) and [USDA NAIP through USGS](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip) supply public domain survey and imagery inputs to OpenCities.
+- [Mapzen Terrain Tiles hosted by AWS](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) provide additional terrain sources. See the [OpenCities data credits](https://github.com/william-wei-zhu/opencities/blob/8361d4a316e2835ee2ced17022f0feace73baf36/DATA-LICENSE.md).
+
 ## Player vehicle
 
 The four player EVs use [attributed CC BY 4.0 community models](dist/assets/models/ev/CREDITS.txt).
@@ -51,6 +61,8 @@ CMU's terms allow use in commercial products but not resale of the data on its o
 "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with
 funding from NSF EIA-0196217."
 
+The opening characters also ship as gzip-compressed copies under `dist/assets/models/compact/`.
+Their WebP textures use a maximum edge of 1024 pixels. The original rigs and animations are preserved.
 Full notices: `dist/assets/models/PLAYER-LICENSE.txt` and `dist/assets/models/npcs/LICENSE.txt`.
 
 ## Libraries
@@ -113,3 +125,11 @@ JPEG color maps and game materials in `dist/assets/models/street/`.
 | [Street Lamp 01](https://polyhaven.com/a/street_lamp_01) | Josh Dean | Cast iron lamp with shared day/night emitter in lamp.glb |
 | [Water Manhole Cover](https://polyhaven.com/a/water_manhole_cover) | Raunox | Recessed frame and lid in cover.glb |
 | [Worn Asphalt](https://polyhaven.com/a/worn_asphalt) | Amal Kumar | Recompressed 1K color map in materials/worn.jpg blended with Asphalt 02 on mapped roads |
+
+## Optional on-device conversations
+
+- [wllama 4.1.0](https://github.com/ngxson/wllama) by Xuan Son Nguyen, MIT. The browser module and WebAssembly binary in `dist/vendor/wllama` come from the npm package. See [license](dist/vendor/wllama/LICENCE).
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) by Georgi Gerganov and contributors, MIT, compiled into the WebAssembly runtime. See [license](dist/vendor/wllama/LLAMA-LICENSE).
+- The optional [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) model from Hugging Face is Apache-2.0 licensed. The game hosts bartowski's [Q4_K_M GGUF](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/tree/09816acd5d99df7be770d85ea30822623dab342c) as three parts in `dist/vendor/wllama/smollm2`. The browser only loads them on opt-in.
+- The 432 dialogue MP3s under `dist/assets/voices` are original scripts rendered offline with nine synthetic American English [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) voices using [MLX weights](https://huggingface.co/mlx-community/Kokoro-82M-bf16/tree/a71e4d38b236d968966a2002c4c895dbd12b1c3c). Render via `scripts/voices/render.py`.
+- Spoken AI answers use the [Kokoro quantized ONNX model and voices](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231), [kokoro-js 1.2.1](https://www.npmjs.com/package/kokoro-js/v/1.2.1), and Transformers.js 3.5.1, under [Apache-2.0](dist/vendor/kokoro/LICENSE). This copy disables remote model loads and resolves tokenizer, model and voice assets locally. The ONNX Runtime WebAssembly and loader from Transformers.js are [MIT licensed](dist/vendor/kokoro/ONNX-LICENSE).

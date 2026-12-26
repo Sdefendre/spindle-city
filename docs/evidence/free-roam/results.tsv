@@ -1,0 +1,32 @@
+trial	reference	metric	baseline	candidate	decision	evidence
+cockpit-map	7ba9681	hidden paints in 7s	31,32	0,0	keep	exterior continued painting 19,19 times
+driving	7ba9681	p50/p95 ms	8.3/9.2,8.3/9.2	8.3/9.1,8.3/9.1	check	both builds 0.24% long frames during acceleration
+startup	7ba9681	ms from navigation to cockpit	2043.5,2083.1	2197.5,2337.1	check	track the extra cold start cost in follow-up
+npc-pose	early prototype	visual inspection	additive pose drift	restored mixer pose	keep	shoulder deformation eliminated
+clothing	early prototype	visual inspection	torso clipping	covered triangles removed	keep	checked the front view on desktop and portrait
+voice-system	early prototype	speech quality	OS novelty voices	OS narrator voices	discard	both had an artificial cadence
+voice-kokoro	early prototype	MP3 footprint	OS narrator	4361928 bytes total	keep	individual lines on demand and generated speech in worker
+hello	bdb37c5	ms from approach prompt to source start	683	8	keep	5 s delay per MP3 on local Boston
+conversation	bdb37c5	ms from T to source start	5020	19	keep	same 5 s delay
+first-topic	bdb37c5	ms from click to source start	5029	308	keep	same 5 s delay
+first-walker	f4bb506	ms to finish downloading Boston starter GLB	22636	9486	keep	same 9.4 s simulated GLB delay
+player	f4bb506	ms to finish downloading player GLB	13109	9490	keep	same 9.4 s simulated GLB delay
+starter-topic	f4bb506	ms from first topic click to source start	472	24	keep	83871 extra bytes up front with sound on
+brows	f4bb506	portrait texture inspection	cutoff 0.5	cutoffs 0.25 and 0.1	discard	remaining sharp dark edges on hair
+brows	f4bb506	portrait texture inspection	cutoff 0.5	blended hair	keep	visible individual brow shapes
+speech-shape	initial trial	extreme pose inspection	height alone	separate upper and lower lip indices	keep	height alone stretched the upper lip
+initial-content	5b6ed71	Boston transfer bytes for the opening pair of characters	10453480	2870068	keep	original bones and animation, WebP textures up to 1024 px and gzip
+startup-requests	5b6ed71	completed resource entries when controls enable	92,92	6,6	keep	excludes the navigation and outstanding requests
+ready	5b6ed71	ms from navigation until walk is available	2437,2345	1594,1613	keep	10 Mbps and 50 ms latency, fresh profiles in ABBA order
+walking	5b6ed71	ms from navigation through click and playing state	3142,2815	1892,1918	keep	same paired sessions
+chat-retrieval	initial word overlap	Hey can you tell me a joke	name	joke	keep	discard broad greeting rule in favor of weighted similarity
+spoken-questions	5b6ed71	ms from initiating Ask to observing audio start	requires optional models	33,38	keep	name and coffee after walking to Avery, no model requests
+map-encoding	a5c4bae	Boston map bytes at gzip level 6	458002	269403	keep	same decoded data and ordering including 70388 path vertices
+map-codec	prototype	geometry and metadata at gzip level 5	272818	291239	discard	base64 varints cost more than five-bit text groups
+scenery-hold	compact-only trial	3 Mbps nearest actor finished ms	19358	19370	discard	six-second hold on optional scenery did not help
+desktop-hello	a5c4bae	1 Mbps ms to greeting from navigation	9927	8840	keep	talk prompt to audio 9 and 3 ms
+touch-hello	a5c4bae	1 Mbps ms to greeting from navigation	9760	8665	keep	390 x 844 touch emulation with keyboard movement
+controlled-return	a5c4bae	localhost ms to walking on two service worker visits	1711,1614	1764,1580	check	no consistent timing difference
+compact-walk	a5c4bae	1.5 Mbps ms to walking	5879,5811	5028,4880	keep	ABBA with 50 ms latency and fresh profiles
+compact-ready	a5c4bae	10 Mbps ms to controls	1638,1675	1471,1550	keep	same navigation and release builds
+compact-walk	a5c4bae	10 Mbps ms to walking	1972,2035	1798,2077	check	walking samples overlap at the higher rate

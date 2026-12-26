@@ -17,7 +17,7 @@ export const fields={
  captions:['Sound captions',['off','on']],
  contrast:['HUD contrast',['normal','high']],
 };
-export const actions={w:'Forward',a:'Left',s:'Brake / reverse',d:'Right',e:'Interact',v:'Camera',q:'Look back',m:'Map',f:'Auto drive',shift:'Sprint / boost',' ':'Hard brake'};
+export const actions={w:'Forward',a:'Left',s:'Brake / reverse',d:'Right',e:'Interact',t:'Talk',v:'Camera',q:'Look back',m:'Map',f:'Auto drive',shift:'Sprint / boost',' ':'Hard brake'};
 // Reserve C, G, H, N, P, R, arrows, Esc and F3. Conflicts swap rather than unbinding a control.
 export const keys=[...'abdefijklmoqstuvwxyz','shift',' '];
 export function bindKey(bindings,action,value){

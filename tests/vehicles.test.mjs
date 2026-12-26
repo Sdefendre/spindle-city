@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from '../dist/vendor/three.module.js';
 import {loadEV,makePlayerSuv} from '../dist/vehicles.js';
 import {finish} from '../dist/garage.js';
-import {hit,repairCost,service} from '../dist/vehicle-core.js';
+import {hit,service} from '../dist/vehicle-core.js';
 import {createPhotoCamera} from '../dist/photo.js';
 import {readFile} from 'node:fs/promises';
 
@@ -73,7 +73,7 @@ test('SUV damage dims paint and disables lamps until a garage respray',()=>{
   assert.ok(paint.color.r<white.r);
   assert.equal(tail.emissive.getHex(),0);
   for(const color of [0x237995,0xbc4435,0xf4b843,white.getHex()]){
-   service(car,repairCost,{stars:0},{});finish(car);
+   service(car,{respray:true});finish(car);
    assert.equal(paint.color.getHex(),color);
    assert.ok(tail.emissive.equals(glow));
   }

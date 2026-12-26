@@ -1,0 +1,53 @@
+{
+  "place": "us/boston",
+  "revision": "8361d4a316e2835ee2ced17022f0feace73baf36",
+  "built": "2026-12-24",
+  "bounds": [
+    -71.082,
+    42.347,
+    -71.047,
+    42.376
+  ],
+  "streets": "2026-12-26T00:22:20Z",
+  "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "sources": [
+    {
+      "name": "OpenStreetMap contributors",
+      "license": "ODbL-1.0",
+      "url": "https://www.openstreetmap.org/copyright",
+      "used": "Buildings, streets, water, parks"
+    },
+    {
+      "name": "Terrain Tiles (Mapzen, hosted by AWS)",
+      "license": "Various open licenses",
+      "url": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+      "used": "Ground heights"
+    },
+    {
+      "name": "USDA NAIP through USGS",
+      "license": "Public domain",
+      "url": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip",
+      "used": "Aerial photos"
+    },
+    {
+      "name": "US Geological Survey 3DEP",
+      "license": "Public domain",
+      "url": "https://www.usgs.gov/3d-elevation-program",
+      "used": "Building heights, ground heights and trees from the 2021 laser scan"
+    },
+    {
+      "name": "City of Boston Planning Department, Buildings with Roof Breaks",
+      "license": "PDDL-1.0",
+      "url": "https://data.boston.gov/dataset/boston-buildings-with-roof-breaks",
+      "used": "Roof outlines and heights in Boston"
+    }
+  ],
+  "tour": [
+    "Faneuil Hall",
+    "Old North Church",
+    "Massachusetts State House",
+    "USS Constitution",
+    "Trinity Church"
+  ],
+  "coverage": "Central Boston and the Charlestown Navy Yard"
+}

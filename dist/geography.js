@@ -12,11 +12,54 @@ window.createGeography=(d=>{
  let coast=d.coast.map(p=>p.slice());while(coast.length>1){let joined=false;outer:for(let i=0;i<coast.length;i++)for(let j=i+1;j<coast.length;j++){let a=coast[i],b=coast[j];const eq=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<1;if(eq(a.at(-1),b[0]))a=a.concat(b.slice(1));else if(eq(b.at(-1),a[0]))a=b.concat(a.slice(1));else if(eq(a.at(-1),b.at(-1)))a=a.concat(b.reverse().slice(1));else if(eq(a[0],b[0]))a=b.reverse().concat(a.slice(1));else continue;coast[i]=a;coast.splice(j,1);joined=true;break outer}if(!joined)break}
  const coastWater=coast.map(p=>{let a=p.slice();if(a[0][1]>a.at(-1)[1])a.reverse();a.push([-7000,a.at(-1)[1]],[-7000,a[0][1]]);return{p:a,coastPoints:p.length,path:path(a,true),box:bounds(a)}});
  const waterAll=[...water,...coastWater];const hit=document.createElement('canvas').getContext('2d');
- const buckets=new Map();for(const b of buildings){for(let x=Math.floor(b.box.x/128);x<=Math.floor(b.box.r/128);x++)for(let y=Math.floor(b.box.y/128);y<=Math.floor(b.box.b/128);y++){let k=x+','+y;if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(b)}}
+ const cols=Math.ceil(W/128),rows=Math.ceil(H/128),buckets=new Array(cols*rows);
+ for(const b of buildings){
+  for(let y=Math.max(0,Math.floor(b.box.y/128));y<rows&&y<=b.box.b/128;y++){
+   for(let x=Math.max(0,Math.floor(b.box.x/128));x<cols&&x<=b.box.r/128;x++){
+    (buckets[y*cols+x]??=[]).push(b);
+   }
+  }
+ }
+ // A water polygon can have thousands of vertices. Its fill is constant in
+ // cells untouched by any boundary. Mark even the implicit closing segment
+ // and allow for Canvas rounding coordinates to floats on cell boundaries.
+ const cell=16,pad=.01,waterCols=Math.ceil(W/cell),waterRows=Math.ceil(H/cell);
+ const waterCells=new Uint8Array(waterCols*waterRows),shore=1,dry=2,wet=3;
+ for(const {p} of waterAll){
+  for(let i=0,j=p.length-1;i<p.length;j=i++){
+   const [ax,ay]=p[j],[bx,by]=p[i];
+   const left=Math.max(0,Math.floor((Math.min(ax,bx)-pad)/cell));
+   const right=Math.min(waterCols-1,Math.floor((Math.max(ax,bx)+pad)/cell));
+   const top=Math.max(0,Math.floor((Math.min(ay,by)-pad)/cell));
+   const bottom=Math.min(waterRows-1,Math.floor((Math.max(ay,by)+pad)/cell));
+   for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++)waterCells[y*waterCols+x]=shore;
+  }
+ }
+ function inWater(x,y){
+  const i=Math.floor(y/cell)*waterCols+Math.floor(x/cell),state=waterCells[i];
+  if(state===dry||state===wet)return state===wet;
+  const inside=waterAll.some(w=>x>=w.box.x&&x<=w.box.r&&y>=w.box.y&&y<=w.box.b&&hit.isPointInPath(w.path,x,y));
+  if(state!==shore)waterCells[i]=inside?wet:dry;
+  return inside;
+ }
+ const tunnels=roads.filter(r=>r.tunnel!=='no'),bridges=roads.filter(r=>r.bridge!=='no');
  const visible=(o,v)=>!v||o.box.r>v.x&&o.box.x<v.r&&o.box.b>v.y&&o.box.y<v.b;
  function distance(x,y,r){let best={distance:Infinity};for(let i=1;i<r.p.length;i++){let a=r.p[i-1],b=r.p[i],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1))),px=a[0]+dx*t,py=a[1]+dy*t,dist=Math.hypot(px-x,py-y);if(dist<best.distance)best={distance:dist,x:px,y:py,angle:Math.atan2(dy,dx),r}}return best}
  function nearestRoad(x,y,drive=false,named=false){let best={distance:Infinity};for(const r of roads){if(drive&&!r.drive||named&&!r.name)continue;if(x<r.box.x-best.distance||x>r.box.r+best.distance||y<r.box.y-best.distance||y>r.box.b+best.distance)continue;let v=distance(x,y,r);if(v.distance<best.distance)best=v}return best}
- function blocked(x,y){if(x<20||y<20||x>W-20||y>H-20)return true;const bs=buckets.get(Math.floor(x/128)+','+Math.floor(y/128))||[];if(bs.some(b=>hit.isPointInPath(b.path,x,y))&&!roads.some(r=>r.tunnel!=='no'&&distance(x,y,r).distance<r.width/2))return true;if(waterAll.some(w=>x>=w.box.x&&x<=w.box.r&&y>=w.box.y&&y<=w.box.b&&hit.isPointInPath(w.path,x,y))){return !roads.some(r=>r.bridge!=='no'&&x>r.box.x-30&&x<r.box.r+30&&y>r.box.y-30&&y<r.box.b+30&&distance(x,y,r).distance<r.width/2+3)}return false}
+ function blocked(x,y){
+  if(x<20||y<20||x>W-20||y>H-20)return true;
+  const nearby=buckets[Math.floor(y/128)*cols+Math.floor(x/128)];
+  if(nearby)for(const b of nearby){
+   const box=b.box;
+   if(x<box.x-pad||x>box.r+pad||y<box.y-pad||y>box.b+pad)continue;
+   if(hit.isPointInPath(b.path,x,y)){
+    if(!tunnels.some(r=>distance(x,y,r).distance<r.width/2))return true;
+    break;
+   }
+  }
+  // Bridge clearance varies inside a cell, so only cache the water fill.
+  return inWater(x,y)&&!bridges.some(r=>x>r.box.x-30&&x<r.box.r+30&&y>r.box.y-30&&y<r.box.b+30&&distance(x,y,r).distance<r.width/2+3);
+ }
  function safePoint(x,y){if(!blocked(x,y))return{x,y};let r=nearestRoad(x,y);if(!blocked(r.x,r.y))return{x:r.x,y:r.y};for(let rad=10;rad<200;rad+=10)for(let a=0;a<6.3;a+=.4){let px=x+Math.cos(a)*rad,py=y+Math.sin(a)*rad;if(!blocked(px,py))return{x:px,y:py}}return{x,y}}
  function draw(c,v=null,detail=true){c.fillStyle='#829078';c.fillRect(v?v.x:0,v?v.y:0,v?v.r-v.x:W,v?v.b-v.y:H);for(const a of areas){if(!visible(a,v))continue;c.fillStyle=a.type==='pitch'?'#62825c':'#52794f';c.fill(a.path);if(detail){c.strokeStyle='#9cab7a';c.lineWidth=2;c.stroke(a.path)}}for(const w of waterAll){if(!visible(w,v))continue;c.fillStyle='#366e71';c.fill(w.path);c.strokeStyle='#a6b39a';c.lineWidth=4;c.stroke(w.path)}for(const s of streams){if(!visible(s,v)||s.tunnel!=='no')continue;c.strokeStyle='#397772';c.lineWidth=s.type==='river'?13:7;c.stroke(s.path)}
  for(const r of roads){if(!visible(r,v))continue;c.lineCap='round';c.lineJoin='round';c.strokeStyle=r.bridge!=='no'?'#c4bca2':'#b4b19e';c.lineWidth=r.width+(r.drive?9:3);c.stroke(r.path)}
@@ -28,4 +71,5 @@ window.createGeography=(d=>{
  function routePoint(route,t){const p=route.p;let total=0;const lens=[];for(let i=1;i<p.length;i++){let l=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);lens.push(l);total+=l}let dist=((t%total)+total)%total;for(let i=0;i<lens.length;i++){if(dist<=lens[i]){let f=dist/(lens[i]||1),a=p[i],b=p[i+1],angle=Math.atan2(b[1]-a[1],b[0]-a[0]);return{x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,angle}}dist-=lens[i]}return{x:p[0][0],y:p[0][1],angle:0}}
  return{W,H,roads,buildings,areas,waterAll,streams,draw,map,blocked,safePoint,nearestRoad,routePoint,driving,data:d};
 });
-window.Geo=window.createGeography(window.CITY_DATA);
+// Some callers preload a map. The game normally waits for the selected city.
+if(window.CITY_DATA)window.Geo=window.createGeography(window.CITY_DATA);

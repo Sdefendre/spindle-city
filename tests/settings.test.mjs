@@ -259,7 +259,7 @@ test('remapped controls round trip, swap conflicts and preserve reserved shortcu
 test('partial or damaged keyboard saves keep independent valid bindings',()=>{
  const read=bindings=>loadSettings({getItem:()=>JSON.stringify({bindings})}).bindings;
  const base=loadSettings(null).bindings;
- assert.deepEqual(read({w:'i',a:'n',m:7,q:'t'}),{...base,w:'i',q:'t'});
+ assert.deepEqual(read({w:'i',a:'n',m:7,q:'t'}),{...base,w:'i',q:'t',t:'q'});
  assert.deepEqual(read({w:'s',s:'s',v:'j'}),{...base,v:'j'});
  assert.deepEqual(read({a:'i',w:'i',d:'l'}),{...base,w:'i',d:'l'});
  assert.deepEqual(read({w:'s',s:null}),{...base,w:'s',s:'w'});
@@ -288,4 +288,15 @@ test('directional captions prioritize audible sirens and follow the camera',()=>
 });
 test('speed units use magnitude including reverse',()=>{
  assert.equal(speedValue(-10,'km/h'),36);assert.equal(speedValue(10,'mph'),22);
+});
+
+test('Talk has a default key and honors a previous remap of T',()=>{
+ const defaults=restoreBindings();
+ assert.equal(mappedKey(defaults,'T'),'t');
+ const saved=restoreBindings({w:'t'});
+ assert.equal(mappedKey(saved,'t'),'w');
+ assert.equal(mappedKey(saved,'w'),'t');
+ const next=bindKey(defaults,'t','u');
+ assert.equal(mappedKey(next,'u'),'t');
+ assert.equal(mappedKey(next,'t'),'');
 });

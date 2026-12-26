@@ -1,6 +1,6 @@
 # Spindle City
 
-**An open-source browser game about walking, driving and getting to know two real New England cities.**
+**An open-source browser game about walking, driving and getting to know three Massachusetts cities.**
 
 [Play it now](https://sdefendre.github.io/spindle-city/) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Credits](CREDITS.md) · [Issues](https://github.com/Sdefendre/spindle-city/issues)
 
@@ -8,9 +8,19 @@
 
 ![Spindle City at night: a brick street lit by streetlights, HUD hidden](docs/evidence/night-lights/after/desktop.png)
 
-Spindle City is a static Three.js game set on real OpenStreetMap streets in Fall River and New Bedford, Massachusetts. Walk the sidewalks, choose one of four EVs, drive the mapped roads, follow a GPS route, run courier jobs and watch the city go from daylight to streetlights. There is no build step, no bundler and no server: `dist/` is the source, and any static file host can serve it.
+Spindle City is a static Three.js game set on real OpenStreetMap streets in Fall River, New Bedford and Boston, Massachusetts. Walk the sidewalks, choose one of four EVs, drive the mapped roads, follow a GPS route, meet locals and watch the city go from daylight to streetlights. Any static file host can serve `dist/` directly. The Pages workflow also bundles the initial game modules to reduce startup requests.
 
-The Fall River play space is branded **Spindle City** and New Bedford is **Harbor City**. Both are original game worlds assembled from public map data, not ports or recreations of an existing game.
+Fall River is **Spindle City**, New Bedford is **Harbor City** and Boston is **Hub City**. Each destination has its own map, residents and discoveries.
+
+### Boston and the city passport
+
+Select **Choose a different city → Boston** on the start screen or open the game with `?city=boston`. Drive from Beacon Hill to the North End or across the river to the Charlestown Navy Yard. In the map, choose a GPS destination or use **Explore landmarks** to jump to a viewing spot with your car parked nearby.
+
+Visit the five designated stops in a city to earn its passport stamp. Boston follows the [OpenCities tour](https://github.com/william-wei-zhu/opencities/blob/8361d4a316e2835ee2ced17022f0feace73baf36/places/us/boston/place.json) through Faneuil Hall, Old North Church, Massachusetts State House, USS Constitution and Trinity Church, in any order. Boston City Hall and Custom House Tower bring the full discovery count to seven. Existing discoveries in the original two cities count toward their stamps. Resetting exploration clears the current city's stamp and discoveries.
+
+[Watch a Boston drive and tour](docs/evidence/opencities/boston.mp4) · [See the street map](docs/evidence/opencities/after/map-desktop.png)
+
+Boston uses a bounded extract. Building footprints, roof sections, park trees, waterways and elevation come from OpenCities. Road names, junctions and one-way directions come from OpenStreetMap. The renderer simplifies roofs and façades, omits underground roads and keeps the driving surface flat.
 
 ![Model Y, Model 3, Model X and Cybertruck](docs/evidence/realism/lineup.jpg)
 
@@ -19,28 +29,28 @@ The Fall River play space is branded **Spindle City** and New Bedford is **Harbo
 This is a playable prototype, not a finished game. What is missing is listed in the [roadmap](ROADMAP.md) rather than implied away:
 
 - Signal timing is procedural, not live municipal data. Ambient traffic uses directed lanes and yields at junctions. Auto drive previews distance and estimated time, shows upcoming turns and slows before bends. For landmarks off the road network it shows the remaining distance from a nearby road stop. It follows a road graph but does not model signal phases or turn restrictions.
-- Vehicle damage lasts for the current session. Cash, mission progress and time-trial records are saved locally per city.
+- Vehicle damage lasts for the current session. Repairs are free. Discovery and clock saves are local to each city.
 - Buildings are exterior-only; there are no interiors.
-- No frame rate or device performance is claimed anywhere in this repo. Measure it yourself with `?lights=off` and the quality presets.
+- Performance varies by device. See the [experiment log](docs/evidence/free-roam/program.md) to run the Boston comparison.
 - The controller mapping has unit tests but has not been checked against physical hardware in this repo.
 
 ## Features
 
 | Area | What works today |
 | --- | --- |
-| Two cities | Fall River and New Bedford, each a separate bounded OSM extract with streets, footprints, parks, coastline and water. Switching cities reloads the map and keeps separate discovery saves. |
+| Three cities | Fall River, New Bedford and Boston, each a separate bounded map with streets, footprints, parks, coastline and water. Switching cities reloads the map and keeps separate discovery saves. |
 | On foot | Third- and first-person walking, camera-relative movement, sprint, drag or arrow-key look, wheel zoom, building/water/prop collisions. |
 | Driving | Enter and exit the car, fixed-step bicycle model with swept-box collision, 27 m/s on highways and 18 m/s elsewhere, hard brake, reverse, boost with a recharge meter. |
 | Car feel | Speed-linked chase camera and FOV, body roll and pitch, brake and reverse lights, impact shake, all disabled under `prefers-reduced-motion`. |
-| Traffic | Cars turn, queue at signals, stop for walkers and honk when blocked. Walkers wait at curbs and run from speeding vehicles and pursuits. |
+| Traffic | Cars turn, queue at signals, stop for walkers and honk when blocked. Walkers wait at curbs and run from speeding vehicles. |
 | Pedestrians | Sidewalk crowds with recycling around the player, plus cannon-es knock-down physics and up to seven nearby animated models from tevy and MakeHuman. |
 | Navigation | Minimap, full driving display, seven landmarks per city, discovery progress saved locally, highway access buttons, auto drive over a directed road graph. |
-| Courier jobs | Pick up at an orange beacon, deliver to a green one before the timer ends, get paid, keep the cash in local storage. |
+| Conversations | Locals greet you on approach. Type a question or pick a topic immediately. Open-ended generation is optional. |
 | Weather | Clear, overcast, evening rain and morning fog follow the game clock. Fully wet roads reduce braking force by 20%, including reverse-key braking. Leave extra stopping distance until the road dries. Force a front with `?weather=clear`, `overcast`, `rain` or `fog`. |
 | Time of day | A 20-minute game day, `N` skips three hours, night streetlights run as a deferred screen-space pass (`?lights=off` to compare). |
 | Input | Keyboard, touch (stick, pedals, gear, boost, run, interact) and W3C standard gamepads. |
 | Presentation | Quality presets (auto / high / balanced / mobile), contact AO, optics pass, filmic tonemapping, `C` for a HUD-free cinematic view. |
-| Install | Web manifest and service worker for an installable Home Screen app. The shell is cached; models, maps and audio are not, so it is not fully offline. |
+| Install | Web manifest and service worker for an installable Home Screen app. The shell and a limited set of assets are cached. Full offline play is unavailable. |
 
 More screenshots and clips live in [`docs/evidence/`](docs/evidence/).
 
@@ -56,6 +66,7 @@ More screenshots and clips live in [`docs/evidence/`](docs/evidence/).
 | `Shift` | sprint | boost while the meter lasts |
 | `Space` | — | hard brake; steer at speed to slide |
 | `E` | get into the nearby car, inspect a landmark | step out |
+| `T` | talk to the nearest local | — |
 | `V` | third person ↔ first person | chase camera ↔ cockpit |
 | `Q` (hold) | | look back |
 | `M` | open or close the map | open or close the map |
@@ -108,9 +119,10 @@ Any stick or trigger input cancels auto drive. After a connect, reconnect, overl
 | Layer | What is used |
 | --- | --- |
 | Renderer | Three.js r180, vendored in `dist/vendor/` (MIT), with GLTFLoader, HDRLoader and RGBELoader |
+| Local speech and chat | Kokoro-82M, kokoro-js 1.2.1 + ONNX Runtime, SmolLM2-135M-Instruct and wllama 4.1.0. See [notices](CREDITS.md#optional-on-device-conversations). |
 | Physics | cannon-es, vendored in `dist/vendor/` (MIT), for pedestrian knock-downs |
-| Map data | OpenStreetMap, ODbL, prepared offline by `scripts/prepare-map.py` into compact JS assets |
-| App code | Plain ES modules and Canvas 2D. No bundler, no package.json, no framework |
+| Map data | OpenStreetMap and OpenCities, prepared offline as local ODbL map assets |
+| App code | Plain ES modules and Canvas 2D. Pages uses esbuild 0.28.2 at publication time only. |
 | Audio | WebAudio synthesis for the car and road, plus licensed clips on the deployed site |
 | PWA | `manifest.webmanifest` and a hand-written service worker |
 | Tests | The Node.js built-in test runner (`node:test`) |
@@ -125,6 +137,8 @@ Everything runs client-side. There is no backend, no account and no telemetry.
 | --- | --- |
 | `entry3d.js` | Boot: loads the selected city's map script, builds `Geo`, imports the game. |
 | `cities.js` | Per-city config: map asset, spawn, landmarks, highway access, branding. |
+| `passport.js` | Destination picker, city stamps and per-city discovery records. |
+| `opencities.js` | Renders the imported building sections, tiled façades and Boston landmarks in the city's existing geometry batches. |
 | `geography.js` | `Geo`: parses map data, road and landmark lookup, `blocked()` polygon tests. |
 | `play3d.js` | Main loop and glue: input, camera, character, car enter/exit, HUD, map, pause. |
 | `city3d.js` | Builds the 3D city (terrain, roads, buildings, water, lamps, sky); re-exports Three. |
@@ -138,7 +152,7 @@ Everything runs client-side. There is no backend, no account and no telemetry.
 | `pedestrians.js` | Sidewalk crowd routing, recycling and visibility. |
 | `pedestrian-physics.js` | cannon-es ragdoll-style knock-down physics for pedestrians. |
 | `vehicles.js`, `ev-selector.js` | Player EV loading, wheel animation, runtime materials and selection. |
-| `cockpit.js` | First-person dashboard, steering wheel and centre display. |
+| `cockpit.js`, `cockpit-*.js` | Driver camera, cabin, wheel, mirrors and instruments. |
 | `preferences.js` | Sound and graphics preferences, including migration from earlier saves. |
 | `driving-view.js` | Canvas minimap and driving display with roads, actors and the active route. |
 | `route-planner.js` | Directed road graph and route search that honours OSM `oneway` tags. |
@@ -147,55 +161,34 @@ Everything runs client-side. There is no backend, no account and no telemetry.
 | `drive-feel.js` | Chase camera, FOV, body roll, brake lights and impact shake. |
 | `traffic.js`, `lanes.js`, `traffic-core.js`, `signals.js` | Directed lane following, signals, crossings and yielding. Ambient budgets (cars / walkers / signal heads): high 45 / 24 / 40, balanced 28 / 16 / 24, mobile 16 / 10 / 12. Auto selects mobile on coarse pointers and high otherwise. Parked and police vehicles are separate. |
 | `presentation.js` | Post pass: MSAA, contact AO, optics, tonemapping, vignette and the night lamp pass. |
-| `extras.js` | Day/night cycle, GPS ribbon, courier jobs, cash and the time skip. |
+| `extras.js` | Day/night cycle, GPS ribbon, map pins and the time skip. |
+| `encounters.js`, `conversation*.js`, `npc-voice.js`, `npc-brain.js` | Proximity, dialogue, speech and optional local inference. |
 | `audio.js` | WebAudio synthesis and licensed clips, one context, bounded voices. |
 | `gamepad.js` | DOM-free W3C standard gamepad state machine, covered by the unit tests. |
 | `game.js` | Legacy 2D map prototype. Not loaded by `index.html`. |
-| `app.js` | PWA shell: update prompt and background pausing. |
+| `app.js` | Checks for updates, applies them at the title screen and pauses the game in the background. |
 | `sw.js` | Service worker shell and asset cache. Bump `VERSION` when shipped files change. |
 | `style.css` | HUD, overlays, responsive and touch layout. |
 
 Two conventions matter when contributing. Large, dense modules (`play3d.js` in particular) are shared by parallel work, so new features go in new modules and hook in through the context object at the bottom of `play3d.js`, the way `extras.js` does. And `dist/` is shipped as-is, so the service worker version must be bumped whenever a cached file changes.
 
-## Street jobs and repairs
+### Game updates
 
-Open **Driving display** (M or the controller map button) while driving. In **Street jobs**, pick a job or stop the current one. Use the same map controls with touch, keyboard or D-pad and confirm. The GPS ribbon and map show the next target. Exiting the car, wrecking it, getting busted or using travel shortcuts ends a street job.
+When online, the game checks for a new release at launch, every five minutes while visible, and on returning to the game or reconnecting if at least a minute has passed since the last check. The title screen reloads automatically when a new worker takes control. If you have already started playing, you can finish your session and get the update next launch, or choose **Pause → Reload now** to return to the title screen. Saved progress and settings stay on the device.
 
-- **Taxi fare**: stop beside the passenger and again at drop-off. The meter starts at pickup. Distance sets the base fare; faster trips and less damage earn a bigger tip.
-- **Time trial**: drive through the start gate, then clear the numbered sequence of checkpoints. The map lists your five fastest runs for the city. The approach to the gate does not count.
-- **Fragile freight**: deliver ceramics before the clock expires. Every five points of damage take another second off the clock.
-- **Getaway**: start with at least two stars, lose the heat and reach the garage.
+The service worker asks the server to validate page and code requests even when the browser has a recent copy. Cached files provide an offline fallback, but a complete offline game still depends on which maps and assets have loaded.
 
-Step out and enter a civilian compact, pickup, cargo van or sports coupe for different steering, acceleration and speed. Impacts wear down the car. At zero health, switch cars or request roadside service on the map. The green **+** marks the garage. Use **Route to garage**, then open the map there to repair and respray for $75. Repairing damage while police are searching removes one star, once per visit with a 12-second cooldown. Roadside service and Getaway never lower heat.
+## Free roam
 
-## Missions and waypoints
+Choose **Start on foot** and walk toward the person ahead. They greet you when you get close. Press **T** or tap their name to talk. Use the topic buttons for immediate replies and **Walk away** or **Esc** to leave. Speech follows the sound switch and master level. Kokoro voices are streamed as small, pre-rendered MP3s. Subtitles work without audio.
 
-Three starter missions and an optional relay run in both cities, each starting at a gold beacon on the road beside a mapped landmark (`places`). Drive or walk into one and press **E**, **A** on a controller, or tap **Start mission**. Only the first is open at the start; passing one unlocks the next.
+**Quick chat** is ready when the conversation opens. A small in-game classifier matches words, word pairs and letter sequences to example questions. Try asking a local their name, what they do for fun or where to get coffee. The resident answers from their recorded lines. Questions outside the supported topics can get a fallback reply.
 
-- **Morning Edition** (timed delivery): collect a bundle at one landmark and deliver it across downtown. The clock starts at pickup, and leaving the car for more than 12 s fails it.
-- **Harbor Lights** (checkpoint drive): drive a timed run of up to ten checkpoints along a planned waterfront road route.
-- **Field Notes** (on-foot scouting): walk to landmarks, hold still for 1.5 s to take each photo, then get into any car.
+**Open-ended AI** generates new answers on this device. The first use downloads roughly 116 MB for chat, including a pinned four-bit [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) and a WebAssembly runtime. With sound on, another 116 MB loads the same Kokoro speech model to read new replies in a worker. You can keep typing questions and hear quick replies during the download. Opt in each session to start these models. If you started with sound off, you can keep chatting by text after unmuting. Choose **AI voice** to download speech for generated replies. The browser caches weights when storage allows. Inference runs on your device and uses the current conversation's last exchange. Closing a conversation clears its history. Small models can repeat themselves or invent details. For directions use the map.
 
-- **Spindle to Bay** in Fall River and **Salt & Cobbles** in New Bedford combine a checkpoint drive, an on-foot survey and a timed delivery.
+Walk up to a civilian car and press **E** or tap **DRIVE**. Step out the same way. You can switch among compacts, pickups, cargo vans, sports coupes and the four EVs. Use **V** for a driver's view. Repair or respray for free. There are no jobs, timers, fares or police chases.
 
-Street jobs track personal bests separately in each city. Improving a record pays the difference in pace bonuses. Auto drive cancels a street job. Existing top-five trial times carry over.
-
-Rules live in `dist/mission-core.js`. It is pure and has no DOM, so `tests/missions.test.mjs` covers it: objective progression, the timer and abandon fail paths, the reward being paid once, unlocks, and the save round trip. The starter missions are data in `dist/mission-data.js`. Their timers come from route length: deliveries allow 6.5 m/s plus 30 s, checkpoint runs 8.5 m/s plus 25 s, against an 18 m/s city top speed. `dist/missions.js` adds the world markers, the objective HUD (hidden in C cinematic mode), pass/fail banners with retry, and synthesized sound cues.
-
-Cash is the same wallet courier jobs use in `extras.js`. Courier jobs pause while a mission is active. The active objective drives the GPS ribbon. Clicking or tapping the full map in street view sets a custom waypoint, snapped to the nearest drivable road. It shows on the minimap, the full map, as a violet 3D pillar and on the GPS route. Click the pin or use **Clear waypoint** to remove it.
-
-Progress is saved per city in `localStorage` under `spindle-missions-v1:<city>`. The pause menu shows a summary and offers **Abandon mission** and **Reset mission progress** (two taps; this also clears cash).
-
-## Wanted level and police pursuit
-
-`dist/wanted.js` adds an original heat system (0–5 stars) and police pursuit; the pure rules live in `dist/wanted-core.js` (tested by `tests/wanted-core.test.mjs`).
-
-- **Heat**: knocking down a pedestrian, hard crashes into traffic, ramming a police cruiser and speeding in view of police raise heat. Right after an offence police know where you are; once they lose line of sight (stars blink, `SEARCHING`) heat cools after a few seconds and you **evade** (small cash reward from two stars).
-- **Police**: procedural white/navy cruisers with generic `POLICE` text and an emissive red/blue lightbar (plus a cheap glow sprite, larger at night). They spawn off-screen on nearby roads, follow the road graph (route refresh about every second), seek directly when close, avoid traffic, reverse out when wedged and box you in. From three stars a cruiser may block the road ahead. Officers step out beside a stopped player.
-- **Busted**: stay stopped beside police for three seconds and you are released at a precinct near the closest landmark, minus 10–20% of your cash.
-- **Caps** per graphics preset: up to 3 cruisers on mobile, 4 balanced, 6 high. Pursuit freezes while paused or on the map; the stars hide in cinematic mode (C).
-- **Siren**: WebAudio-synthesised wail/yelp, louder with distance to the nearest cruiser, silent when sound is off.
-- **Debug**: `?wanted=3` starts at a given level; `window.spindleWanted` exposes state for testing.
+Open **M** and switch to **Street map** to drop a waypoint. Clear it by selecting the pin or **Clear waypoint**. **G** cycles through landmarks. Older discovery and clock data carry over. Retired job and wallet saves are left untouched.
 
 ## Run locally
 
@@ -209,19 +202,35 @@ python3 -m http.server 8000 -d dist
 
 Then open the printed URL (for example <http://localhost:3000> or <http://localhost:8000>). Append `?lights=off` to disable the night streetlight pass when comparing performance.
 
+### Regenerate the Boston map
+
+The game ships with the generated [Boston map](dist/assets/boston-map.js). At publication,
+[`boston.mjs`](scripts/release/boston.mjs) converts paths to signed coordinate differences in
+tenths of a map unit. The browser reconstructs the same points, in order, before building the city.
+The original script remains available to local servers and as a fallback for old Pages links.
+
+To rebuild the source map, use Python 3.9+, Shapely 2 with GEOS 3.10+ and curl. Run these commands from the project root in a Python environment with Shapely installed.
+
+```sh
+python3 scripts/prepare-opencities.py --fetch
+node --test tests/passport.test.mjs tests/boston-routes.test.mjs tests/free-roam.test.mjs tests/conversation.test.mjs
+```
+
+The importer pins the OpenCities revision and fetches current street geometry from Overpass. Omit `--fetch` to reuse the inputs in `data/opencities/boston/`. Street IDs can change when roads are remapped. Check the [source record](dist/assets/boston-map-source.json), the tour approaches and the activity routes before shipping a refresh.
+
 ## Tests
 
 ```sh
 node --test tests/*.mjs
 ```
 
-Run the suite with Node.js 22. It uses Node’s built-in test runner without an install step. Coverage includes driving and collisions, traffic, pedestrians, controller input, missions and wanted levels, audio and radio, weather and the sky, photo mode, and settings.
+Run the suite with Node.js 22. It uses Node’s built-in test runner without an install step. Coverage includes driving and collisions, traffic, pedestrians, controller input, encounters, conversations and speech, audio and radio, weather and the sky, photo mode, and settings.
 
 [CI](.github/workflows/ci.yml) syntax-checks the shipped modules and test files before running the unit suite on pull requests and pushes to `main`.
 
 ## Roadmap
 
-The current game includes starter missions, police pursuit, audio and radio, weather, photo mode, and side activities. Use the roadmap for the remaining work and acceptance criteria.
+The current focus is free exploration, responsive controls and conversations. Use the roadmap for the remaining work and acceptance criteria.
 
 The full, honest list with acceptance criteria lives in [ROADMAP.md](ROADMAP.md) and as GitHub issues labelled [`roadmap`](https://github.com/Sdefendre/spindle-city/issues?q=is%3Aissue+label%3Aroadmap). Issues marked `good first issue` are genuinely small and self-contained.
 
@@ -232,6 +241,7 @@ Full details, including per-file sources, are in [CREDITS.md](CREDITS.md), `dist
 | Asset or data | Source | License |
 | --- | --- | --- |
 | Map geometry, roads, buildings, water, parks | © OpenStreetMap contributors | ODbL 1.0 |
+| Boston scene and elevation | [OpenCities and its data contributors](CREDITS.md#map-data) | ODbL 1.0 |
 | Brick, asphalt, concrete and sidewalk textures; sunset HDR | Poly Haven | CC0 |
 | EV exterior models | [Sketchfab community artists](dist/assets/models/ev/CREDITS.txt) | CC BY 4.0 |
 | Cockpit | Original Three.js geometry | MIT |
@@ -251,7 +261,7 @@ Long-form development history, including what was validated in each graphics pas
 
 ### Terrain and navigation
 
-Open the map with **M** and select **Street map** to see shaded relief and your estimated elevation. Choose a destination while driving to preview the terrain profile from your position to the destination. The profile uses feet with mph and metres with km/h. The driving visualization also projects streets and traffic relative to the ground under the car. Elevation is approximate and does not change vehicle handling or collisions. Both cities use local USGS grids and fall back to a flat map if the data is unavailable.
+Open the map with **M** and select **Street map** to see shaded relief and your estimated elevation. Choose a destination while driving to preview the terrain profile from your position to the destination. The profile uses feet with mph and metres with km/h. The driving visualization also projects streets and traffic relative to the ground under the car. Elevation is approximate and does not change vehicle handling or collisions. Fall River and New Bedford use local USGS grids. Boston uses a resampled OpenCities grid. Navigation falls back to a flat map if elevation is unavailable.
 
 ### Choosing an electric vehicle
 
@@ -259,8 +269,13 @@ Choose Model Y, Model 3, Model X or Cybertruck on the welcome screen. During
 a drive, use the model dropdown beside the speedometer to swap your personal
 EV. The selection persists across cities on this device when browser storage
 is available. Damage, paint and driving state stay with your existing car.
-The four imported bodies share one gameplay footprint, cockpit and EV handling
-model. Civilian cars keep their own controls and characteristics.
+The four EVs share a gameplay footprint and handling model. Their first-person
+interiors are original interpretations of each car. Model Y has wood trim,
+Model 3 has a woven dash, Model X has an open yoke and instrument cluster,
+and Cybertruck has a faceted dash and squared wheel. Civilian interiors vary
+by body class. Drag to look around, hold **Q** for a clear view behind you
+or press **C** to hide the HUD. Both side mirrors and the rearview mirror
+sample one wide rear camera at a lower refresh rate than the windshield.
 
 ### Rebuilding the Blender assets
 
@@ -280,5 +295,5 @@ done
 The first two scripts use Cycles for storefront and foliage textures. For
 vehicles, supply the credited source GLBs named by their Sketchfab UID in
 the originals folder. The converter exports scaled, simplified meshes to
-`dist/assets/models/ev/`. The game loads the selected model on demand.
+`dist/assets/models/ev/`. You can drive while the selected exterior streams in. The loaded mesh replaces a temporary body without moving the car.
 See [vehicle sources and changes](dist/assets/models/ev/CREDITS.txt).

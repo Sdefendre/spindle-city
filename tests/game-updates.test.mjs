@@ -1,0 +1,163 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+
+const script=name=>readFileSync(new URL('../dist/'+name,import.meta.url),'utf8');
+const scope='https://game.example/spindle-city/';
+
+function worker({offline=false}={}){
+ const requests=[],cache=new Map(),events={};
+ const self={registration:{scope},addEventListener:(name,fn)=>events[name]=fn};
+ const caches={
+  open:async()=>({put:(key,value)=>cache.set(key,value)}),
+  match:async(key,{cacheName})=>cacheName.includes('shell-')?cache.get(key):undefined,
+ };
+ const fetch=async(request,options)=>{
+  requests.push([request.url,options?.cache??request.cache]);
+  if(offline)throw new Error('Offline');
+  return {status:200,type:'basic',clone:()=>({url:request.url})};
+ };
+ runInNewContext(script('sw.js'),{self,caches,location:new URL(scope),URL,fetch});
+ async function load(path,options={}){
+  const request={url:new URL(path,scope).href,headers:new Headers(),method:'GET',cache:'default',...options};
+  const tasks=[];
+  let response;
+  events.fetch({request,respondWith:p=>response=p,waitUntil:p=>tasks.push(p)});
+  const result=await response;
+  await Promise.all(tasks);
+  return result;
+ }
+ return {load,requests,cache};
+}
+
+test('ordinary navigation and code requests revalidate the HTTP cache, including non-precached scripts',async()=>{
+ const {load,requests,cache}=worker();
+ await load('?lights=off',{mode:'navigate'});
+ for(const file of ['geography.js','route-planner.js','style.css','manifest.webmanifest'])await load(file);
+ assert.deepEqual(requests.map(([,mode])=>mode),Array(5).fill('no-cache'));
+ assert.ok(cache.has(scope+'index.html'));
+ assert.ok(cache.has(scope+'route-planner.js'));
+ await load('app.js',{cache:'reload'});
+ assert.equal(requests.at(-1)[1],'reload');
+});
+
+test('offline fallback serves cached pages and code, and leaves range and out-of-scope requests alone',async()=>{
+ const {load,cache,requests}=worker({offline:true});
+ cache.set(scope+'index.html','title');
+ cache.set(scope+'geography.js','map');
+ assert.equal(await load('?lights=off',{mode:'navigate'}),'title');
+ assert.equal(await load('geography.js'),'map');
+ await assert.rejects(load('missing.js'),/Offline/);
+ await load('assets/radio.m4a',{headers:new Headers({Range:'bytes=0-100'})});
+ await load('../outside.js');
+ await load('https://other.example/app.js');
+ assert.equal(requests.length,3);
+});
+
+async function game({controlled=true,waiting=false}={}){
+ const sw=new EventTarget(),reg=new EventTarget(),page=new EventTarget(),document=new EventTarget();
+ const events=[],buttons=[],timers=[];
+ let playing=false,now=0;
+ const replacement={postMessage:message=>events.push(message.type)};
+ sw.controller=controlled?{}:null;
+ sw.register=async()=>reg;
+ if(waiting)reg.waiting=replacement;
+ reg.update=async()=>events.push('check');
+ document.body={classList:{contains:name=>name==='playing'&&playing}};
+ document.getElementById=id=>id==='settingsControls'?{prepend:note=>buttons.push(note.button)}:null;
+ document.querySelector=()=>buttons[0];
+ document.createElement=()=>({setAttribute(){},append(button){this.button=button}});
+ document.addEventListener('app-pausing',()=>events.push('pause'));
+ runInNewContext(script('app.js'),{
+  navigator:{serviceWorker:sw},document,Event,addEventListener:page.addEventListener.bind(page),
+  location:{reload:()=>events.push('reload')},Date:{now:()=>now},
+  setTimeout:fn=>timers.push(fn),setInterval:fn=>timers.push(fn),
+ });
+ page.dispatchEvent(new Event('load'));
+ await new Promise(resolve=>setImmediate(resolve));
+ return {events,buttons,timers,document,start(){playing=true},advance(ms){now+=ms},
+  install(){
+   const worker=reg.installing=new EventTarget();
+   reg.dispatchEvent(new Event('updatefound'));
+   reg.waiting=worker;worker.postMessage=replacement.postMessage;
+   worker.state='installed';worker.dispatchEvent(new Event('statechange'));
+  },
+  activate(){
+   sw.controller=reg.waiting??replacement;reg.waiting=null;
+   sw.dispatchEvent(new Event('controllerchange'));
+  },
+ };
+}
+
+test('first install never reloads, then a release at the title screen activates and reloads once',async()=>{
+ const g=await game({controlled:false});
+ g.install();g.activate();
+ assert.deepEqual(g.events,[]);
+ g.install();
+ assert.deepEqual(g.events,['ACTIVATE_UPDATE']);
+ g.activate();g.activate();
+ assert.deepEqual(g.events,['ACTIVATE_UPDATE','reload']);
+ assert.equal(g.buttons.length,0);
+});
+
+test('a waiting release at launch cannot interrupt a drive started before activation',async()=>{
+ const g=await game({waiting:true});
+ g.start();g.activate();
+ assert.deepEqual(g.events,['ACTIVATE_UPDATE']);
+ assert.equal(g.buttons.length,1);
+ g.buttons[0].onclick();
+ assert.deepEqual(g.events,['ACTIVATE_UPDATE','pause','reload']);
+});
+
+test('during play a new worker waits for consent and a second tab cannot force a reload',async()=>{
+ const g=await game();
+ g.start();g.install();
+ assert.deepEqual(g.events,[]);
+ assert.equal(g.buttons.length,1);
+ g.activate();
+ assert.deepEqual(g.events,[]);
+ assert.equal(g.buttons.length,1);
+ g.buttons[0].onclick();
+ assert.deepEqual(g.events,['pause','reload']);
+});
+
+test('an explicit reload pauses the game, waits for control and ignores a late timeout',async()=>{
+ const g=await game();
+ g.start();g.install();g.buttons[0].onclick();
+ assert.deepEqual(g.events,['pause','ACTIVATE_UPDATE']);
+ g.activate();g.timers.at(-1)();
+ assert.deepEqual(g.events,['pause','ACTIVATE_UPDATE','reload']);
+});
+
+test('long-lived games check again when visible without polling hidden tabs',async()=>{
+ const g=await game();
+ g.advance(300000);g.document.hidden=true;g.timers[0]();
+ assert.deepEqual(g.events,[]);
+ g.document.hidden=false;g.document.dispatchEvent(new Event('visibilitychange'));
+ g.timers[0]();
+ assert.deepEqual(g.events,['check']);
+ g.advance(300000);g.timers[0]();
+ assert.deepEqual(g.events,['check','check']);
+});
+
+test('immutable bundles can reuse the HTTP cache before populating the shell cache',async()=>{
+ const {load,requests,cache}=worker();
+ cache.set(scope+'game-ABCD2345.js','current bundle');
+ assert.equal(await load('game-ABCD2345.js'),'current bundle');
+ assert.equal(requests.length,0);
+ await load('game-ABCD2346.js');
+ await load('game-ABCD2346.js');
+ assert.deepEqual(requests,[[scope+'game-ABCD2346.js','default']]);
+});
+
+test('only a matching immutable Boston map can skip revalidation',async()=>{
+ const {load,cache,requests}=worker();
+ const current='boston-map-ea6aec00518da87b.js';
+ cache.set(scope+current,'packed city');
+ assert.equal(await load(current),'packed city');
+ assert.equal(requests.length,0);
+ await load('boston-map-ea6aec00518da87c.js');
+ await load('assets/boston-map.js');
+ assert.deepEqual(requests.map(([,mode])=>mode),['default','no-cache']);
+});

@@ -260,6 +260,7 @@ export function makeRain(scene){
     #include <colorspace_fragment>
    }`
  }));
+ beads.layers.set(1);
  beads.renderOrder=1100;
  for(const mesh of [streaks,beads]){mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh)}
 
@@ -308,6 +309,7 @@ export function makeRain(scene){
  }
 
  function syncCamera(renderer,scn,camera){
+  if(camera?.userData?.rearMirror)return;
   syncAtmosphere(renderer,scn);
   if(!camera)return;
   if(pausedFrame){
