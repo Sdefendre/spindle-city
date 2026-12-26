@@ -17,7 +17,8 @@ const files = new Map([
 
 // Explicit allowlist. Both planners import the very same production graph.
 for (const asset of [
-  'planner.html', 'js/planner-bench.mjs', 'js/route-adapter.mjs', 'js/game-graph.mjs',
+  'planner.html', 'js/planner-bench.mjs', 'js/collision-profile.mjs',
+  'js/collision-index.mjs', 'js/collision-bench.mjs', 'js/route-adapter.mjs', 'js/game-graph.mjs',
   'dist/route-planner.js', 'dist/route-guide.js', 'dist/geography.js',
   'dist/assets/city-map.js', 'dist/assets/new-bedford-map.js',
 ]) {

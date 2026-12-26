@@ -21,6 +21,9 @@
   <p>Replay the same fictional game requests on two maps with the game planner and Blood.
     Keep this tab active. The simulation draws a map and route on a canvas.</p>
   <button disabled>Run Phase 2</button>
+  <button disabled>Run Phase 3 · Collision checks</button>
+  <p>Phase 3 tests each planner with the original and indexed collision checks.
+    It also replays individual probes against the game’s answers.</p>
   <p role="status">Loading maps…</p>
   <canvas width="700" height="300" aria-label="Simulated game route"></canvas>
   <section></section>
@@ -33,35 +36,45 @@
   import { benchmark } from './js/planner-bench.mjs';
   const canvas = document.querySelector('canvas');
   const progress = text => { document.querySelector('[role=status]').textContent = text; };
-  const button = document.querySelector('button');
+  const buttons = document.querySelectorAll('button');
   const details = document.querySelector('pre');
   const summary = document.querySelector('section');
   progress('Ready');
-  button.disabled = false;
-  button.onclick = async () => {
-    button.disabled = true;
+  for (const button of buttons) button.disabled = false;
+  buttons[0].onclick = () => run(false);
+  buttons[1].onclick = () => run(true);
+  async function run(phase3) {
+    for (const button of buttons) button.disabled = true;
     details.textContent = '';
     summary.replaceChildren();
     try {
-      const data = await benchmark(canvas, progress);
+      const measure = phase3 ? (await import('./js/collision-bench.mjs')).collisionBenchmark : benchmark;
+      const data = await measure(canvas, progress);
       const table = document.createElement('table');
       const header = table.createTHead().insertRow();
-      for (const label of ['Map / planner', 'Median ms', 'p95 ms', 'Frame p95 ms']) {
+      for (const label of ['Map / planner', 'Median ms', 'p95 ms', 'Frame p95 ms', 'Long frames']) {
         const th = document.createElement('th');
         th.textContent = label;
         header.append(th);
       }
       const body = table.createTBody();
       for (const map of data.maps) {
-        for (const path of ['js', 'wasm']) {
+        for (const path of data.modes ?? ['js', 'wasm']) {
           const m = map[path];
           const row = body.insertRow();
-          for (const text of [map.name + ' / ' + path, m.median.toFixed(3), m.p95.toFixed(3), m.frameP95.toFixed(2)]) {
+          const name = path.replace('js', 'JS').replace('wasm', 'Blood').replace('Indexed', ' + index');
+          for (const text of [map.name + ' / ' + name, m.median.toFixed(3), m.p95.toFixed(3), m.frameP95.toFixed(2), m.longFrames]) {
             row.insertCell().textContent = text;
           }
         }
       }
       summary.append(table);
+      if (phase3) for (const { name, setupMs, points, probes } of data.maps) {
+        const note = document.createElement('p');
+        note.textContent = `${name} · ${probes.probes} route probes and ${points.checks} independent checks matched. ` +
+          `Median replay ${probes.original.median} → ${probes.indexed.median} ms. Index setup ${setupMs} ms.`;
+        summary.append(note);
+      }
       details.textContent = JSON.stringify(data, null, 2);
       progress('Finished · All route comparisons passed');
     } catch (error) {
@@ -69,8 +82,8 @@
       details.textContent = String(error.stack || error);
       document.querySelector('details').open = true;
     } finally {
-      button.disabled = false;
+      for (const button of buttons) button.disabled = false;
     }
-  };
+  }
 </script>
 </html>

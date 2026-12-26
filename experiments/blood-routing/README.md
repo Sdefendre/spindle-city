@@ -2,6 +2,8 @@
 
 Standalone, opt-in experiment for a tiny directed weighted shortest-path kernel in Blood, with a JavaScript parity baseline. It is not imported by the game, does not change production files, and is only for fictional game-map routing. Do not use it for real-world navigation or safety decisions.
 
+**[Phase 3 — collision checks](PHASE3.md)** tests a JavaScript spatial index with both planners. It includes complete route timings, a separate replay of individual collision checks and the raw browser samples.
+
 **[Phase 2 — complete routes and simulated frames](PHASE2.md)** compares the unmodified game planner with an opt-in adapter. It uses the actual browser geography, floating-point weights and two possible anchors at each end. No gameplay code imports the adapter.
 
 The sections below describe the original Phase 1 integer kernel. Its measurements refer to the pre-Phase 2 module.

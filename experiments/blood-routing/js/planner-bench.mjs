@@ -208,3 +208,6 @@ export async function benchmark(canvas, progress) {
   return { browser: navigator.userAgent, moduleBytes: bytes.byteLength, instantiateMs, maps,
     retainedGraphBytes: planner.stats.bytes, linearMemoryAfterRelease: wasm.memory.buffer.byteLength };
 }
+
+// Phase 3 keeps the same routes, oracle, frame clock and rendering workload.
+export { check, describe, frame, percentile, render, requests, round };
