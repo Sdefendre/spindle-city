@@ -65,7 +65,7 @@ export function makeVoice(engine){
   clearTimeout(deadline);deadline=setTimeout(fail,loading?300000:90000);
  }
  function enable(){
-  if(worker||engine.muted)return;
+  if(worker||engine.muted||!engine.mix.master)return;
   failed=false;loading=true;percent=0;
   try{
    worker=new Worker(new URL('./npc-speech-worker.js',import.meta.url),{type:'module'});
@@ -94,7 +94,8 @@ export function makeVoice(engine){
   const id=turn,bus=engine.dialogue;
   if(!bus||engine.muted||!engine.mix.master||!text)return;
   if(!key){
-   if(!failed)enable();
+   // A player may have opted into text only while muted. Unmuting
+   // must not start a second large download without their choice.
    if(!worker)return;
    reply={id,text:text.slice(0,240),options:actor(person.i)};
    if(ready){arm();worker.postMessage(reply)}
@@ -131,7 +132,8 @@ export function makeVoice(engine){
  }
  return {speak,stop,prepareHello,prepareTopics,enable,status,destroy(){stop();reset()},get speaking(){return !!playing},
   get muted(){return engine.muted||!engine.mix.master},
-  get readyForChat(){return ready||engine.muted||!engine.mix.master},
+  get canEnableSpeech(){return !worker&&!this.muted},
+  get readyForChat(){return !loading||this.muted},
   get mouth(){
    if(!playing||playing.context.state!=='running')return 0;
    return mouthOpening(playing.buffer,playing.context.currentTime-lineStart);
