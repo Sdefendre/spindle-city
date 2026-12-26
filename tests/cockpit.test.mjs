@@ -7,7 +7,8 @@ import {makeCockpit} from '../dist/cockpit.js';
 import {driverView,steeringInput} from '../dist/cockpit-view.js';
 import {makeRain} from '../dist/weather.js';
 import {makeWheel} from '../dist/cockpit-wheel.js';
-import {drawNavigation} from '../dist/driving-view.js';
+import {drawDrivingDisplay,drawNavigation} from '../dist/driving-view.js';
+import {batchTrim} from '../dist/cockpit-trim.js';
 
 const vehicles=[...Object.keys(models).map(evId=>({evId})),...classes.map(spec=>({spec}))];
 
@@ -84,6 +85,54 @@ test('wheel turns in the commanded direction and eases back independently of fra
  assert.ok(Math.abs(rotor.rotation.z)<1e-8);
 });
 
+test('night navigation cannot tint cached day tiles or reuse the day driving background',t=>{
+ const previous=globalThis.document;
+ globalThis.document={createElement:()=>({getContext(){
+  return {canvas:this,fillRect(){this.canvas.background=this.fillStyle}};
+ }})};
+ t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document});
+ const Geo={roads:[],areas:[],buildings:[],waterAll:[]},player={x:0,y:0,heading:0};
+ const tiles=[],gradients=[];
+ const c={
+  drawImage(canvas){tiles.push(canvas)},createLinearGradient(){
+   const stops=[];gradients.push(stops);return {addColorStop(i,color){stops.push(color)}};
+  },
+  fillRect(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},stroke(){},fill(){},
+  save(){},restore(){},translate(){},rotate(){}
+ };
+ // This scale fits one tile, with the player exactly in the middle.
+ player.x=player.y=260;
+ for(const night of [false,true,false]){
+  drawNavigation(c,256,256,{player,Geo,night});
+  drawDrivingDisplay(c,256,256,{night,labels:false,compact:true});
+ }
+ assert.equal(tiles.length,3);
+ assert.notEqual(tiles[0].background,tiles[1].background);
+ assert.equal(tiles[0],tiles[2]);
+ assert.notDeepEqual(gradients[0],gradients[1]);
+ assert.deepEqual(gradients[0],gradients[2]);
+});
+
+test('rigid batches preserve local bounds and independent mirrored controls',()=>{
+ const wheel=new T.Group(),wing=new T.Group(),mat=new T.MeshStandardMaterial();
+ wing.scale.x=-1;wheel.add(wing);
+ const cube=new T.BoxGeometry();
+ for(const x of [1,3]){
+  const part=new T.Mesh(x===1?cube:cube.toNonIndexed(),mat);
+  part.position.x=x;part.rotation.z=.2;
+  wing.add(part);
+ }
+ const column=new T.Mesh(cube,mat);wheel.add(column);
+ const before=new T.Box3().setFromObject(wheel,true);
+ batchTrim(wheel);
+ const after=new T.Box3().setFromObject(wheel,true);
+ assert.equal(wing.children.length,1);
+ assert.equal(column.parent,wheel);
+ assert.ok(before.min.distanceTo(after.min)<1e-6&&before.max.distanceTo(after.max)<1e-6);
+ assert.equal(wing.children[0].geometry.attributes.uv.count,72);
+ assert.equal(cube.attributes.position.count,24);
+});
+
 function setup(t){
  const texts=[];
  const context={
@@ -147,6 +196,33 @@ test('a failed mirror pass restores the main target, shadows and cabin visibilit
  let meshes=0;
  cockpit.root.traverseVisible(o=>{if(o.isMesh)meshes++});
  assert.ok(meshes>0);
+});
+
+test('interior bounce follows the car through a glance, a seat change and sunrise',t=>{
+ const {camera,cockpit,frame}=setup(t);
+ const seat=driverView({evId:'y'},1.6);
+ cockpit.update({...frame,seat,darkness:1,night:true});
+ const body=cockpit.root.children[0];
+ let material;
+ body.traverse(o=>{if(o.material?.isMeshStandardMaterial)material??=o.material});
+ const shader={fragmentShader:T.ShaderLib.standard.fragmentShader,uniforms:{}};
+ material.onBeforeCompile(shader);
+ const {cabinFromView,cabinNight,cabinTint}=shader.uniforms;
+ assert.equal(cabinNight.value,1);
+ const first=cabinTint.value.getHex();
+ camera.rotation.set(-.16,.88,0,'YXZ');
+ camera.position.set(112,1.27,63);
+ const narrow=driverView({evId:'three'},390/844);
+ cockpit.update({...frame,seat:narrow,heading:2.35,darkness:.45});
+ assert.equal(cabinNight.value,.45);
+ assert.notEqual(cabinTint.value.getHex(),first);
+ camera.updateMatrixWorld();cockpit.root.updateMatrixWorld();
+ const tablet=new T.Vector3(.36,-.29,-.69);
+ const eye=tablet.clone().applyMatrix4(body.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+ assert.ok(eye.applyMatrix4(cabinFromView.value).distanceTo(tablet)<1e-6);
+ cockpit.update({...frame,seat,darkness:0});
+ assert.equal(cabinNight.value,0);
+ assert.equal(cabinTint.value.getHex(),first);
 });
 
 test('rear camera cannot render windshield beads or consume the pending rain step',t=>{

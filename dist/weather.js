@@ -216,7 +216,7 @@ export function makeRain(scene){
 
  // Small refractive highlights on the windshield, not a full-screen distortion pass.
  const beads=new T.Points(beadGeo,new T.ShaderMaterial({
-  uniforms,transparent:true,depthTest:false,depthWrite:false,
+  uniforms,transparent:true,depthTest:true,depthWrite:false,
   vertexShader:`
    attribute vec4 aBead;
    uniform vec4 uBeadFlow;
@@ -236,7 +236,10 @@ export function makeRain(scene){
     float birth=clamp((uBeadCoverage-aBead.w)/max(uBeadFade,1.0),0.0,1.0);
     vAlpha=uBeadStrength*birth*edgeY*edgeX*(0.42+0.42*size);
     vElong=uBeadFlow.w*(0.35+0.65*mob);
-    gl_Position=vec4(x,y,0.0,1.0);
+    // Keep the screen-space flow, but depth-test behind the mirrors,
+    // dashboard and wheel, even with the portrait seat pulled back.
+    vec4 glass=projectionMatrix*vec4(0.0,0.0,-1.9,1.0);
+    gl_Position=vec4(x,y,glass.z/glass.w,1.0);
     gl_PointSize=(3.2+5.8*size)*uPixelRatio*(1.0+0.18*vElong);
    }`,
   fragmentShader:`
