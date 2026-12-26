@@ -1,3 +1,4 @@
+import {addOpenCity} from './opencities.js';
 import {shopMaterial,fasciaPanel} from './shopfronts.js';
 import * as T from './vendor/three.module.js';
 const S=1/1.5;
@@ -285,7 +286,10 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  const edgeYaw=e=>Math.atan2(-e.dz,e.dx);
  const isFallRiver=window.activeCity?.id!=='new-bedford';
 
- for(let index=0;index<Geo.buildings.length;index++){
+ if(Geo.data.upper){
+  addOpenCity(Geo.data,{mat,b,edges,pt,tri,quad,wall,cap,landmarkBox,landmarkColumn,planeWindow});
+  count=Geo.buildings.length;
+ }else for(let index=0;index<Geo.buildings.length;index++){
   const src=Geo.buildings[index];if(src.type==='ship'||src.box.r<0||src.box.b<0||src.box.x>Geo.W||src.box.y>Geo.H)continue;
   let p=src.p.map(v=>v.map(a=>a*S));if(p.length>2&&Math.hypot(p[0][0]-p.at(-1)[0],p[0][1]-p.at(-1)[1])<.01)p.pop();if(p.length<3)continue;
   const es=edges(p);if(!es.length)continue;
@@ -579,7 +583,7 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
   g.setAttribute('color',new T.Float32BufferAttribute(out.c,3));
   g.computeVertexNormals();g.computeBoundingSphere();
   let m=new T.Mesh(g,mat[out.type]);
-  m.castShadow=['brick','granite','stone','siding','roof'].includes(out.type);
+  m.castShadow=['brick','granite','stone','siding','roof','masonry','tower'].includes(out.type);
   m.receiveShadow=true;
   scene.add(m);
   if(out.type!=='glass'&&out.type!=='lettering')wallMeshes.push(m);

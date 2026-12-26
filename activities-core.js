@@ -10,7 +10,7 @@ const BUZZER_TOLERANCE=1;
 
 // The two-way sprint runs with the mapped direction; the fare heads back.
 // Cargo gets a separate one-way street. Trim both ends clear of intersections.
-const streets={'fall-river':['9102437','9101542'],'new-bedford':['312240453','9082681']};
+const streets={boston:['109301990','8647351'],'fall-river':['9102437','9101542'],'new-bedford':['312240453','9082681']};
 function course(road){
  const points=road.p.map(([x,y])=>({x,y}));
  const path=trimRoute(trimRoute(points,25).reverse(),25).reverse();
