@@ -163,11 +163,17 @@ Everything runs client-side. There is no backend, no account and no telemetry.
 | `audio.js` | WebAudio synthesis and licensed clips, one context, bounded voices. |
 | `gamepad.js` | DOM-free W3C standard gamepad state machine, covered by the unit tests. |
 | `game.js` | Legacy 2D map prototype. Not loaded by `index.html`. |
-| `app.js` | PWA shell: update prompt and background pausing. |
+| `app.js` | Checks for updates, applies them at the title screen and pauses the game in the background. |
 | `sw.js` | Service worker shell and asset cache. Bump `VERSION` when shipped files change. |
 | `style.css` | HUD, overlays, responsive and touch layout. |
 
 Two conventions matter when contributing. Large, dense modules (`play3d.js` in particular) are shared by parallel work, so new features go in new modules and hook in through the context object at the bottom of `play3d.js`, the way `extras.js` does. And `dist/` is shipped as-is, so the service worker version must be bumped whenever a cached file changes.
+
+### Game updates
+
+When online, the game checks for a new release at launch, every five minutes while visible, and on returning to the game or reconnecting if at least a minute has passed since the last check. The title screen reloads automatically when a new worker takes control. If you have already started playing, you can finish your session and get the update next launch, or choose **Pause → Reload now** to return to the title screen. Saved progress and settings stay on the device.
+
+The service worker asks the server to validate page and code requests even when the browser has a recent copy. Cached files provide an offline fallback, but a complete offline game still depends on which maps and assets have loaded.
 
 ## Street jobs and repairs
 

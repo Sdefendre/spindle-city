@@ -6,23 +6,57 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pausing()})
 document.addEventListener('freeze',pausing);
 
 if('serviceWorker' in navigator){
- const sw=navigator.serviceWorker;let wanted=false,reloading=false,lastCheck=Date.now();
+ const sw=navigator.serviceWorker;
+ let controller=sw.controller,requested=false,reloading=false;
  const reload=()=>{if(reloading)return;reloading=true;location.reload()};
- // Reload only after the new worker has actually taken control, and only when the player asked for it
- // (the first install also fires controllerchange via clients.claim and must not reload).
- sw.addEventListener('controllerchange',()=>{if(wanted)reload()});
- const offer=reg=>{
-  if(!reg.waiting||!sw.controller||document.querySelector('.app-update'))return;
-  const note=document.createElement('div');note.className='app-update';note.setAttribute('role','status');note.textContent='A game update is ready. ';
-  const button=document.createElement('button');button.type='button';button.textContent='Reload';
-  button.onclick=()=>{button.disabled=true;button.textContent='Updating…';pausing();wanted=true;
-   const waiting=reg.waiting;if(!waiting){reload();return} // already activated elsewhere
-   waiting.postMessage({type:'ACTIVATE_UPDATE'});setTimeout(reload,4000)}; // fallback if activation stalls
-  note.append(button);document.body.append(note)};
- const track=(reg,worker)=>{if(!worker)return;worker.addEventListener('statechange',()=>{if(worker.state==='installed')offer(reg)})};
+ function update(reg){
+  if(!sw.controller||reloading)return;
+  // Check again at activation. A player can start driving while the worker
+  // installs, or a different tab can activate it during this drive.
+  if(!requested&&document.body.classList.contains('playing')){
+   if(document.querySelector('.app-update'))return;
+   const note=document.createElement('div');note.className='app-update';note.setAttribute('role','status');
+   note.textContent='Update ready. It will apply next time you open the game.';
+   const button=document.createElement('button');button.type='button';button.textContent='Reload now';
+   button.onclick=()=>{
+    button.disabled=true;button.textContent='Updating…';requested=true;pausing();
+    update(reg);
+    setTimeout(reload,4000); // Only an explicit reload can time out a stalled activation.
+   };
+   // Keep the notice and its reload button away from the touch controls.
+   note.append(button);document.getElementById('settingsControls').prepend(note);
+   return;
+  }
+  if(reg?.waiting)reg.waiting.postMessage({type:'ACTIVATE_UPDATE'});
+  else reload();
+ }
+ sw.addEventListener('controllerchange',()=>{
+  const previous=controller;
+  controller=sw.controller;
+  // clients.claim() on the very first install does not replace an old release.
+  if(previous&&previous!==controller)update();
+ });
  addEventListener('load',()=>sw.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(reg=>{
-  offer(reg);track(reg,reg.installing);reg.addEventListener('updatefound',()=>track(reg,reg.installing));
-  // Home Screen apps can stay alive for days without navigating, so check on return (at most hourly).
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastCheck>36e5){lastCheck=Date.now();reg.update().catch(()=>{})}});
+  const track=()=>{
+   const worker=reg.installing;
+   worker?.addEventListener('statechange',()=>{
+    if(worker.state==='installed'&&reg.waiting)update(reg);
+   });
+  };
+  reg.addEventListener('updatefound',track);
+  track();
+  if(reg.waiting)update(reg);
+
+  // Installed games can remain open for days. Check on return and periodically
+  // while visible, without polling in the background or on every tab switch.
+  let lastCheck=Date.now();
+  const check=()=>{
+   if(document.hidden||Date.now()-lastCheck<60000)return;
+   lastCheck=Date.now();
+   reg.update().catch(()=>{}); // Offline play can continue with the current worker.
+  };
+  document.addEventListener('visibilitychange',check);
+  addEventListener('online',check);
+  setInterval(check,5*60000);
  }).catch(()=>{}));
 }
