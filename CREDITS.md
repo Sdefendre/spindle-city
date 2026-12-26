@@ -11,6 +11,16 @@ The attribution is also shown in the game itself. Compact extracts and provenanc
 `dist/assets/new-bedford-map-source.json`; `scripts/prepare-map.py` rebuilds them from OSM API XML
 extracts. The maps are game approximations, not a navigation tool.
 
+### Boston
+
+The [Boston map database](dist/assets/boston-map.js) is a derivative of [OpenCities Boston](https://github.com/william-wei-zhu/opencities/tree/8361d4a316e2835ee2ced17022f0feace73baf36/places/us/boston) by [william-wei-zhu](https://github.com/william-wei-zhu) and OpenCities contributors and © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). It is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The [source record](dist/assets/boston-map-source.json) lists the revision, street snapshot time, bounds and source licenses.
+
+The [importer](scripts/prepare-opencities.py) projects and clips outlines, separates elevated sections, thins tree locations, samples the terrain grid and combines the scene with OpenStreetMap street geometry from Overpass. The game adds its own façade materials, landmark details and road approaches. No OpenCities viewer, soundtrack or remote service runs in the game.
+
+- [City of Boston Planning Department, Buildings with Roof Breaks](https://data.boston.gov/dataset/boston-buildings-with-roof-breaks) supplies roof outlines and heights under the [PDDL](https://opendatacommons.org/licenses/pddl/1-0/).
+- [USGS 3DEP](https://www.usgs.gov/3d-elevation-program) and [USDA NAIP through USGS](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip) supply public domain survey and imagery inputs to OpenCities.
+- [Mapzen Terrain Tiles hosted by AWS](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) provide additional terrain sources. See the [OpenCities data credits](https://github.com/william-wei-zhu/opencities/blob/8361d4a316e2835ee2ced17022f0feace73baf36/DATA-LICENSE.md).
+
 ## Player vehicle
 
 The four player EVs use [attributed CC BY 4.0 community models](dist/assets/models/ev/CREDITS.txt).
