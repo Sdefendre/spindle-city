@@ -150,7 +150,7 @@ Everything runs client-side. There is no backend, no account and no telemetry.
 | `pedestrians.js` | Sidewalk crowd routing, recycling and visibility. |
 | `pedestrian-physics.js` | cannon-es ragdoll-style knock-down physics for pedestrians. |
 | `vehicles.js`, `ev-selector.js` | Player EV loading, wheel animation, runtime materials and selection. |
-| `cockpit.js` | First-person dashboard, steering wheel and centre display. |
+| `cockpit.js`, `cockpit-*.js` | Driver camera, cabin, wheel, mirrors and instruments. |
 | `preferences.js` | Sound and graphics preferences, including migration from earlier saves. |
 | `driving-view.js` | Canvas minimap and driving display with roads, actors and the active route. |
 | `route-planner.js` | Directed road graph and route search that honours OSM `oneway` tags. |
@@ -283,8 +283,13 @@ Choose Model Y, Model 3, Model X or Cybertruck on the welcome screen. During
 a drive, use the model dropdown beside the speedometer to swap your personal
 EV. The selection persists across cities on this device when browser storage
 is available. Damage, paint and driving state stay with your existing car.
-The four imported bodies share one gameplay footprint, cockpit and EV handling
-model. Civilian cars keep their own controls and characteristics.
+The four EVs share a gameplay footprint and handling model. Their first-person
+interiors are original interpretations of each car. Model Y has wood trim,
+Model 3 has a woven dash, Model X has an open yoke and instrument cluster,
+and Cybertruck has a faceted dash and squared wheel. Civilian interiors vary
+by body class. Drag to look around, hold **Q** for a clear view behind you
+or press **C** to hide the HUD. Both side mirrors and the rearview mirror
+sample one wide rear camera at a lower refresh rate than the windshield.
 
 ### Rebuilding the Blender assets
 

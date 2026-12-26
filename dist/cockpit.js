@@ -1,18 +1,95 @@
 import * as T from './vendor/three.module.js';
-import {drawDrivingDisplay,drawNavigation} from './driving-view.js';
-export function makeCockpit(scene,camera){
- const root=new T.Group();root.visible=false;camera.add(root);scene.add(camera);
- const dark=new T.MeshStandardMaterial({color:'#17191c',roughness:.72}),trim=new T.MeshStandardMaterial({color:'#58514a',roughness:.7}),light=new T.MeshStandardMaterial({color:'#bebcb7',roughness:.7});
- function box(w,h,d,mat,x,y,z,parent=root){const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m;}
- box(2.3,.23,.33,dark,0,-.50,-.82);box(2.3,.035,.035,light,0,-.365,-.71);box(2.3,.045,.06,trim,0,-.40,-.68);
- const wheel=new T.Group();wheel.position.set(-.22,-.32,-.64);root.add(wheel);
- wheel.add(new T.Mesh(new T.TorusGeometry(.18,.024,10,48),dark));box(.27,.026,.026,dark,0,-.015,0,wheel);box(.045,.15,.03,dark,0,-.09,0,wheel);box(.13,.085,.055,dark,0,-.025,.012,wheel);
- const badge=document.createElement('canvas');badge.width=128;badge.height=64;const b=badge.getContext('2d');b.fillStyle='#c7c9cc';b.font='500 18px sans-serif';b.textAlign='center';b.fillText('SPINDLE',64,40);const badgeTex=new T.CanvasTexture(badge);badgeTex.colorSpace=T.SRGBColorSpace;const emblem=new T.Mesh(new T.PlaneGeometry(.105,.052),new T.MeshBasicMaterial({map:badgeTex,transparent:true}));emblem.position.set(0,-.026,.043);wheel.add(emblem);
- box(.665,.397,.028,dark,.265,-.17,-.85);const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=600;const c=canvas.getContext('2d');const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;
- const screen=new T.Mesh(new T.PlaneGeometry(.645,.378),new T.MeshBasicMaterial({map:tex,toneMapped:false}));screen.position.set(.265,-.17,-.832);root.add(screen);
- const vis=document.createElement('canvas');vis.width=670;vis.height=552;const nav=document.createElement('canvas');nav.width=354;nav.height=552;let previous=0;
- function update(state={}){root.visible=!!state.visible;if(!root.visible)return;root.scale.x=camera.aspect<1?.64:1;root.position.y=camera.aspect<1?-.065:0;wheel.rotation.z=T.MathUtils.clamp(-state.steer*2,-.85,.85);const now=performance.now();if(now-previous<100)return;previous=now;
-  drawDrivingDisplay(vis.getContext('2d'),670,552,{...state,compact:true});drawNavigation(nav.getContext('2d'),354,552,state);c.drawImage(vis,0,0);c.drawImage(nav,670,0);c.fillStyle='#f8f9fa';c.fillRect(0,552,1024,48);c.fillStyle='#343941';c.font='500 18px sans-serif';c.fillText('▰     68°       ELECTRIC SUV',28,582);c.textAlign='right';c.fillText(state.assist?'AUTO DRIVE ACTIVE':'MANUAL DRIVING',995,582);c.textAlign='left';tex.needsUpdate=true;
+import {makeCabinShell} from './cockpit-cabin.js';
+import {makeWheel} from './cockpit-wheel.js';
+import {makeDisplays,displayBuffers} from './cockpit-displays.js';
+import {steeringInput} from './cockpit-view.js';
+
+// A small, horizontally reflected second camera. Only draw when the mirror is
+// in view. Reuse the main pass's shadows and never render our own interior.
+function makeMirror(body,scene,camera,renderer){
+ const rear=new T.PerspectiveCamera(26,6,.2,240);
+ const target=new T.WebGLRenderTarget(576,96);
+ const frame=new T.MeshStandardMaterial({color:0x141719,roughness:.45});
+ const holder=new T.Mesh(new T.BoxGeometry(.032,.19,.035),frame);
+ holder.position.set(.327,.29,-.705);holder.rotation.x=.25;body.add(holder);
+ // Crop three views from a single wide rear pass. A side mirror shows
+ // the adjoining lane, with the driver side on the right of the rear camera.
+ const mirrors=[];
+ function addMirror(x,y,z,yaw,u,width,side=false){
+  const mirror=new T.Group();
+  mirror.position.set(x,y,z);mirror.rotation.y=yaw;body.add(mirror);mirrors.push(mirror);
+  const w=side?.091:.12,h=side?.057:.036,r=side?.031:.017;
+  const shape=new T.Shape();
+  shape.moveTo(-w+r,-h).lineTo(w-r,-h).quadraticCurveTo(w,-h,w,-h+r)
+   .lineTo(w+.004,h-r).quadraticCurveTo(w+.004,h,w-r,h).lineTo(-w+r,h)
+   .quadraticCurveTo(-w-.004,h,-w-.004,h-r).lineTo(-w,-h+r).quadraticCurveTo(-w,-h,-w+r,-h);
+  const rim=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:side?.046:.018,bevelSize:side?.01:.005,bevelThickness:.004,bevelSegments:3}),frame);
+  rim.position.z=side?-.046:-.018;mirror.add(rim);
+  const glass=new T.ShapeGeometry(shape),p=glass.attributes.position,uv=glass.attributes.uv;
+  for(let i=0;i<p.count;i++)uv.setXY(i,u-width*p.getX(i)/(2*w+.008),.5+p.getY(i)/(2*h));
+  const view=new T.Mesh(glass,new T.MeshBasicMaterial({map:target.texture,color:0xabbfcd}));
+  view.position.z=.005;mirror.add(view);
  }
- return{update,root};
+ addMirror(.316,.216,-.644,-.24,.5,.58);
+ for(const side of [-1,1]){
+  const stem=new T.Mesh(new T.CylinderGeometry(.014,.024,.136,12),frame);
+  stem.position.set(.36+side*.969,-.184,-.878);stem.rotation.z=-side*1.09;body.add(stem);
+  addMirror(.36+side*1.046,-.106,-.85,-side*.52,.5-side*.362,.262,true);
+ }
+ let last=-Infinity;
+ const pos=new T.Vector3();
+ return function reflect(quality,heading){
+  const now=performance.now();
+  if(now-last<(quality==='high'?100:220))return;
+  camera.updateMatrixWorld();
+  if(!mirrors.some(mirror=>{
+   mirror.getWorldPosition(pos).project(camera);
+   return pos.z<=1&&pos.z>=0&&Math.abs(pos.x)<1.45&&Math.abs(pos.y)<1.15;
+  }))return;
+  last=now;
+  rear.position.copy(camera.position);
+  rear.rotation.set(-.055,heading,0,'YXZ');
+  const prev=renderer.getRenderTarget(),shadows=renderer.shadowMap.autoUpdate;
+  try{
+   body.visible=false;
+   renderer.shadowMap.autoUpdate=false;
+   renderer.setRenderTarget(target);
+   renderer.render(scene,rear);
+  }finally{
+   renderer.setRenderTarget(prev);
+   renderer.shadowMap.autoUpdate=shadows;
+   body.visible=true;
+  }
+ };
+}
+
+export function makeCockpit(scene,camera,renderer){
+ const root=new T.Group(),body=new T.Group();
+ root.visible=false;root.add(body);scene.add(root);
+ const models=new Map();
+ let shell,active,reflect,buffers;
+ function update(state){
+  root.visible=!!state;
+  if(!state)return;
+  const {id,shift,back}=state.seat;
+  if(active?.id!==id){
+   if(active)body.remove(active.wheel.root,active.displays.root);
+   if(shell)shell.update(id);
+   else shell=makeCabinShell(body,{model:id});
+   buffers??=displayBuffers();
+   if(!models.has(id))models.set(id,{id,wheel:makeWheel(id),displays:makeDisplays(id,buffers)});
+   active=models.get(id);
+   body.add(active.wheel.root,active.displays.root);
+   reflect??=makeMirror(body,scene,camera,renderer);
+  }
+  // World space keeps the dash facing the road as the player looks around.
+  root.position.copy(camera.position);
+  root.rotation.y=state.heading-Math.PI;
+  body.position.set(shift,-back*.18,-back);
+  const steer=steeringInput(state.steer);
+  active.wheel.update(steer,state.dt);
+  active.displays.update(state,steer);
+  reflect(state.quality,state.heading);
+ }
+ return {root,update};
 }

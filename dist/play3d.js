@@ -10,6 +10,7 @@ import {loadEV,makePlayerSuv} from './vehicles.js';
 import {initSettings} from './settings.js';
 import {makePresentation} from './presentation.js';
 import {makeDetailedCharacter} from './character-model.js';
+import {driverView} from './cockpit-view.js';
 import {makeCockpit} from './cockpit.js';
 import {createPedestrians} from './pedestrians.js';
 import {walkerPool} from './npc-model.js';
@@ -38,7 +39,7 @@ try{city=buildCity(canvas,Geo)}catch(e){$('play').disabled=true;$('play').textCo
 // Keep the original Fall River save key so existing discoveries survive; every
 // additional destination gets its own independent local progress record.
 const {renderer,scene,camera,sun}=city,character=makeDetailedCharacter(scene),mini=$('mini').getContext('2d'),S=1/1.5,KEY=discoveryKey(config.id);
-const presentation=makePresentation(renderer,scene,camera),cockpit=makeCockpit(scene,camera),playerDriving=createPlayerDriving(Geo,city),driveFeel=createDriveFeel(camera);let lastHardHit=-9;
+const presentation=makePresentation(renderer,scene,camera),cockpit=makeCockpit(scene,camera,renderer),playerDriving=createPlayerDriving(Geo,city),driveFeel=createDriveFeel(camera);let lastHardHit=-9;
 presentation.setLamps(city.lamps);
 const audioEngine=createDrivingAudio(toast,Geo.waterAll),honk=()=>audioEngine.event('horn');let soundOn=readPreference('sound')==='on',mapStreet=false,mapPreview=null,touchThrottle=0,touchBrake=0,touchReverse=false,touchBoost=0,mapDrawTime=0;
 audioEngine.setMuted(!soundOn);
@@ -207,7 +208,7 @@ function update(dt){phase+=dt;elapsed+=dt;let forward=(keys.w||keys.arrowup?1:0)
    if(r.impact>SHAKE_HIT){driveFeel.impact(r.impact);audioEngine.event('impact',r.impact)}
    if(r.impact>=HARD_HIT&&elapsed-lastHardHit>1.5){lastHardHit=elapsed;toast('Hard hit · '+(r.collision==='boundary'?'blocked':r.collision||'obstacle')+' · '+settings.speed(r.impact))}
   }
-  v.x=player.x;v.y=player.y;player.heading=v.heading;v.root.userData.updateWheels?.(v.velocity||0,v.steer||0,dt);driveFeel.updateCar(v,dt);if(!drag&&padLookHold<=0)yaw+=Math.atan2(Math.sin(v.heading-Math.PI-yaw),Math.cos(v.heading-Math.PI-yaw))*(1-Math.exp(-3.5*dt));setText($('speed'),settings.speed(v.velocity));
+  v.x=player.x;v.y=player.y;player.heading=v.heading;v.root.userData.updateWheels?.(v.velocity||0,v.steer||0,dt);driveFeel.updateCar(v,dt);if(!drag&&padLookHold<=0)yaw+=Math.atan2(Math.sin(v.heading-Math.PI-yaw),Math.cos(v.heading-Math.PI-yaw))*(1-Math.exp(-(firstPerson?12:3.5)*dt));setText($('speed'),settings.speed(v.velocity));
  }
 
  else{let len=Math.max(1,Math.hypot(forward,side)),dx=(-Math.sin(yaw)*forward+Math.cos(yaw)*side)/len,dz=(-Math.cos(yaw)*forward-Math.sin(yaw)*side)/len;if(Math.hypot(dx,dz)>.1){let speed=(running?5.8:2.0)*dt*1.5;moving=move(dx*speed,dz*speed);player.heading=Math.atan2(dx,dz)}setText($('speed'),running&&moving?'RUNNING':moving?'WALKING':'EXPLORING')}
@@ -235,7 +236,22 @@ function positionCamera(dt){
  const rear=!!(vehicle&&!mapOpen&&(keys.q||padFrame.lookBack||viewHeld()));
  if(rear!==lookingBack){cameraSnap=true;lookingBack=rear}
  const orbit=rear?vehicle.heading:yaw;
- driveFeel.begin();const chaseExtra=driveFeel.chase(dt,{driving:!!vehicle,thirdPerson:!firstPerson,speed:vehicle?.velocity||0,snap:cameraSnap});cockpit.update({...displayState(),visible:!rear&&!!vehicle&&firstPerson&&!!vehicle.evId,speed:vehicle?.velocity||0,steer:vehicle?.steer||0,assist:!!autoRoute});if(vehicle)vehicle.root.visible=!firstPerson;const px=player.x*S,pz=player.y*S;target.set(px,vehicle?1.45:1.45,pz);if(firstPerson){character.root.visible=false;const offset=vehicle?-.32:0;camera.position.set(px+Math.cos(vehicle?.heading||0)*offset,vehicle?1.25:1.75,pz-Math.sin(vehicle?.heading||0)*offset);camera.lookAt(camera.position.x-Math.sin(orbit)*10,camera.position.y-Math.sin(pitch)*8,camera.position.z-Math.cos(orbit)*10)}else{let dist=vehicle?Math.max(6.2+Math.max(0,1-camera.aspect)*8,distance)+chaseExtra:distance,shoulder=vehicle?0:.4;desired.set(px+Math.sin(orbit)*dist+Math.cos(orbit)*shoulder,Math.max(.85,2.15+pitch*2+(vehicle?.3:0)),pz+Math.cos(orbit)*dist-Math.sin(orbit)*shoulder);direction.copy(desired).sub(target);let len=direction.length();if(len>.01){direction.divideScalar(len);const hit=wallDistance(target,direction,len);if(hit<len)desired.copy(target).addScaledVector(direction,Math.max(.7,hit-.35))}desired.y=Math.max(.7,desired.y);if(cameraSnap){camera.position.copy(desired);cameraSnap=false}else{camera.position.lerp(desired,driveFeel.follow(dt,!!vehicle));camera.position.y=Math.max(.7,camera.position.y)}camera.lookAt(target.x,target.y-pitch*10,target.z)}sun.position.set(px-65,90,pz-45);sun.target.position.set(px,0,pz);driveFeel.end(dt)}
+ driveFeel.begin();const chaseExtra=driveFeel.chase(dt,{driving:!!vehicle,thirdPerson:!firstPerson,speed:vehicle?.velocity||0,snap:cameraSnap});
+ const seat=firstPerson&&vehicle&&!rear?driverView(vehicle,camera.aspect):null;
+ if(vehicle)vehicle.root.visible=!firstPerson;
+ const px=player.x*S,pz=player.y*S;
+ target.set(px,1.45,pz);
+ if(firstPerson){
+  character.root.visible=false;
+  const offset=seat?.side||0,heading=vehicle?.heading||0;
+  camera.position.set(px+Math.cos(heading)*offset,seat?.height||(vehicle?1.25:1.75),pz-Math.sin(heading)*offset);
+  const drop=seat?Math.tan(seat.down+pitch*.8)*10:Math.sin(pitch)*8;
+  camera.lookAt(camera.position.x-Math.sin(orbit)*10,camera.position.y-drop,camera.position.z-Math.cos(orbit)*10);
+ }else{let dist=vehicle?Math.max(6.2+Math.max(0,1-camera.aspect)*8,distance)+chaseExtra:distance,shoulder=vehicle?0:.4;desired.set(px+Math.sin(orbit)*dist+Math.cos(orbit)*shoulder,Math.max(.85,2.15+pitch*2+(vehicle?.3:0)),pz+Math.cos(orbit)*dist-Math.sin(orbit)*shoulder);direction.copy(desired).sub(target);let len=direction.length();if(len>.01){direction.divideScalar(len);const hit=wallDistance(target,direction,len);if(hit<len)desired.copy(target).addScaledVector(direction,Math.max(.7,hit-.35))}desired.y=Math.max(.7,desired.y);if(cameraSnap){camera.position.copy(desired);cameraSnap=false}else{camera.position.lerp(desired,driveFeel.follow(dt,!!vehicle));camera.position.y=Math.max(.7,camera.position.y)}camera.lookAt(target.x,target.y-pitch*10,target.z)}sun.position.set(px-65,90,pz-45);sun.target.position.set(px,0,pz);driveFeel.end(dt);
+ const hour=extrasContext.extras?.state.hour??12;
+ cockpit.update(seat?{displayState,seat,dt,heading:vehicle.heading,steer:vehicle.steer||0,reverse:vehicle.velocity<-.05||touchReverse,
+  night:hour<6||hour>=19,time:$('time').textContent,quality:extrasContext.quality}:null);
+}
 function menuFocusables(menu){return [...menu.querySelectorAll('button,select,input,summary,a[href]')].filter(el=>!el.disabled&&el.getClientRects().length)}
 function focusMenu(el){if(!el)return;document.body.classList.add('pad-nav');el.focus({preventScroll:false,focusVisible:true});el.scrollIntoView?.({block:'nearest'})}
 function navigateMenu(menu,p){const items=menuFocusables(menu),cur=items.indexOf(document.activeElement);
