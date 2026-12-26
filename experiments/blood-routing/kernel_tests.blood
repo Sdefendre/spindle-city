@@ -307,3 +307,42 @@ test "resident setup rejects invalid offsets targets and weights" {
     assert validate_csr_export(2, [0, 1, 1], [1], [0]) == 0
     assert validate_csr_export(2, [0, 1, 1], [1], []) == 0
 }
+
+test "game search accepts two anchors, returns incoming edges and resets scratch" {
+    let offsets: Vec<u64> = [0, 2, 3, 3]
+    let targets: Vec<u64> = [1, 2, 2]
+    let weights: Vec<f64> = [1.25, 3.25, 1.5]
+    let anchors: Vec<u64> = [0, 1, 2, 3]
+    let partial: Vec<f64> = [0.125, 1.5, 0.5, 0.0]
+    let none: Vec<u64> = []
+    let closed: Vec<u64> = [connection_key(1, 2)]
+    let blocked: Vec<u64> = [connection_key(1, 2), connection_key(0, 2)]
+    let dist: Vec<f64> = [0.0, 0.0, 0.0]
+    let prev: Vec<u64> = [0, 0, 0]
+    let order: Vec<u64> = [0, 0, 0, 0]
+    assert game_search(offsets, targets, weights, anchors, partial, none, mut dist, mut prev, mut order) == 3
+    assert order[0] == 2 && prev[2] == 2 && prev[1] == 0 && dist[2] == 2.875
+    assert game_search(offsets, targets, weights, anchors, partial, closed, mut dist, mut prev, mut order) == 3
+    assert order[0] == 2 && prev[2] == 1 && dist[2] == 3.375
+    assert game_search(offsets, targets, weights, anchors, partial, blocked, mut dist, mut prev, mut order) == 2
+    assert order[0] == 3 && dist[2] < 0.0
+    let bad: Vec<u64> = [0, 0, 4, 3]
+    assert game_search(offsets, targets, weights, bad, partial, none, mut dist, mut prev, mut order) == std.u64.MAX
+}
+
+test "game heap keeps insertion order for two equal cost ends and accounts for partial distances" {
+    let offsets: Vec<u64> = [0, 2, 2, 2]
+    let targets: Vec<u64> = [2, 1]
+    let weights: Vec<f64> = [1.5, 1.5]
+    let anchors: Vec<u64> = [0, 3, 1, 2]
+    let partial: Vec<f64> = [0.0, 0.0, 0.5, 0.5]
+    let none: Vec<u64> = []
+    let dist: Vec<f64> = [0.0, 0.0, 0.0]
+    let prev: Vec<u64> = [0, 0, 0]
+    let order: Vec<u64> = [0, 0, 0, 0]
+    assert game_search(offsets, targets, weights, anchors, partial, none, mut dist, mut prev, mut order) == 3
+    assert order[0] == 2 && order[2] == 2
+    partial[3] = 0.51
+    assert game_search(offsets, targets, weights, anchors, partial, none, mut dist, mut prev, mut order) == 3
+    assert order[0] == 1
+}

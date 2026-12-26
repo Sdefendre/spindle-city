@@ -1,0 +1,121 @@
+namespace blood_routing
+
+// The game uses unrounded distances and compares heap costs only. Unlike
+// the Phase 1 integer kernel, equal entries stay put and the left child wins.
+@derive(Copy)
+struct GameItem {
+    node: u64
+    cost: f64
+}
+
+priv fn game_push(mut queue: Vec<GameItem>, item: GameItem) {
+    queue.push(item)
+    let i = queue.len() - 1
+    while i > 0 {
+        let parent = (i - 1) / 2
+        if queue[parent].cost <= item.cost { break }
+        queue[i] = queue[parent]
+        i = parent
+    }
+    queue[i] = item
+}
+
+priv fn game_pop(mut queue: Vec<GameItem>) -> GameItem {
+    let top = queue[0]
+    let last = queue.pop() ?? top
+    let n = queue.len()
+    if n == 0 { return top }
+    let i: u64 = 0
+    loop {
+        let left = 2 * i + 1
+        if left >= n { break }
+        let right = left + 1
+        let child = if right < n && queue[right].cost < queue[left].cost { right } else { left }
+        if queue[child].cost >= last.cost { break }
+        queue[i] = queue[child]
+        i = child
+    }
+    queue[i] = last
+    top
+}
+
+// The host checks that the borrowed CSR is well formed and immutable at
+// upload. Anchors 0..2 are ordered starts, 2..4 are ends. Node n is absent.
+// Output: order[0] = winner (n if none), order[1..count+1] = discovery order,
+// prev[v] = incoming edge (edge count at roots), dist[v] = raw cost (-1 unseen).
+// Discovery order matters when JS chooses the nearest reachable local stop.
+@export("blood_game_search")
+pub fn game_search(
+    offsets: [u64], targets: [u64], weights: [f64],
+    anchors: [u64], partial: [f64], closed: [u64],
+    mut dist: [f64], mut prev: [u64], mut order: [u64],
+) -> u64 {
+    let n = dist.len()
+    let m = targets.len()
+    if n == 0 || n > 4294967295 || offsets.len() != n + 1 || prev.len() != n || order.len() != n + 1 {
+        return std.u64.MAX
+    }
+    if weights.len() != m || offsets[0] != 0 || offsets[n] != m || anchors.len() != 4 || partial.len() != 4 {
+        return std.u64.MAX
+    }
+    for i in 0..4 {
+        if anchors[i] > n || partial[i] < 0.0 { return std.u64.MAX }
+    }
+    for key in closed {
+        if (key >> 32) >= n || (key & 4294967295) >= n { return std.u64.MAX }
+    }
+    for i in 0..n { dist[i] = -1.0 }
+    let queue: Vec<GameItem> = []
+    let count: u64 = 0
+    for i in 0..2 {
+        let v = anchors[i]
+        if v == n { continue }
+        let cost = partial[i]
+        if dist[v] < 0.0 || cost < dist[v] {
+            if dist[v] < 0.0 {
+                count += 1
+                order[count] = v
+            }
+            dist[v] = cost
+            prev[v] = m
+            game_push(mut queue, GameItem { node: v, cost })
+        }
+    }
+    order[0] = n
+    let best: f64 = -1.0
+    while queue.len() > 0 {
+        let item = game_pop(mut queue)
+        let u = item.node
+        if best >= 0.0 && item.cost >= best { break }
+        if item.cost != dist[u] { continue }
+        for i in 2..4 {
+            if anchors[i] == u {
+                let total = item.cost + partial[i]
+                if best < 0.0 || total < best {
+                    order[0] = u
+                    best = total
+                }
+            }
+        }
+        let first = offsets[u]
+        let limit = offsets[u + 1]
+        if first > limit || limit > m { return std.u64.MAX }
+        for edge in first..limit {
+            let v = targets[edge]
+            if v >= n || weights[edge] <= 0.0 { return std.u64.MAX }
+            if closed.len() > 0 && is_closed(closed, u, v) { continue }
+            let cost = item.cost + weights[edge]
+            if best >= 0.0 && cost >= best { continue }
+            if dist[v] < 0.0 || cost < dist[v] {
+                if dist[v] < 0.0 {
+                    count += 1
+                    order[count] = v
+                }
+                dist[v] = cost
+                prev[v] = edge
+                game_push(mut queue, GameItem { node: v, cost })
+            }
+        }
+    }
+    count
+}

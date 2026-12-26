@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spindle City · Full planner comparison</title>
+<style>
+  :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif }
+  body { max-width: 46rem; margin: 4vh auto; padding: 0 1rem }
+  h1 { line-height: 1.1; margin-bottom: .4rem }
+  canvas { display: block; width: 100%; margin: 1rem 0; background: #202929 }
+  button { padding: .5rem 1rem; font: inherit; cursor: pointer }
+  pre { font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums }
+  td, th { text-align: right; padding: .4rem; border-bottom: 1px solid #8886 }
+  td:first-child, th:first-child { text-align: left }
+  section { overflow: auto }
+</style>
+<main>
+  <a href="/">← Kernel benchmarks</a>
+  <h1>Complete route comparison</h1>
+  <p>Replay the same fictional game requests on two maps with the game planner and Blood.
+    Keep this tab active. The simulation draws a map and route on a canvas.</p>
+  <button disabled>Run Phase 2</button>
+  <p role="status">Loading maps…</p>
+  <canvas width="700" height="300" aria-label="Simulated game route"></canvas>
+  <section></section>
+  <details><summary>Measurements and samples</summary><pre></pre></details>
+</main>
+<script src="/dist/assets/city-map.js"></script>
+<script src="/dist/assets/new-bedford-map.js"></script>
+<script src="/dist/geography.js"></script>
+<script type="module">
+  import { benchmark } from './js/planner-bench.mjs';
+  const canvas = document.querySelector('canvas');
+  const progress = text => { document.querySelector('[role=status]').textContent = text; };
+  const button = document.querySelector('button');
+  const details = document.querySelector('pre');
+  const summary = document.querySelector('section');
+  progress('Ready');
+  button.disabled = false;
+  button.onclick = async () => {
+    button.disabled = true;
+    details.textContent = '';
+    summary.replaceChildren();
+    try {
+      const data = await benchmark(canvas, progress);
+      const table = document.createElement('table');
+      const header = table.createTHead().insertRow();
+      for (const label of ['Map / planner', 'Median ms', 'p95 ms', 'Frame p95 ms']) {
+        const th = document.createElement('th');
+        th.textContent = label;
+        header.append(th);
+      }
+      const body = table.createTBody();
+      for (const map of data.maps) {
+        for (const path of ['js', 'wasm']) {
+          const m = map[path];
+          const row = body.insertRow();
+          for (const text of [map.name + ' / ' + path, m.median.toFixed(3), m.p95.toFixed(3), m.frameP95.toFixed(2)]) {
+            row.insertCell().textContent = text;
+          }
+        }
+      }
+      summary.append(table);
+      details.textContent = JSON.stringify(data, null, 2);
+      progress('Finished · All route comparisons passed');
+    } catch (error) {
+      progress('Benchmark failed');
+      details.textContent = String(error.stack || error);
+      document.querySelector('details').open = true;
+    } finally {
+      button.disabled = false;
+    }
+  };
+</script>
+</html>

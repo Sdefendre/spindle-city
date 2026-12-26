@@ -2,7 +2,11 @@
 
 Standalone, opt-in experiment for a tiny directed weighted shortest-path kernel in Blood, with a JavaScript parity baseline. It is not imported by the game, does not change production files, and is only for fictional game-map routing. Do not use it for real-world navigation or safety decisions.
 
-## Scope
+**[Phase 2 — complete routes and simulated frames](PHASE2.md)** compares the unmodified game planner with an opt-in adapter. It uses the actual browser geography, floating-point weights and two possible anchors at each end. No gameplay code imports the adapter.
+
+The sections below describe the original Phase 1 integer kernel. Its measurements refer to the pre-Phase 2 module.
+
+## Phase 1 scope
 
 - `kernel.blood`: graph/query validation, Dijkstra with a deterministic `(cost, node)` heap, and route verification.
 - `kernel_tests.blood`: unit tests plus replay of both public game-map fixtures.
@@ -126,7 +130,7 @@ Median one-time WASM graph setup (pack, upload and validate) took 1.80 ms for Ci
 
 Keeping the input buffers saved most of the time on the repeated workloads. The resident export improved on the single-upload original in 34 of 36 City map rounds and 29 of 36 New Bedford rounds. In the third New Bedford run its median was slower (67.00 vs 62.85 ms). The two benchmark modes ran separately under varying system load. Compare within each table. These repeated fixtures do not model a live gameplay workload.
 
-## Limitations
+## Phase 1 limitations
 
 - The experiment starts at graph nodes. Snapping, approach selection, waterfront and obstacle checks, and route guidance stay in the game planner.
 - Public map fixtures come from a filter-based reconstruction of `roadGraph`, not from game runtime state; routing behavior may differ if the game uses additional flags or runtime edits.

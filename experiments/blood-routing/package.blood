@@ -6,6 +6,7 @@ Package {
         symbols: [
             "blood_shortest_cost", "blood_bench_batch",
             "blood_validate_csr", "blood_resident_cost", "blood_resident_batch",
+            "blood_game_search",
         ]
     }
 }
