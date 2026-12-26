@@ -1,3 +1,4 @@
+import {surfaceTextures} from './surface-textures.js';
 import {addOpenCity} from './opencities.js';
 import {shopMaterial,fasciaPanel} from './shopfronts.js';
 import * as T from './vendor/three.module.js';
@@ -72,16 +73,8 @@ function makeSidingTexture(renderer){
  return tex;
 }
 
-export function addArchitecture(scene,renderer,geo=window.Geo,sites=null){
+export function addArchitecture(scene,renderer,geo=window.Geo,sites=null,tex=surfaceTextures(renderer)){
  const Geo=geo;
- const loader=new T.TextureLoader();
- function tex(file,color=true){
-  let t=loader.load('assets/materials/'+file);
-  t.wrapS=t.wrapT=T.RepeatWrapping;
-  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  if(color)t.colorSpace=T.SRGBColorSpace;
-  return t;
- }
  const brick=tex('brick-color.jpg'),normal=tex('brick-normal.jpg',false),concrete=tex('concrete-color.jpg'),sidewalkNorm=tex('sidewalk-normal.jpg',false);
  const stores=tex('storefronts.jpg');
  const roofTex=makeRoofTexture(renderer);
