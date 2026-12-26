@@ -34,6 +34,8 @@ test('rain is batched, cheaper on mobile and hidden when dry; beads only in cock
  update(.01,1,'high',false);assert.ok(streaks.visible&&!beads.visible);
  const full=streaks.geometry.drawRange.count;
  update(.01,1,'mobile',true);assert.ok(beads.visible);assert.ok(streaks.geometry.drawRange.count<full/2);
+ assert.equal(beads.material.depthTest,true);
+ assert.equal(beads.material.depthWrite,false);
  update(.01,0,'high',true);assert.ok(!streaks.visible&&!beads.visible);
 });
 test('rain lengthens stops for both pedal and reverse-key braking without adding speed',()=>{

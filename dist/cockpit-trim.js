@@ -1,4 +1,33 @@
 import * as T from './vendor/three.module.js';
+import {mergeGeometries} from './vendor/BufferGeometryUtils.js';
+
+// Bake rigid siblings once, before attaching the moving wheel or the
+// interchangeable dashboard. Door, seat and switch groups keep their own
+// culling bounds and the mirrored groups keep their original winding.
+export function batchTrim(root){
+ const byMaterial=new Map();
+ for(const child of root.children){
+  if(child.isGroup)batchTrim(child);
+  if(!child.isMesh||child.material.transparent)continue;
+  if(!byMaterial.has(child.material))byMaterial.set(child.material,[]);
+  byMaterial.get(child.material).push(child);
+ }
+ for(const [mat,parts] of byMaterial){
+  if(parts.length<2)continue;
+  const indexed=parts.every(part=>part.geometry.index);
+  const baked=mergeGeometries(parts.map(part=>{
+   part.updateMatrix();
+   const source=part.geometry;
+   const copy=source.index&&!indexed?source.toNonIndexed():source.clone();
+   return copy.applyMatrix4(part.matrix);
+  }));
+  if(!baked)continue;
+  const mesh=new T.Mesh(baked,mat);
+  mesh.receiveShadow=parts[0].receiveShadow;
+  root.remove(...parts);
+  root.add(mesh);
+ }
+}
 
 // Small repeatable surface details. Mipmaps keep individual stitches and
 // perforations from shimmering as the camera pulls back in portrait.
@@ -29,8 +58,9 @@ export function panel(width,height,depth,radius,bevel){
  s.moveTo(-a+r,-b).lineTo(a-r,-b).quadraticCurveTo(a,-b,a,-b+r)
   .lineTo(a,b-r).quadraticCurveTo(a,b,a-r,b).lineTo(-a+r,b)
   .quadraticCurveTo(-a,b,-a,b-r).lineTo(-a,-b+r).quadraticCurveTo(-a,-b,-a+r,-b);
+ const detail=Math.min(width,height)<.04;
  const geometry=new T.ExtrudeGeometry(s,{depth,bevelSize:bevel,bevelThickness:bevel,
-  bevelSegments:3,curveSegments:5}).translate(0,0,-depth/2);
+  bevelSegments:detail?1:2,curveSegments:detail?2:4}).translate(0,0,-depth/2);
  // ExtrudeGeometry splits the vertices at every triangle. Blend the
  // shoulder into the flat faces without welding the texture seams.
  const {position:p,normal}=geometry.attributes;

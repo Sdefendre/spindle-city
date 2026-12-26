@@ -30,10 +30,10 @@ function screenMesh(w,h,ctx){
  shape.moveTo(-a+r,-b).lineTo(a-r,-b).quadraticCurveTo(a,-b,a,-b+r)
   .lineTo(a,b-r).quadraticCurveTo(a,b,a-r,b).lineTo(-a+r,b)
   .quadraticCurveTo(-a,b,-a,b-r).lineTo(-a,-b+r).quadraticCurveTo(-a,-b,-a+r,-b);
- const frame=new T.ExtrudeGeometry(shape,{depth:.012,bevelSize:.009,bevelThickness:.004,bevelSegments:3});
+ const frame=new T.ExtrudeGeometry(shape,{depth:.012,bevelSize:.009,bevelThickness:.004,bevelSegments:2,curveSegments:6});
  const bezel=new T.Mesh(frame,new T.MeshStandardMaterial({color:0x242629,metalness:.49,roughness:.29,emissive:0x0b0d11}));
  bezel.position.z=-.012;group.add(bezel);
- const glass=new T.ShapeGeometry(shape),{position,uv}=glass.attributes;
+ const glass=new T.ShapeGeometry(shape,6),{position,uv}=glass.attributes;
  for(let i=0;i<position.count;i++)uv.setXY(i,.5+position.getX(i)/w,.5+position.getY(i)/h);
  const face=new T.Mesh(glass,new T.MeshBasicMaterial({map:texture,toneMapped:false}));
  face.position.z=.005;group.add(face);
@@ -44,7 +44,7 @@ function dial(ctx,state,x,y,centered=false){
  const {speed,units,night,reverse}=state;
  const gear=reverse?'R':Math.abs(speed)>.05?'D':'P';
  ctx.textAlign=centered?'center':'left';
- ctx.fillStyle=night?'#f9fbff':'#18212c';
+ ctx.fillStyle=night?'#deebfa':'#18212c';
  ctx.font='600 122px system-ui';
  ctx.fillText(String(speedValue(speed,units)),x,y);
  ctx.font='650 29px system-ui';
@@ -63,7 +63,7 @@ function drawCenter(buffers,state,accent){
  const {night,assist,time,road}=state;
  drawDrivingDisplay(drive,455,580,{...state,compact:true,labels:false});
  // The centre screen is scaled down to about a quarter of its canvas size.
- drawNavigation(map,569,580,{...state,markerScale:3});
+ drawNavigation(map,569,580,{...state,markerScale:night?4:3});
  ctx.drawImage(drive.canvas,0,0);
  ctx.drawImage(map.canvas,455,0);
  // Preserve road contrast on the small glass display in bright daylight.
@@ -72,14 +72,11 @@ function drawCenter(buffers,state,accent){
   ctx.drawImage(map.canvas,455,0);
   ctx.globalCompositeOperation='source-over';
  }
- if(night){
-  ctx.fillStyle='rgba(3,14,22,.75)';ctx.fillRect(0,0,1024,580);
- }
  dial(ctx,state,27,175);
  ctx.fillStyle=night?'#152026':'#f7f9fb';
  ctx.fillRect(455,0,569,68);
  ctx.fillStyle=night?'#394957':'#bdc6ce';ctx.fillRect(453,0,3,580);ctx.fillRect(455,68,569,3);
- ctx.fillStyle=night?'#f5faff':'#17232a';ctx.font='650 34px system-ui';
+ ctx.fillStyle=night?'#d9e8f4':'#17232a';ctx.font='650 34px system-ui';
  ctx.fillText(road||'Navigation',482,46,360);
  ctx.textAlign='right';ctx.fillText(time,997,46,131);ctx.textAlign='left';
  // A dark status rail remains readable across both day and night exposures.
@@ -116,11 +113,11 @@ export function makeDisplays(id,buffers){
   cluster.group.position.set(-.136,-.225,-.756);cluster.group.rotation.x=-.045;
   root.add(cluster.group);
  }
- let last=-Infinity;
+ let last=-Infinity,lastNight;
  function update(frame,steer){
   const now=performance.now();
-  if(now-last<125)return;
-  last=now;
+  if(now-last<125&&lastNight===frame.night)return;
+  last=now;lastNight=frame.night;
   const state={...frame.displayState(),reverse:frame.reverse,night:frame.night,time:frame.time,steer};
   drawCenter(buffers,state,spec.accent);center.texture.needsUpdate=true;
   if(cluster){drawCluster(buffers.cluster,state);cluster.texture.needsUpdate=true}

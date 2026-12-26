@@ -39,6 +39,28 @@ test('tier changes update the same camera and bypass all post draws on mobile an
  presentation.render(0);assert.deepEqual(calls,['scene']);assert.equal(renderer.toneMappingExposure,1.2);
 });
 
+test('leaving first person restores streetlight coverage on the same post pass',t=>{
+ const scene=new Scene(),camera=new PerspectiveCamera(),sun=new DirectionalLight();
+ let uniforms;
+ const renderer={shadowMap:{},extensions:{has:()=>true},getPixelRatio:()=>1,setPixelRatio(){},
+  getDrawingBufferSize:v=>v.set(1280,800),setRenderTarget(){},
+  render(s){if(s!==scene)uniforms=s.children[0].material.uniforms}};
+ const previous=globalThis.addEventListener;
+ globalThis.addEventListener=()=>{};
+ t.after(()=>{if(previous)globalThis.addEventListener=previous;else delete globalThis.addEventListener});
+ const post=makePresentation(renderer,scene,camera);
+ post.setQuality(renderOptions({...loadSettings(null),quality:'high'},false,0,1),sun);
+ post.setLamps([{x:2,y:4,z:-3}]);
+ post.setNight(1,true);post.render(0);
+ assert.equal(uniforms.inCabin.value,true);
+ assert.equal(uniforms.lampCount.value,1);
+ post.setNight(1);post.render(.016);
+ assert.equal(uniforms.inCabin.value,false);
+ assert.equal(uniforms.lampCount.value,1);
+ post.setNight(0,true);post.render(.032);
+ assert.equal(uniforms.lampCount.value,0);
+});
+
 test('holding the view button looks back without switching cameras on release',()=>{
  let time=0,clicks=0;
  const button={setPointerCapture(){}},held=bindView(button,()=>clicks++,()=>true,()=>time);
