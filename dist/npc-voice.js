@@ -1,15 +1,32 @@
 import {actor,clipPath} from './voice-cast.js';
 
+// A hint for the usual starting sidewalk. walkStart confirms the actual
+// speaker on each device, which can differ with crowd size or obstructions.
+let opening;
+export function warmOpening(city){
+ const id={boston:0,'fall-river':1,'new-bedford':2}[city];
+ if(Number.isInteger(id))opening=prepare(id,['hello','greeting']);
+}
+function prepare(id,keys){
+ const clips=new Map();
+ for(const key of keys){
+  const url=new URL(clipPath(id,key),import.meta.url);
+  clips.set(key,fetch(url,{priority:'high'}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null));
+ }
+ return {id,clips};
+}
+
 // Short authored lines are pre-rendered by Kokoro. Only custom answers need
 // the speech worker. Reuse the game's unlocked audio context on touch devices.
 export function makeVoice(engine){
  let worker,loading=false,ready=false,failed=false,percent=0,deadline;
- let turn=0,playing=null,request=null,reply=null,first=null;
+ let turn=0,playing=null,request=null,reply=null,first=opening,topics;
+ opening=null;
  function prepareHello(id){
-  // Only the on-foot start has a known first speaker. Warm one small clip
-  // during the walk so it does not queue behind on-demand city models.
-  const url=new URL(clipPath(id,'hello'),import.meta.url);
-  first={id,bytes:fetch(url,{priority:'high'}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)};
+  if(first?.id!==id)first=prepare(id,['hello','greeting']);
+ }
+ function prepareTopics(id,city){
+  if(!engine.muted&&engine.mix.master)topics=prepare(id,['neighborhood',city,'drive']);
  }
  function stop(){
   turn++;
@@ -35,7 +52,9 @@ export function makeVoice(engine){
   reset();failed=true;
  }
  function arm(){
-  clearTimeout(deadline);deadline=setTimeout(fail,90000);
+  // Startup includes the worker import and WASM download. Neither reports
+  // model progress while waiting behind the city's first asset requests.
+  clearTimeout(deadline);deadline=setTimeout(fail,loading?300000:90000);
  }
  function enable(){
   if(worker||engine.muted)return;
@@ -77,9 +96,13 @@ export function makeVoice(engine){
   try{
    const signal=request.signal;
    let bytes;
-   if(first&&key==='hello'){
-    const prepared=first;first=null;
-    if(prepared.id===person.i)bytes=await prepared.bytes;
+   const batch=key==='hello'||key==='greeting'?first:topics;
+   if(batch?.id===person.i&&batch.clips.has(key)){
+    const prepared=batch.clips.get(key);
+    // decodeAudioData consumes its ArrayBuffer, so use each response once.
+    batch.clips.delete(key);
+    bytes=await prepared;
+    if(signal.aborted)return;
    }
    if(!bytes){
     const url=new URL(clipPath(person.i,key),import.meta.url);
@@ -98,5 +121,5 @@ export function makeVoice(engine){
   if(failed)return 'AI voice unavailable';
   return reply?'Voicing reply…':'';
  }
- return {speak,stop,prepareHello,enable,status,destroy(){stop();reset()},get speaking(){return !!playing}};
+ return {speak,stop,prepareHello,prepareTopics,enable,status,destroy(){stop();reset()},get speaking(){return !!playing}};
 }

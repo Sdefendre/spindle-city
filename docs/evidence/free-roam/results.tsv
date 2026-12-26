@@ -6,3 +6,6 @@ npc-pose	early prototype	visual inspection	additive pose drift	restored mixer po
 clothing	early prototype	visual inspection	torso clipping	covered triangles removed	keep	checked the front view on desktop and portrait
 voice-system	early prototype	speech quality	OS novelty voices	OS narrator voices	discard	both had an artificial cadence
 voice-kokoro	early prototype	MP3 footprint	OS narrator	4361928 bytes total	keep	individual lines on demand and generated speech in worker
+hello	bdb37c5	ms from approach prompt to source start	683	8	keep	5 s delay per MP3 on local Boston
+conversation	bdb37c5	ms from T to source start	5020	19	keep	same 5 s delay
+first-topic	bdb37c5	ms from click to source start	5029	308	keep	same 5 s delay

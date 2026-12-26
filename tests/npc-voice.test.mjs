@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {makeVoice} from '../dist/npc-voice.js';
+import {makeVoice,warmOpening} from '../dist/npc-voice.js';
 import {actor} from '../dist/voice-cast.js';
 
 test('every authored line has a compressed Kokoro recording with a matching script',()=>{
@@ -15,7 +15,7 @@ test('every authored line has a compressed Kokoro recording with a matching scri
  for(const {path} of lines)assert.ok(statSync('dist/'+path).size>1400,path);
 });
 
-function setup(t){
+function setup(t,city){
  const sources=[],requests=[];
  const bus={context:{
   createBufferSource(){
@@ -30,6 +30,7 @@ function setup(t){
  globalThis.fetch=(url,{signal})=>new Promise(resolve=>requests.push({
   url,signal,finish:()=>resolve({ok:true,arrayBuffer:async()=>[1,2,3]})
  }));
+ if(city)warmOpening(city);
  const voice=makeVoice(engine);
  t.after(()=>{globalThis.fetch=fetch;voice.destroy()});
  return {engine,voice,sources,requests};
@@ -72,11 +73,50 @@ test('generated answers use the same cast and discard stale worker results',asyn
  assert.ok(voice.speaking);
 });
 
-test('on-foot start warms one greeting and reuses its response on approach',async t=>{
- const {voice,requests,sources}=setup(t);
- voice.prepareHello(0);
- const play=voice.speak({i:0},'Hi','hello');
- requests[0].finish();await play;
- assert.equal(requests.length,1);
- assert.equal(sources.length,1);
+test('early opening clips match each spawn and are used once without refetching',async t=>{
+ for(const [city,i] of [['boston',0],['fall-river',1],['new-bedford',2]]){
+  await t.test(city,async sub=>{
+   const {voice,requests,sources}=setup(sub,city);
+   assert.equal(requests.length,2);
+   voice.prepareHello(i);
+   for(const [n,key] of ['hello','greeting'].entries()){
+    assert.ok(requests[n].url.href.endsWith('/0'+i+'/'+key+'.mp3'));
+    const play=voice.speak({i},'Hi',key);
+    requests[n].finish();await play;
+   }
+   assert.equal(requests.length,2);
+   assert.equal(sources.length,2);
+   const again=voice.speak({i},'Hi','greeting');
+   assert.equal(requests.length,3);
+   requests[2].finish();await again;
+  });
+ }
+});
+
+test('a different walker replaces the hint and a late clip stays silent after leaving',async t=>{
+ const {voice,requests,sources}=setup(t,'boston');
+ voice.prepareHello(4);
+ assert.match(requests[2].url.href,/04\/hello\.mp3$/);
+ const play=voice.speak({i:4},'Hi','hello');
+ voice.stop();
+ for(const req of requests)req.finish();
+ await play;
+ assert.equal(sources.length,0);
+});
+
+test('only audible conversations warm their three replies and never mix up locals',async t=>{
+ const {voice,engine,requests,sources}=setup(t);
+ engine.muted=true;
+ voice.prepareTopics(0,'boston');
+ assert.equal(requests.length,0);
+ engine.muted=false;
+ voice.prepareTopics(0,'boston');
+ assert.equal(requests.length,3);
+ const play=voice.speak({i:0},'Beacon Hill.','boston');
+ requests[1].finish();await play;
+ assert.equal(requests.length,3);
+ const next=voice.speak({i:1},'Drive safely.','drive');
+ assert.match(requests[3].url.href,/01\/drive\.mp3$/);
+ requests[3].finish();await next;
+ assert.equal(sources.length,2);
 });
