@@ -144,3 +144,24 @@ test('quick answers match the spoken script for every local in every city',async
   }
  }
 });
+
+test('speech metadata uses decoded byte counts without buffering model streams',async()=>{
+ const {speechResponse}=await import('../dist/speech-response.js');
+ const {gzipSync}=await import('node:zlib');
+ const config=readFileSync('dist/vendor/kokoro/model/config.json');
+ const compressed=gzipSync(config).length;
+ assert.ok(compressed>config.length);
+ const headers={'content-type':'application/json','content-encoding':'gzip','content-length':compressed};
+ const result=await speechResponse(new Response(config,{headers}));
+ assert.equal(Number(result.headers.get('content-length')),config.length);
+ assert.equal(result.headers.has('content-encoding'),false);
+ assert.deepEqual(await result.json(),JSON.parse(config));
+ for(const response of [
+  new Response('model',{headers:{...headers,'content-type':'application/octet-stream'}}),
+  new Response(config,{headers:{'content-type':'application/json'}}),
+  new Response('unavailable',{headers,status:404})
+ ]){
+  assert.equal(await speechResponse(response),response);
+  assert.equal(response.bodyUsed,false);
+ }
+});
