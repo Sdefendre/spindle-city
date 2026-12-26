@@ -141,11 +141,23 @@ test('long-lived games check again when visible without polling hidden tabs',asy
  assert.deepEqual(g.events,['check','check']);
 });
 
-test('only cache hits for the same content hash can skip a network check',async()=>{
+test('immutable bundles can reuse the HTTP cache before populating the shell cache',async()=>{
  const {load,requests,cache}=worker();
  cache.set(scope+'game-ABCD2345.js','current bundle');
  assert.equal(await load('game-ABCD2345.js'),'current bundle');
  assert.equal(requests.length,0);
  await load('game-ABCD2346.js');
- assert.deepEqual(requests,[[scope+'game-ABCD2346.js','no-cache']]);
+ await load('game-ABCD2346.js');
+ assert.deepEqual(requests,[[scope+'game-ABCD2346.js','default']]);
+});
+
+test('only a matching immutable Boston map can skip revalidation',async()=>{
+ const {load,cache,requests}=worker();
+ const current='boston-map-ea6aec00518da87b.js';
+ cache.set(scope+current,'packed city');
+ assert.equal(await load(current),'packed city');
+ assert.equal(requests.length,0);
+ await load('boston-map-ea6aec00518da87c.js');
+ await load('assets/boston-map.js');
+ assert.deepEqual(requests.map(([,mode])=>mode),['default','no-cache']);
 });

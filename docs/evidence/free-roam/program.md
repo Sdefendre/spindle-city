@@ -30,3 +30,23 @@ For each of the three detailed MakeHuman models, inspect the neutral, half and f
 Serve the previous raw release and the [staged Pages build](../../../CONTRIBUTING.md#preview-the-pages-release) with the same HTTP server, with gzip for HTML, CSS and JavaScript. Run `node scripts/benchmark-start.cjs http://127.0.0.1:8767/ http://127.0.0.1:8768/` with Playwright and Chrome for Testing. This experiment uses separate browser profiles on an Apple M4 Pro with Metal, 1280 × 800, 10 Mbps download and 50 ms latency. The first timestamp is taken when the first render enables the controls. The second includes the browser clicking Start on foot and observing the playing state. Both allow artwork to keep streaming.
 
 In a separate run under the same network settings, walk up to Avery in Boston, listen to the greeting, open the conversation, choose the first topic, then type “What's your name?” and “Where can I get coffee?” Wait for each line to end. Check Web Audio source starts, audio levels and captions, and verify that neither model runtime loads. Time each answer from starting the Ask click until the test observes playback. These measurements apply to the opening resident's prepared lines. They exclude the optional generative model and device output latency. Review the [gameplay clip](../instant/talk.mp4) and check the mobile dialog as well.
+
+## Compact Boston paths
+
+The slowest part of several public cold starts was the Boston map. Compare two staged
+[Pages builds](../../../CONTRIBUTING.md#preview-the-pages-release) with gzip enabled for both.
+Run `START_MBPS=1.5 node scripts/benchmark-start.cjs http://127.0.0.1:8767/ http://127.0.0.1:8768/`
+and repeat at the default 10 Mbps. Keep the same ABBA order, fresh profiles and 50 ms latency.
+The table in [results.tsv](results.tsv) lists each build's samples in execution order.
+
+A separate 1 Mbps test opened Boston, clicked or tapped Start on foot as soon as possible,
+then held W after a 450 ms pause. It observed the first non-silent Web Audio greeting and
+checked that neither optional model was requested. The screenshots were requested at the
+same offset (6.94 seconds). A busy renderer can delay capture until it presents another
+frame, so use the measured timestamps for timing comparisons. The [clip](../compact-boston/walk.mp4)
+shows the staged game without network throttling, including the dialogue and map controls.
+
+The compact script restores all five geometry layers before building geography. Compare the
+entire decoded map against the source, including metadata and point order. If a stale page
+requests a retired script, the normal map remains available. Also check a malformed response
+in a local browser test, both other cities, and two returns after service worker activation.

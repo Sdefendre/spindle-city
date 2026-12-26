@@ -1,7 +1,7 @@
+import {loadMap} from './load-map.js';
 const city=window.activeCity;
 async function loadCity(){
- if(!window[city.mapKey])await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=city.mapAsset;script.onload=resolve;script.onerror=()=>reject(new Error('Could not load '+city.name+' map data.'));document.head.append(script)});
- window.CITY_DATA=window[city.mapKey];
+ window.CITY_DATA=await loadMap(city);
  if(window.Geo?.data!==window.CITY_DATA)window.Geo=window.createGeography(window.CITY_DATA);
  document.getElementById('bostonCredit').hidden=city.id!=='boston';
  const brandTitle=(city.brand||'SPINDLE CITY').replace(/\b\w+/g,w=>w[0]+w.slice(1).toLowerCase());

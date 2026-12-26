@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 // Pass a baseline and a staged release URL. Each navigation gets a new profile.
 // Compare in ABBA order to reduce sensitivity to machine warmup.
+// Override START_MBPS to repeat the same route on a slower link.
+const mbps=Number(process.env.START_MBPS??10);
+if(!Number.isFinite(mbps)||mbps<=0)throw Error('Expected a positive START_MBPS');
 const {chromium}=require('playwright');
 async function measure(input){
  const url=new URL(input);
@@ -11,7 +14,7 @@ async function measure(input){
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   const cdp=await page.context().newCDPSession(page);
   await cdp.send('Network.enable');
-  await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:50,downloadThroughput:1250000,uploadThroughput:750000});
+  await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:50,downloadThroughput:mbps*125000,uploadThroughput:750000});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',r=>{if(r.status()>=400)errors.push(r.url())});
@@ -32,7 +35,7 @@ async function measure(input){
   await page.waitForSelector('body.playing',{state:'attached'});
   const result=await page.evaluate(()=>({readyMs:window.readyMs,finished:window.finished,walkingMs:Math.round(performance.now())}));
   if(errors.length)throw Error(errors.join(', '));
-  console.log(JSON.stringify({url:url.href,...result}));
+  console.log(JSON.stringify({url:url.href,mbps,...result}));
  }finally{await browser.close()}
 }
 (async()=>{
