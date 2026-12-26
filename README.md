@@ -1,6 +1,6 @@
 # Spindle City
 
-**An open-source browser game about walking, driving and getting to know two real New England cities.**
+**An open-source browser game about walking, driving and getting to know three Massachusetts cities.**
 
 [Play it now](https://sdefendre.github.io/spindle-city/) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Credits](CREDITS.md) · [Issues](https://github.com/Sdefendre/spindle-city/issues)
 
@@ -8,9 +8,19 @@
 
 ![Spindle City at night: a brick street lit by streetlights, HUD hidden](docs/evidence/night-lights/after/desktop.png)
 
-Spindle City is a static Three.js game set on real OpenStreetMap streets in Fall River and New Bedford, Massachusetts. Walk the sidewalks, choose one of four EVs, drive the mapped roads, follow a GPS route, run courier jobs and watch the city go from daylight to streetlights. There is no build step, no bundler and no server: `dist/` is the source, and any static file host can serve it.
+Spindle City is a static Three.js game set on real OpenStreetMap streets in Fall River, New Bedford and Boston, Massachusetts. Walk the sidewalks, choose one of four EVs, drive the mapped roads, follow a GPS route, run courier jobs and watch the city go from daylight to streetlights. There is no build step, no bundler and no server: `dist/` is the source, and any static file host can serve it.
 
-The Fall River play space is branded **Spindle City** and New Bedford is **Harbor City**. Both are original game worlds assembled from public map data, not ports or recreations of an existing game.
+Fall River is **Spindle City**, New Bedford is **Harbor City** and Boston is **Hub City**. Each destination has its own map, missions, records and discoveries.
+
+### Boston and the city passport
+
+Select **Choose a different city → Boston** on the start screen or open the game with `?city=boston`. Drive from Beacon Hill to the North End or across the river to the Charlestown Navy Yard. In the map, choose a GPS destination or use **Explore landmarks** to jump to a viewing spot with your car parked nearby.
+
+Visit the five designated stops in a city to earn its passport stamp. Boston follows the [OpenCities tour](https://github.com/william-wei-zhu/opencities/blob/8361d4a316e2835ee2ced17022f0feace73baf36/places/us/boston/place.json) through Faneuil Hall, Old North Church, Massachusetts State House, USS Constitution and Trinity Church, in any order. Boston City Hall and Custom House Tower bring the full discovery count to seven. Existing discoveries in the original two cities count toward their stamps. Resetting exploration clears the current city's stamp and discoveries.
+
+[Watch a Boston drive and tour](docs/evidence/opencities/boston.mp4) · [See the street map](docs/evidence/opencities/after/map-desktop.png)
+
+Boston uses a bounded extract. Building footprints, roof sections, park trees, waterways and elevation come from OpenCities. Road names, junctions and one-way directions come from OpenStreetMap. The renderer simplifies roofs and façades, omits underground roads and keeps the driving surface flat.
 
 ![Model Y, Model 3, Model X and Cybertruck](docs/evidence/realism/lineup.jpg)
 
@@ -28,7 +38,7 @@ This is a playable prototype, not a finished game. What is missing is listed in 
 
 | Area | What works today |
 | --- | --- |
-| Two cities | Fall River and New Bedford, each a separate bounded OSM extract with streets, footprints, parks, coastline and water. Switching cities reloads the map and keeps separate discovery saves. |
+| Three cities | Fall River, New Bedford and Boston, each a separate bounded map with streets, footprints, parks, coastline and water. Switching cities reloads the map and keeps separate discovery saves. |
 | On foot | Third- and first-person walking, camera-relative movement, sprint, drag or arrow-key look, wheel zoom, building/water/prop collisions. |
 | Driving | Enter and exit the car, fixed-step bicycle model with swept-box collision, 27 m/s on highways and 18 m/s elsewhere, hard brake, reverse, boost with a recharge meter. |
 | Car feel | Speed-linked chase camera and FOV, body roll and pitch, brake and reverse lights, impact shake, all disabled under `prefers-reduced-motion`. |
@@ -109,7 +119,7 @@ Any stick or trigger input cancels auto drive. After a connect, reconnect, overl
 | --- | --- |
 | Renderer | Three.js r180, vendored in `dist/vendor/` (MIT), with GLTFLoader, HDRLoader and RGBELoader |
 | Physics | cannon-es, vendored in `dist/vendor/` (MIT), for pedestrian knock-downs |
-| Map data | OpenStreetMap, ODbL, prepared offline by `scripts/prepare-map.py` into compact JS assets |
+| Map data | OpenStreetMap and OpenCities, prepared offline as local ODbL map assets |
 | App code | Plain ES modules and Canvas 2D. No bundler, no package.json, no framework |
 | Audio | WebAudio synthesis for the car and road, plus licensed clips on the deployed site |
 | PWA | `manifest.webmanifest` and a hand-written service worker |
@@ -125,6 +135,8 @@ Everything runs client-side. There is no backend, no account and no telemetry.
 | --- | --- |
 | `entry3d.js` | Boot: loads the selected city's map script, builds `Geo`, imports the game. |
 | `cities.js` | Per-city config: map asset, spawn, landmarks, highway access, branding. |
+| `passport.js` | Destination picker, city stamps and per-city discovery records. |
+| `opencities.js` | Renders the imported building sections, tiled façades and Boston landmarks in the city's existing geometry batches. |
 | `geography.js` | `Geo`: parses map data, road and landmark lookup, `blocked()` polygon tests. |
 | `play3d.js` | Main loop and glue: input, camera, character, car enter/exit, HUD, map, pause. |
 | `city3d.js` | Builds the 3D city (terrain, roads, buildings, water, lamps, sky); re-exports Three. |
@@ -176,13 +188,13 @@ Step out and enter a civilian compact, pickup, cargo van or sports coupe for dif
 
 ## Missions and waypoints
 
-Three starter missions and an optional relay run in both cities, each starting at a gold beacon on the road beside a mapped landmark (`places`). Drive or walk into one and press **E**, **A** on a controller, or tap **Start mission**. Only the first is open at the start; passing one unlocks the next.
+Three starter missions and an optional relay run in all three cities, each starting at a gold beacon on the road beside a mapped landmark (`places`). Drive or walk into one and press **E**, **A** on a controller, or tap **Start mission**. The first starter and the optional relay are available immediately. Passing a starter unlocks the next one.
 
 - **Morning Edition** (timed delivery): collect a bundle at one landmark and deliver it across downtown. The clock starts at pickup, and leaving the car for more than 12 s fails it.
 - **Harbor Lights** (checkpoint drive): drive a timed run of up to ten checkpoints along a planned waterfront road route.
 - **Field Notes** (on-foot scouting): walk to landmarks, hold still for 1.5 s to take each photo, then get into any car.
 
-- **Spindle to Bay** in Fall River and **Salt & Cobbles** in New Bedford combine a checkpoint drive, an on-foot survey and a timed delivery.
+- **Spindle to Bay** in Fall River, **Salt & Cobbles** in New Bedford and **Back Bay Dispatch** in Boston combine a checkpoint drive, an on-foot survey and a timed delivery.
 
 Street jobs track personal bests separately in each city. Improving a record pays the difference in pace bonuses. Auto drive cancels a street job. Existing top-five trial times carry over.
 
@@ -215,6 +227,17 @@ python3 -m http.server 8000 -d dist
 
 Then open the printed URL (for example <http://localhost:3000> or <http://localhost:8000>). Append `?lights=off` to disable the night streetlight pass when comparing performance.
 
+### Regenerate the Boston map
+
+The game ships with the generated [Boston map](dist/assets/boston-map.js). To rebuild it, use Python 3.9+, Shapely 2 with GEOS 3.10+ and curl. Run these commands from the project root in a Python environment with Shapely installed.
+
+```sh
+python3 scripts/prepare-opencities.py --fetch
+node --test tests/passport.test.mjs tests/neon-mission.test.mjs tests/activities.test.mjs
+```
+
+The importer pins the OpenCities revision and fetches current street geometry from Overpass. Omit `--fetch` to reuse the inputs in `data/opencities/boston/`. Street IDs can change when roads are remapped. Check the [source record](dist/assets/boston-map-source.json), the tour approaches and the activity routes before shipping a refresh.
+
 ## Tests
 
 ```sh
@@ -238,6 +261,7 @@ Full details, including per-file sources, are in [CREDITS.md](CREDITS.md), `dist
 | Asset or data | Source | License |
 | --- | --- | --- |
 | Map geometry, roads, buildings, water, parks | © OpenStreetMap contributors | ODbL 1.0 |
+| Boston scene and elevation | [OpenCities and its data contributors](CREDITS.md#map-data) | ODbL 1.0 |
 | Brick, asphalt, concrete and sidewalk textures; sunset HDR | Poly Haven | CC0 |
 | EV exterior models | [Sketchfab community artists](dist/assets/models/ev/CREDITS.txt) | CC BY 4.0 |
 | Cockpit | Original Three.js geometry | MIT |
@@ -257,7 +281,7 @@ Long-form development history, including what was validated in each graphics pas
 
 ### Terrain and navigation
 
-Open the map with **M** and select **Street map** to see shaded relief and your estimated elevation. Choose a destination while driving to preview the terrain profile from your position to the destination. The profile uses feet with mph and metres with km/h. The driving visualization also projects streets and traffic relative to the ground under the car. Elevation is approximate and does not change vehicle handling or collisions. Both cities use local USGS grids and fall back to a flat map if the data is unavailable.
+Open the map with **M** and select **Street map** to see shaded relief and your estimated elevation. Choose a destination while driving to preview the terrain profile from your position to the destination. The profile uses feet with mph and metres with km/h. The driving visualization also projects streets and traffic relative to the ground under the car. Elevation is approximate and does not change vehicle handling or collisions. Fall River and New Bedford use local USGS grids. Boston uses a resampled OpenCities grid. Navigation falls back to a flat map if elevation is unavailable.
 
 ### Choosing an electric vehicle
 

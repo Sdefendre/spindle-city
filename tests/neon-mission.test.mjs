@@ -9,7 +9,7 @@ const car=(x,y,speed=0)=>({pos:{x,y},inVehicle:true,speed,vehicleDestroyed:false
 const run=(def,r,ctx,seconds,dt=.1)=>{const ev=[];for(let t=0;t<seconds-1e-9;t+=dt)ev.push(...stepRun(def,r,ctx,dt));return ev};
 
 // Pure geometry helper matching dist/geography.js + dist/play3d.js + dist/missions.js
-// so we verify the real shipped Fall River and New Bedford map extracts without a DOM.
+// so we verify the real shipped city map extracts without a DOM.
 function pointInPoly(poly,x,y){
  let inside=false;
  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
@@ -48,6 +48,7 @@ async function loadShippedCities(){
   await import('../dist/cities.js');
   await import('../dist/assets/city-map.js');
   await import('../dist/assets/new-bedford-map.js');
+  await import('../dist/assets/boston-map.js');
   shippedCities=Object.values(window.CITY_CONFIGS).map(cfg=>{
    const Geo=buildCityGeo(window[cfg.mapKey]);
    const places=extractPlaces(Geo,cfg);
@@ -61,9 +62,9 @@ async function loadShippedCities(){
  }
 }
 
-test('both shipped cities preserve the first three missions and add an optional flavored fourth mission',async()=>{
+test('all shipped cities preserve the first three missions and add an optional flavored fourth mission',async()=>{
  const cities=await loadShippedCities();
- assert.equal(cities.length,2);
+ assert.deepEqual(cities.map(c=>c.cfg.id),['fall-river','new-bedford','boston']);
  const fourths={};
  for(const {cfg,Geo,defs} of cities){
   assert.deepEqual(defs.map(d=>d.id),['morning-edition','harbor-lights','field-notes','heritage-relay']);
@@ -101,6 +102,9 @@ test('both shipped cities preserve the first three missions and add an optional 
   fourths[cfg.id]=m4;
  }
  // Distinct local flavor and landmarks between Fall River and New Bedford.
+ assert.equal(fourths.boston.title,'Back Bay Dispatch');
+ assert.equal(fourths.boston.start.name,'Trinity Church');
+ assert.equal(fourths.boston.objectives[4].drop.name,'Old North Church');
  const fr=fourths['fall-river'],nb=fourths['new-bedford'];
  assert.notEqual(fr.title,nb.title);
  assert.notEqual(fr.intro,nb.intro);
@@ -264,6 +268,27 @@ test('starter missions use dry checkpoints and allow onward navigation after wat
    assert.ok(route,cfg.id+' needs a way out from the waterfront');
    const end=route.points.at(-1);
    assert.ok(Math.hypot(to.x-end.x,to.y-end.y)<26);
+  }
+ }
+});
+
+test('every Boston tour stop has a two-way connection to every other stop through drivable streets',async()=>{
+ const {cfg,Geo,places}=(await loadShippedCities()).find(({cfg})=>cfg.id==='boston');
+ assert.equal(places.length,7);
+ assert.deepEqual(places.map(p=>p.name),cfg.tours);
+ assert.ok(Geo.roads.some(r=>r.id===cfg.highwayRoadId&&r.name==='Storrow Drive'));
+ for(const a of places){
+  const poi=Geo.data.pois.find(p=>p.name===a.name);
+  assert.deepEqual([a.x,a.y],poi.p);
+  assert.ok(Geo.buildings.some(b=>b.name===a.name));
+  assert.equal(Geo.blocked(a.x,a.y),false);
+  for(const b of places){
+   if(a===b)continue;
+   const route=planRoadRoute(Geo,a,b,{approach:true});
+   const label=a.name+' to '+b.name;
+   assert.ok(route?.distance>0,label);
+   const end=route.points.at(-1);
+   assert.ok(Math.hypot(end.x-b.x,end.y-b.y)<2,label);
   }
  }
 });
