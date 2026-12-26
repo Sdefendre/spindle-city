@@ -67,3 +67,44 @@ test('off-map coast edges and overlapping polygons keep point-specific shore res
   assert.equal(geo.blocked(x,87),wet);
  }
 });
+
+test('nearest road preserves source order, exact projections and filters at grid seams',()=>{
+ const street=(x,name,type='residential')=>({...road([[x,0],[x,256]],'bridge'),name,type});
+ const {geo}=geography({roads:[
+  street(127,'Path','footway'),street(129,''),street(126,'West'),street(130,'East'),
+ ]});
+ const {nearestRoad,roads}=geo;
+ assert.equal(nearestRoad(128,64).r,roads[0]);
+ assert.equal(nearestRoad(128,64,true).r,roads[1]);
+ assert.equal(nearestRoad(128,64,true,true).r,roads[2]);
+ assert.equal(nearestRoad(128.001,64,true,true).r,roads[3]);
+ const edge=nearestRoad(78,50,true,true);
+ assert.equal(edge.r,roads[2]);
+ assert.equal(edge.distance,48);
+ assert.equal(edge.x,126);
+ assert.equal(edge.y,50);
+});
+
+test('distant goals and off-map points still find the closest eligible road',()=>{
+ const {geo}=geography({width:512,roads:[
+  {...road([[63,0],[63,255]],'tunnel'),name:''},
+  {...road([[320,64],[320,110]],'tunnel'),name:'Far'},
+  {...road([[192,64],[192,110]],'tunnel'),name:'Near'},
+ ]});
+ assert.equal(geo.nearestRoad(63,72,true,true).r.name,'Near');
+ assert.equal(geo.nearestRoad(-500,72,true,true).r.name,'Near');
+ assert.equal(geo.nearestRoad(600,72,true,true).r.name,'Far');
+ assert.equal(geography({}).geo.nearestRoad(90,100).distance,Infinity);
+});
+
+test('buildings span narrow cells and bridge clearance extends across a water grid seam',()=>{
+ const {geo}=geography({
+  buildings:[rect(31,31,129,64)],water:[rect(32,100,224,180)],
+  roads:[road([[65,140],[126,140]],'bridge')],
+ });
+ for(const x of [31,32,63.99,64,96,127.99,128])assert.ok(geo.blocked(x,41));
+ assert.equal(geo.blocked(130,41),false);
+ assert.equal(geo.blocked(129,140),false);
+ assert.equal(geo.blocked(138,140),true);
+ assert.equal(geo.blocked(129,140),false);
+});
