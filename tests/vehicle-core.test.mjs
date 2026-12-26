@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classes,hit,service,driveInput,repairCost,speedLimit} from '../dist/vehicle-core.js';
+import {classes,hit,service,driveInput,speedLimit} from '../dist/vehicle-core.js';
 import {stepDriving} from '../dist/driving.js';
 import {Scene} from '../dist/vendor/three.module.js';
 
@@ -45,24 +45,14 @@ test('scrapes cost nothing, severe impacts accumulate and wrecks cannot drive',(
  assert.equal(car.health,0);assert.equal(car.destroyed,true);assert.equal(car.velocity,0);
  const s={x:0,z:0,heading:0,speed:0};stepDriving(s,driveInput(car,{throttle:-1,boost:true}),.1,null);assert.equal(s.speed,0);
 });
-test('only one paid repair per garage visit can reduce heat, even after a car swap',()=>{
- const car={health:0,destroyed:true},wanted={stars:3,searching:true},visit={};
- assert.equal(service(car,repairCost-1,wanted,visit),null);assert.equal(car.health,0);
- assert.deepEqual(service(car,repairCost,wanted,visit),{cost:repairCost,stars:2});
- assert.equal(car.health,100);assert.equal(car.destroyed,false);
- wanted.stars=2;
- assert.equal(service({health:15},repairCost,wanted,visit).stars,2);
- visit.cooled=false; // Leave the shop, then come right back.
- assert.equal(service({health:15},repairCost,wanted,visit,null,11).stars,2);
- assert.equal(service({health:15},repairCost,wanted,visit,null,12).stars,1);
- assert.equal(service({health:15},repairCost,wanted,visit,null,30).stars,2);
+test('free roadside repair restores a wreck without repainting',()=>{
+ const wreck={health:0,destroyed:true,paint:2};
+ assert.deepEqual(service(wreck,{respray:false}),{repaired:true,resprayed:false});
+ assert.equal(wreck.health,100);assert.equal(wreck.destroyed,false);assert.equal(wreck.paint,2);
 });
-test('respray alone, roadside repair, active pursuit and Getaway never clear heat',()=>{
- const wanted={stars:2,searching:true};
- for(const health of [undefined,100])assert.equal(service({health},75,wanted,{}).stars,2);
- const wreck={health:0,destroyed:true};
- assert.equal(service(wreck,75,wanted,null).stars,2);assert.equal(wreck.destroyed,false);
- assert.equal(service({health:10},75,{...wanted,searching:false},{}).stars,2);
- assert.equal(service({health:10},75,wanted,{},'escape').stars,2);
- assert.equal(service({health:10},75,{...wanted,stars:0},{}).stars,0);
+test('free garage service restores and resprays independently of game state',()=>{
+ const car={health:15,paint:3};
+ assert.deepEqual(service(car),{repaired:true,resprayed:true});
+ assert.equal(car.health,100);assert.equal(car.paint,0);
+ assert.equal(service(null),null);
 });

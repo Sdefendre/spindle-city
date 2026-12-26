@@ -1,0 +1,8 @@
+trial	reference	metric	baseline	candidate	decision	evidence
+cockpit-map	7ba9681	hidden paints in 7s	31,32	0,0	keep	exterior continued painting 19,19 times
+driving	7ba9681	p50/p95 ms	8.3/9.2,8.3/9.2	8.3/9.1,8.3/9.1	check	both builds 0.24% long frames during acceleration
+startup	7ba9681	ms from navigation to cockpit	2043.5,2083.1	2197.5,2337.1	check	track the extra cold start cost in follow-up
+npc-pose	early prototype	visual inspection	additive pose drift	restored mixer pose	keep	shoulder deformation eliminated
+clothing	early prototype	visual inspection	torso clipping	covered triangles removed	keep	checked the front view on desktop and portrait
+voice-system	early prototype	speech quality	OS novelty voices	OS narrator voices	discard	both had an artificial cadence
+voice-kokoro	early prototype	MP3 footprint	OS narrator	4361928 bytes total	keep	individual lines on demand and generated speech in worker

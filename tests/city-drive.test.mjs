@@ -1,23 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseRecords,serializeRecords,completeActivity,recordsKey} from '../dist/activities-core.js';
 import {canSpotPlayer,updateSearchMemory,createSearchMemory} from '../dist/wanted-core.js';
 import {carOccupiesPoint} from '../dist/pedestrians.js';
 import {stepDriving} from '../dist/driving.js';
 
-test('trial records migrate, pay a best bonus once and reject assisted runs',()=>{
- const trial={id:'trial',activity:true,objectives:[{timeLimit:90}]};
- const records=parseRecords(null,[trial],'[42,37,-1,999]');
- assert.deepEqual(records.trialTimes,[37,42]);
- const pass=()=>({id:'trial',index:1,status:'passed',split:24});
- const r=pass();
- assert.ok(completeActivity(records,trial,r).pbBonus>0);
- assert.equal(completeActivity(records,trial,r).valid,false);
- assert.equal(completeActivity(records,trial,pass()).pbBonus,0);
- assert.equal(completeActivity(records,trial,{...pass(),split:10},{assisted:true}).valid,false);
- assert.equal(parseRecords(serializeRecords(records),[trial]).best.trial,24);
- assert.notEqual(recordsKey('fall-river'),recordsKey('new-bedford'));
-});
 test('buildings block police sight and hidden movement leaves the last sighting intact',()=>{
  const cop={x:0,y:0,heading:0},player={x:0,y:105};
  assert.ok(canSpotPlayer(cop,player));

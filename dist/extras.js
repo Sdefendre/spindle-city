@@ -1,5 +1,6 @@
 // Day-night coastal lighting, Taunton River / Mount Hope Bay water shader,
-// GPS route line, and courier jobs with cash (shared with missions.js).
+// GPS route line and free-roam presentation.  This module intentionally owns
+// no objectives, jobs, rewards, or economy state.
 // Self-contained: play3d.js passes in a context object and this module hooks
 // the presentation render call, so it needs no other changes to the game loop.
 // Map coordinates are 1.5 units per metre; world = map * S.
@@ -7,20 +8,20 @@ import {weatherAt,stepWeather,visibility,makeRain} from './weather.js';
 import {solarCycle} from './sky.js';
 import {planRoadRoute} from './route-planner.js';
 import {setText} from './hud.js';
+import {navOverlays} from './driving-view.js';
 
 export function initExtras(g){
  const {Geo,scene,sun,T,toast,S,places}=g,$=id=>document.getElementById(id);
- const KEY='spindle-extras-v1:'+g.config.id;
+ const KEY='spindle-clock-v1:'+g.config.id,LEGACY_KEY='spindle-extras-v1:'+g.config.id;
  // Default to crisp afternoon New England coastal sunlight (15:15) for sculpted shadows & bright granite.
- let st={cash:0,hour:15.25,jobs:0};
- try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
+ let st={hour:15.25};
+ // Retain the clock from older saves but deliberately ignore retired cash/jobs.
+ let migrateClock=false;
+ try{const current=localStorage.getItem(KEY),legacy=localStorage.getItem(LEGACY_KEY),saved=JSON.parse(current||legacy||'{}');if(Number.isFinite(saved.hour)){st.hour=saved.hour;migrateClock=!current&&!!legacy}}catch{}
  const gy=(x,z)=>Geo.groundY?Geo.groundY(x,z):0;
  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}};
+ if(migrateClock)save();
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-
- // ---- Cash and GPS share the objective column.
- const chip=document.createElement('div');chip.id='extrasHud';
- $('objectives').append(chip);
 
  // ---- Tune directional sun shadow frustum & bias to eliminate acne and peter-panning
  if(sun.shadow){
@@ -282,8 +283,8 @@ export function initExtras(g){
   setText($('clockCity'),g.config.name.toUpperCase()+' · '+(day<.15?'NIGHT':low>.45?(st.hour<12?'SUNRISE':'GOLDEN HOUR'):'DAYLIGHT')+' · '+weather.name.toUpperCase());
  }
 
- // ---- GPS: a route line on the road to the current target
- let target=null,route=null,routeTimer=0,gpsIndex=-1;
+ // ---- GPS: one free-roam target, one road route, and one optional waypoint
+ let target=null,route=null,routeTimer=0,gpsIndex=-1,waypoint=null;
  const ribbon=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({color:'#c4f678',transparent:true,opacity:.6,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
  ribbon.frustumCulled=false;ribbon.renderOrder=2;scene.add(ribbon);
  function drawRoute(){
@@ -293,59 +294,44 @@ export function initExtras(g){
    pos.push(...q[0],...q[1],...q[2],...q[1],...q[3],...q[2])}
   ribbon.geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));ribbon.visible=pos.length>0;
  }
- // sticky targets (mission objectives) stay until their owner clears them; others clear on arrival.
- function setTarget(point,label,opts={}){target=point?{x:point.x,y:point.y,label,sticky:!!opts.sticky,onArrive:opts.onArrive}:null;route=null;routeTimer=2;
-  // plan straight away so the map shows the route even while the game is paused behind it
-  if(target)try{route=planRoadRoute(Geo,g.player,target)}catch{}drawRoute()}
+ function setTarget(point,label){
+  const clear=$('waypointClear');if(clear)clear.hidden=!waypoint;
+  target=point?{x:point.x,y:point.y,label:label||point.name||'Waypoint'}:null;route=null;routeTimer=2;
+  if(target)try{route=planRoadRoute(Geo,g.player,target)}catch{}drawRoute();
+ }
  function updateRoute(dt){
   if(!target)return;routeTimer-=dt;if(routeTimer>0)return;routeTimer=2;
   route=planRoadRoute(Geo,g.player,target);drawRoute();
  }
 
- // ---- courier jobs: drive into the orange beacon, then to the drop-off
- const beacon=color=>{const m=new T.Mesh(new T.CylinderGeometry(3.2,3.2,34,24,1,true),new T.MeshBasicMaterial({color,transparent:true,opacity:.3,depthWrite:false,side:T.DoubleSide}));m.visible=false;scene.add(m);return m};
- const pickupMesh=beacon('#ff9d3c'),dropMesh=beacon('#c4f678');let offer=null,job=null,jobsEnabled=true;
- const place=(mesh,p)=>{mesh.position.set(p.x*S,17+gy(p.x*S,p.y*S),p.y*S);mesh.visible=true};
- function roadPoint(from,min,max){
-  for(let i=0;i<60;i++){const r=Geo.driving[Math.floor(Math.random()*Geo.driving.length)],p=Geo.routePoint(r,Math.random()*400),d=dist(p,from);
-   if(d>min&&d<max&&!Geo.blocked(p.x,p.y))return{x:p.x,y:p.y}}
-  return null;
+ const pin=new T.Group();
+ const pinMat=new T.MeshBasicMaterial({color:'#b58cff',transparent:true,opacity:.48,depthWrite:false,side:T.DoubleSide,fog:false});
+ const pinShaft=new T.Mesh(new T.CylinderGeometry(.48,.48,24,16,1,true),pinMat),pinRing=new T.Mesh(new T.RingGeometry(.7,1.12,24),new T.MeshBasicMaterial({color:'#e5d6ff',transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide,fog:false}));
+ pinShaft.position.y=12;pinRing.rotation.x=-Math.PI/2;pinRing.position.y=.18;pin.add(pinShaft,pinRing);pin.visible=false;pin.renderOrder=3;scene.add(pin);
+ function snapWaypoint(p){
+  const road=Geo.nearestRoad(p.x,p.y,true);
+  if(road&&Number.isFinite(road.distance)&&road.distance<180&&!Geo.blocked(road.x,road.y))return{x:road.x,y:road.y};
+  const safe=Geo.safePoint?.(p.x,p.y);return safe?{x:safe.x,y:safe.y}:null;
  }
- function newOffer(){offer=roadPoint(g.player,180,620);if(offer)place(pickupMesh,offer);else pickupMesh.visible=false}
- function startJob(){
-  for(let i=0;i<12;i++){const drop=roadPoint(offer,500,1500),plan=drop&&planRoadRoute(Geo,offer,drop);
-   if(plan){job={drop,length:plan.distance,left:plan.distance/15+28};offer=null;pickupMesh.visible=false;place(dropMesh,drop);setTarget(drop,'Drop-off');toast('Courier job · deliver the parcel before the timer runs out');return}}
-  toast('No delivery route from here. Try the next beacon.');newOffer();
- }
- function endJob(done){
-  if(done){const pay=Math.round(40+job.length*.06+Math.min(job.left,60)*1.5);st.cash+=pay;st.jobs++;save();toast(`Parcel delivered · +$${pay}`)}
-  else toast('Out of time · the parcel went back to the depot');
-  job=null;dropMesh.visible=false;setTarget(null);newOffer();
- }
- function updateJobs(dt){
-  if(!jobsEnabled)return;const p=g.player;
-  if(job){job.left-=dt;if(dist(p,job.drop)<16)endJob(true);else if(job.left<=0)endJob(false);return}
-  if(!offer||dist(p,offer)>1500)newOffer();
-  if(offer&&g.vehicle&&dist(p,offer)<14)startJob();
+ function setWaypoint(point){
+  waypoint=point?snapWaypoint(point):null;
+  if(!waypoint){setTarget(null);pin.visible=false;return null}
+  pin.position.set(waypoint.x*S,gy(waypoint.x*S,waypoint.y*S),waypoint.y*S);pin.visible=true;
+  setTarget(waypoint,'Waypoint');toast('Waypoint set · follow the route');return waypoint;
  }
 
  addEventListener('keydown',e=>{
   if(e.repeat||!g.started||g.paused||e.target instanceof Element&&e.target.closest('input,select,textarea'))return;
   const k=e.key.toLowerCase();
-  if(k==='g'&&!job&&!target?.sticky){gpsIndex=gpsIndex+1>=places.length?-1:gpsIndex+1;const p=places[gpsIndex];setTarget(p||null,p?.name);toast(p?'GPS · '+p.name:'GPS off')}
+  if(k==='g'){gpsIndex=gpsIndex+1>=places.length?-1:gpsIndex+1;const p=places[gpsIndex];waypoint=null;pin.visible=false;setTarget(p||null,p?.name);toast(p?'GPS · '+p.name:'GPS off')}
   if(k==='n'){st.hour=(st.hour+3)%24;toast('Time skipped three hours')}
  });
 
  let saveTimer=0;
  function tick(dt){
-  st.hour=(st.hour+dt/50)%24;applySky(dt);updateJobs(dt);updateRoute(dt);
-  if(target&&!job&&!target.sticky&&dist(g.player,target)<26){const t=target;toast('Arrived · '+t.label);gpsIndex=-1;setTarget(null);t.onArrive?.()}
-  const s=Math.sin(performance.now()/400)*.5+.5;pickupMesh.material.opacity=.2+.16*s;dropMesh.material.opacity=.2+.16*s;
-  const bits=['$'+st.cash];
-  if(job)bits.push('PARCEL '+Math.floor(job.left/60)+':'+String(Math.floor(job.left%60)).padStart(2,'0'));
-  else if(offer&&jobsEnabled)bits.push('JOB '+Math.round(dist(g.player,offer)/1.5)+' m');
-  if(target)bits.push('GPS '+target.label.toUpperCase()+' '+((route?route.distance:dist(g.player,target))/1.5/1609).toFixed(1)+' mi');
-  setText(chip,bits.join('  ·  '));
+  st.hour=(st.hour+dt/50)%24;applySky(dt);updateRoute(dt);
+  if(target&&dist(g.player,target)<26){const t=target;toast('Arrived · '+t.label);gpsIndex=-1;waypoint=null;pin.visible=false;setTarget(null)}
+  if(pin.visible){const pulse=.82+Math.sin(performance.now()/360)*.18;pinMat.opacity=.3+.18*pulse;pinRing.scale.set(pulse,pulse,1)}
   saveTimer+=dt;if(saveTimer>10){saveTimer=0;save()}
  }
  // Run just before each rendered frame, after the game has positioned the sun and camera.
@@ -357,12 +343,26 @@ export function initExtras(g){
   render(time);
  };
  applySky();
- // Missions share this cash and GPS. While one runs, courier jobs pause (a job in progress is dropped).
- function setJobsEnabled(on){
-  if(jobsEnabled===!!on)return;jobsEnabled=!!on;
-  if(!on){if(job){job=null;dropMesh.visible=false;toast('Courier job dropped · mission started')}offer=null;pickupMesh.visible=false;if(!target?.sticky)setTarget(null)}
+ // ---- Full-map overlay and click/tap waypoint control. This is intentionally
+ // the single route painter so no duplicate navigation ribbon can be drawn.
+ let bigT=null;
+ navOverlays.add((c,t)=>{
+  const P=p=>[t.ox+p.x*t.scale,t.oy+p.y*t.scale];if(t.full)bigT={...t,canvas:c.canvas};
+  if(target&&route?.points?.length){c.beginPath();route.points.forEach((p,i)=>{const q=P(p);i?c.lineTo(...q):c.moveTo(...q)});c.strokeStyle=waypoint?'#b58cff':'#17a9de';c.lineWidth=t.full?3.2:2.6;c.lineJoin='round';c.stroke()}
+  if(waypoint){const [x,y]=P(waypoint);c.save();c.translate(x,y);c.beginPath();c.moveTo(0,0);c.lineTo(-6,-11);c.arc(0,-13,6.4,Math.PI*.86,Math.PI*.14);c.closePath();c.fillStyle='#b58cff';c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.stroke();c.restore()}
+  if(t.full){c.font='600 11px -apple-system,Arial';c.fillStyle='#4f5a66';c.fillText(waypoint?'Click the pin to clear the waypoint':'Click the map to set a waypoint',12,t.h-12)}
+ });
+ const big=$('bigmap'),toggle=$('mapViewToggle');
+ if(big){
+  big.style.cursor='crosshair';big.addEventListener('click',e=>{
+   if(!g.started)return;if(toggle&&toggle.textContent.trim()!=='Driving visualization'){toggle.click();toast('Street map · click to set a waypoint');return}if(!bigT)return;
+   const r=big.getBoundingClientRect(),k=Math.min(r.width/big.width,r.height/big.height),cx=(e.clientX-r.left-(r.width-big.width*k)/2)/k,cy=(e.clientY-r.top-(r.height-big.height*k)/2)/k;
+   if(cx<0||cy<0||cx>big.width||cy>big.height)return;const p={x:(cx-bigT.ox)/bigT.scale,y:(cy-bigT.oy)/bigT.scale};
+   if(waypoint&&Math.hypot((waypoint.x-p.x)*bigT.scale,(waypoint.y-p.y)*bigT.scale-10)<18){setWaypoint(null);toast('Waypoint cleared');return}
+   if(p.x<0||p.y<0||p.x>Geo.W||p.y>Geo.H)return;setWaypoint(p);
+  });
+  const tabs=toggle?.parentElement;if(tabs){const b=document.createElement('button');b.id='waypointClear';b.hidden=true;b.type='button';b.textContent='Clear waypoint';b.onclick=()=>{setWaypoint(null);toast('Waypoint cleared')};tabs.prepend(b)}
+  const cap=document.querySelector('.map-caption');if(cap)cap.textContent+=' · click the street map to set a waypoint';
  }
- const addCash=n=>{st.cash+=Math.round(n);save()};
- const resetCash=()=>{st.cash=0;st.jobs=0;save()};
- return{state:st,setTarget,tick,setJobsEnabled,addCash,resetCash,getTarget:()=>target,getRoute:()=>route,getJobDrop:()=>job?job.drop:null};
+ return{state:st,setTarget,setWaypoint,tick,getTarget:()=>target,getRoute:()=>route,getWaypoint:()=>waypoint,clearWaypoint:()=>setWaypoint(null)};
 }

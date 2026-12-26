@@ -123,3 +123,11 @@ JPEG color maps and game materials in `dist/assets/models/street/`.
 | [Street Lamp 01](https://polyhaven.com/a/street_lamp_01) | Josh Dean | Cast iron lamp with shared day/night emitter in lamp.glb |
 | [Water Manhole Cover](https://polyhaven.com/a/water_manhole_cover) | Raunox | Recessed frame and lid in cover.glb |
 | [Worn Asphalt](https://polyhaven.com/a/worn_asphalt) | Amal Kumar | Recompressed 1K color map in materials/worn.jpg blended with Asphalt 02 on mapped roads |
+
+## Optional on-device conversations
+
+- [wllama 4.1.0](https://github.com/ngxson/wllama) by Xuan Son Nguyen, MIT. The browser module and WebAssembly binary in `dist/vendor/wllama` come from the npm package. See [license](dist/vendor/wllama/LICENCE).
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) by Georgi Gerganov and contributors, MIT, compiled into the WebAssembly runtime. See [license](dist/vendor/wllama/LLAMA-LICENSE).
+- The optional [SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) model from Hugging Face is Apache-2.0 licensed. The game hosts bartowski's [Q4_K_M GGUF](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/tree/09816acd5d99df7be770d85ea30822623dab342c) as three parts in `dist/vendor/wllama/smollm2`. The browser only loads them on opt-in.
+- The 192 dialogue MP3s under `dist/assets/voices` are original scripts rendered offline with nine synthetic American English [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) voices using [MLX weights](https://huggingface.co/mlx-community/Kokoro-82M-bf16/tree/a71e4d38b236d968966a2002c4c895dbd12b1c3c). Render via `scripts/voices/render.py`.
+- Spoken AI answers use the [Kokoro quantized ONNX model and voices](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231), [kokoro-js 1.2.1](https://www.npmjs.com/package/kokoro-js/v/1.2.1), and Transformers.js 3.5.1, under [Apache-2.0](dist/vendor/kokoro/LICENSE). This copy disables remote model loads and resolves tokenizer, model and voice assets locally. The ONNX Runtime WebAssembly and loader from Transformers.js are [MIT licensed](dist/vendor/kokoro/ONNX-LICENSE).
