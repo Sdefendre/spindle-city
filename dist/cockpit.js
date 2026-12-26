@@ -8,6 +8,7 @@ import {steeringInput} from './cockpit-view.js';
 // in view. Reuse the main pass's shadows and never render our own interior.
 function makeMirror(body,scene,camera,renderer){
  const rear=new T.PerspectiveCamera(26,6,.2,240);
+ rear.userData.rearMirror=true;
  const target=new T.WebGLRenderTarget(576,96);
  const frame=new T.MeshStandardMaterial({color:0x141719,roughness:.45});
  const holder=new T.Mesh(new T.BoxGeometry(.032,.19,.035),frame);
@@ -64,6 +65,7 @@ function makeMirror(body,scene,camera,renderer){
 }
 
 export function makeCockpit(scene,camera,renderer){
+ camera.layers.enable(1); // Only the main view sees windshield droplets.
  const root=new T.Group(),body=new T.Group();
  root.visible=false;root.add(body);scene.add(root);
  const models=new Map();

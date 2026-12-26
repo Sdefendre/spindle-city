@@ -5,6 +5,7 @@ import {models} from '../dist/vehicles.js';
 import {classes} from '../dist/vehicle-core.js';
 import {makeCockpit} from '../dist/cockpit.js';
 import {driverView,steeringInput} from '../dist/cockpit-view.js';
+import {makeRain} from '../dist/weather.js';
 import {makeWheel} from '../dist/cockpit-wheel.js';
 
 const vehicles=[...Object.keys(models).map(evId=>({evId})),...classes.map(spec=>({spec}))];
@@ -107,4 +108,25 @@ test('a failed mirror pass restores the main target, shadows and cabin visibilit
  let meshes=0;
  cockpit.root.traverseVisible(o=>{if(o.isMesh)meshes++});
  assert.ok(meshes>0);
+});
+
+test('rear camera cannot render windshield beads or consume the pending rain step',t=>{
+ const {scene,camera,cockpit,renderer,frame}=setup(t);
+ const rain=makeRain(scene),[streaks,beads]=scene.children.slice(-2);
+ assert.ok(beads.layers.test(camera.layers));
+ rain(.02,1,'high',true);scene.onBeforeRender(renderer,scene,camera);
+ camera.position.x=.25;
+ rain(.02,1,'high',true);
+ let reflected=false;
+ renderer.render=(s,rear)=>{
+  reflected=true;
+  assert.ok(!beads.layers.test(rear.layers));
+  s.onBeforeRender(renderer,s,rear);
+  streaks.onBeforeRender(renderer,s,rear);
+  assert.equal(streaks.material.uniforms.uCamVel.value.x,0);
+ };
+ cockpit.update({...frame,seat:driverView(vehicles[0],1.6)});
+ assert.ok(reflected);
+ scene.onBeforeRender(renderer,scene,camera);
+ assert.ok(streaks.material.uniforms.uCamVel.value.x>0);
 });
