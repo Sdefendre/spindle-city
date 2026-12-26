@@ -45,3 +45,5 @@ start-and-talk	83b49b9	10 Mbps 50 ms first hello ms	2978,2884	2168,2257	keep	STA
 lazy-legacy-overview	6c72167	10 Mbps controls ready ms	1491,1374	1355,1370	discard	slow-link and browser geography samples showed no repeatable gain; same legacy bitmap
 surface-positions	6c72167	Boston surface generation median ms	23.4	4.8	keep	280092 identical vertices in exact order; avoids 1400460 unused values
 surface-driving-frames	6c72167	High forward driving frames in 3.5 s	406,405	407,405	check	moving traffic, unchanged geometry; see ../surface-startup/
+collision-props-walk	0598d0a	14k Boston walking queries median ms	1038.05	8.86	keep	identical outcomes with captured fixed props and live signal poles
+collision-props-drive	0598d0a	car collision CPU ms per 7.5 s night drive	37.6,38.7	13.0,13.1	keep	45 moving cars and High rendering; forward samples held 59.2–59.3 FPS
