@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spindle City · Browser routing benchmark</title>
+<style>
+  :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif }
+  body { max-width: 46rem; margin: 6vh auto; padding: 0 1rem }
+  h1 { line-height: 1.15 }
+  button { padding: .5rem 1rem; font: inherit; cursor: pointer }
+  pre { font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere }
+</style>
+<main>
+  <h1>Spindle City routing benchmark</h1>
+  <p>Compare JavaScript and Blood WebAssembly on 512 synthetic routes.
+    The run checks and times both public map fixtures first. Keep this tab in the foreground.</p>
+  <button disabled>Run benchmark</button>
+  <p role="status">Loading…</p>
+  <pre></pre>
+</main>
+<script type="module">
+  import { runBenchmark } from './js/browser-bench.mjs';
+  const button = document.querySelector('button');
+  const output = document.querySelector('pre');
+  const progress = text => { document.querySelector('[role=status]').textContent = text; };
+  button.disabled = false;
+  progress('Ready');
+  button.onclick = async () => {
+    button.disabled = true;
+    output.textContent = '';
+    try {
+      output.textContent = JSON.stringify(await runBenchmark(progress), null, 2);
+      progress('Finished · All costs and statuses matched');
+    } catch (error) {
+      progress('Benchmark failed');
+      output.textContent = String(error.stack || error);
+    } finally {
+      button.disabled = false;
+    }
+  };
+</script>
+</html>

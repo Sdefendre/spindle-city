@@ -8,9 +8,17 @@ priv fn copy_u64s(values: [u64]) -> Vec<u64> {
     out
 }
 
+priv fn copy_graph(node_count: u64, offsets: [u64], edge_to: [u64], edge_cost: [u64]) -> Graph {
+    Graph {
+        node_count,
+        offsets: copy_u64s(offsets),
+        edge_to: copy_u64s(edge_to),
+        edge_cost: copy_u64s(edge_cost),
+    }
+}
+
 /// Optional C ABI / WASM entry point. Returns the route cost on success,
 /// U64_MAX when unreachable, and U64_MAX - 1 when validation/route checks fail.
-/// Unverified locally because no Blood toolchain or wasm-ld is installed.
 @export("blood_shortest_cost")
 pub fn shortest_cost_export(
     node_count: u64,
@@ -21,16 +29,44 @@ pub fn shortest_cost_export(
     dest: u64,
     closed: [u64],
 ) -> u64 {
-    let graph = Graph {
-        node_count,
-        offsets: copy_u64s(offsets),
-        edge_to: copy_u64s(edge_to),
-        edge_cost: copy_u64s(edge_cost),
-    }
-    let closed_copy = copy_u64s(closed)
-    match shortest_path(graph, source, dest, closed_copy) {
+    let graph = copy_graph(node_count, offsets, edge_to, edge_cost)
+    match shortest_path(graph, source, dest, closed) {
         .Found { route } => route.cost,
         .Unreachable => std.u64.MAX,
         .Invalid { error: _ } => std.u64.MAX - 1,
     }
+}
+
+/// Benchmark a batch of (source, destination) pairs without closures.
+/// Copy and validate the graph once. Discard all output on failure (0).
+@export("blood_bench_batch")
+pub fn bench_batch_export(
+    node_count: u64,
+    offsets: [u64],
+    edge_to: [u64],
+    edge_cost: [u64],
+    pairs: [u64],
+    mut costs: [u64],
+) -> u32 {
+    if costs.len() == 0 || pairs.len() != 2 * costs.len() {
+        return 0
+    }
+    let graph = copy_graph(node_count, offsets, edge_to, edge_cost)
+    let closed: Vec<u64> = []
+    let .None = validate_graph(graph, pairs[0], pairs[1], closed) else { return 0 }
+    let q: u64 = 0
+    while q < costs.len() {
+        let source = pairs[2 * q]
+        let dest = pairs[2 * q + 1]
+        if source >= node_count || dest >= node_count {
+            return 0
+        }
+        match search_after_validation(graph, source, dest, closed) {
+            .Found { route } => costs[q] = route.cost,
+            .Unreachable => costs[q] = std.u64.MAX,
+            .Invalid { error: _ } => return 0,
+        }
+        q += 1
+    }
+    1
 }

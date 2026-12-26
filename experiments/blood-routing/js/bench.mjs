@@ -1,5 +1,5 @@
 // JS half of the paired benchmark in bench.blood. It prints the same line
-// format so future Blood runs can be compared field-by-field.
+// format so Blood runs can be compared field-by-field.
 import { BENCH, buildBenchGraph, benchQueries, searchAfterValidation } from './kernel.mjs';
 
 function nanosecondDelta(start) {
@@ -40,14 +40,17 @@ process.stdout.write(
 
 for (let round = 0; round < BENCH.rounds; round += 1) {
   const transferStart = process.hrtime.bigint();
-  const offsetsCopy = graph.offsets.slice();
-  const edgeToCopy = graph.edgeTo.slice();
-  const edgeCostCopy = graph.edgeCost.slice();
+  const copy = {
+    nodeCount: graph.nodeCount,
+    offsets: graph.offsets.slice(),
+    edgeTo: graph.edgeTo.slice(),
+    edgeCost: graph.edgeCost.slice(),
+  };
   const transferNs = nanosecondDelta(transferStart);
   const searchStart = process.hrtime.bigint();
-  const checksum = benchChecksum(graph, queries);
+  const checksum = benchChecksum(copy, queries);
   const totalChecksum =
-    checksum + BigInt(offsetsCopy.length) + BigInt(edgeToCopy.length) + BigInt(edgeCostCopy.length);
+    checksum + BigInt(copy.offsets.length) + BigInt(copy.edgeTo.length) + BigInt(copy.edgeCost.length);
   const searchNs = nanosecondDelta(searchStart);
   process.stdout.write(
     `round ${round} transfer_ns ${transferNs} search_ns ${searchNs} checksum ${totalChecksum}\n`,

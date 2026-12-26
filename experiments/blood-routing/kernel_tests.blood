@@ -1,7 +1,12 @@
 namespace blood_routing
 
 priv fn tiny_graph(offsets: Vec<u64>, edge_to: Vec<u64>, edge_cost: Vec<u64>) -> Graph {
-    Graph { node_count: offsets.len() - 1, offsets, edge_to, edge_cost }
+    Graph {
+        node_count: offsets.len() - 1,
+        offsets: offsets.clone(),
+        edge_to: edge_to.clone(),
+        edge_cost: edge_cost.clone(),
+    }
 }
 
 test "finds a route with deterministic tie breaking" {
@@ -256,4 +261,18 @@ test "public map fixtures match the JS baseline" {
         }
         assert fixture_count == 2
     }
+}
+
+test "benchmark export validates the batch and writes each cost" {
+    let graph = tiny_graph([0, 1, 1], [1], [7])
+    let pairs: Vec<u64> = [0, 1, 1, 0, 1, 1]
+    let costs: Vec<u64> = [0, 0, 0]
+    assert bench_batch_export(2, graph.offsets, graph.edge_to, graph.edge_cost, pairs, mut costs) == 1
+    assert costs[0] == 7 && costs[1] == std.u64.MAX && costs[2] == 0
+    let short: Vec<u64> = [0, 1]
+    assert bench_batch_export(2, graph.offsets, graph.edge_to, graph.edge_cost, short, mut costs) == 0
+    let bad: Vec<u64> = [0, 1, 1, 0, 2, 1]
+    assert bench_batch_export(2, graph.offsets, graph.edge_to, graph.edge_cost, bad, mut costs) == 0
+    let zero: Vec<u64> = [0]
+    assert bench_batch_export(2, graph.offsets, graph.edge_to, zero, pairs, mut costs) == 0
 }

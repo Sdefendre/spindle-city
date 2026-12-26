@@ -27,6 +27,17 @@ priv fn build_bench_graph() -> Graph {
     Graph { node_count: BENCH_NODES, offsets, edge_to, edge_cost }
 }
 
+// Each round measures a fresh transfer proxy. Search the copy so all
+// three buffers are consumed after the transfer timer stops.
+priv fn copy_bench_graph(g: Graph) -> Graph {
+    Graph {
+        node_count: g.node_count,
+        offsets: g.offsets.clone(),
+        edge_to: g.edge_to.clone(),
+        edge_cost: g.edge_cost.clone(),
+    }
+}
+
 priv fn bench_checksum(g: Graph) -> u64 {
     let closed: Vec<u64> = []
     let checksum: u64 = 0
@@ -60,12 +71,10 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
         let round = 0
         while round < BENCH_ROUNDS {
             let transfer_start = std.perf.now_ns()
-            let offsets_copy = graph.offsets.clone()
-            let edge_to_copy = graph.edge_to.clone()
-            let edge_cost_copy = graph.edge_cost.clone()
+            let copy = copy_bench_graph(graph)
             let transfer_ns = std.perf.now_ns() - transfer_start
             let search_start = std.perf.now_ns()
-            let checksum = bench_checksum(graph) + offsets_copy.len() + edge_to_copy.len() + edge_cost_copy.len()
+            let checksum = bench_checksum(copy) + copy.offsets.len() + copy.edge_to.len() + copy.edge_cost.len()
             let search_ns = std.perf.now_ns() - search_start
             std.sys.Stdio.write_out("round ${round} transfer_ns ${transfer_ns} search_ns ${search_ns} checksum ${checksum}\n")?
             round += 1
