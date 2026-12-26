@@ -4,7 +4,13 @@ import {actor,clipPath} from './voice-cast.js';
 // the speech worker. Reuse the game's unlocked audio context on touch devices.
 export function makeVoice(engine){
  let worker,loading=false,ready=false,failed=false,percent=0,deadline;
- let turn=0,playing=null,request=null,reply=null;
+ let turn=0,playing=null,request=null,reply=null,first=null;
+ function prepareHello(id){
+  // Only the on-foot start has a known first speaker. Warm one small clip
+  // during the walk so it does not queue behind on-demand city models.
+  const url=new URL(clipPath(id,'hello'),import.meta.url);
+  first={id,bytes:fetch(url,{priority:'high'}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)};
+ }
  function stop(){
   turn++;
   request?.abort();request=null;reply=null;
@@ -69,10 +75,20 @@ export function makeVoice(engine){
   }
   request=new AbortController();
   try{
-   const url=new URL(clipPath(person.i,key),import.meta.url);
-   const r=await fetch(url,{signal:request.signal});
-   if(!r.ok)return;
-   const buffer=await bus.context.decodeAudioData(await r.arrayBuffer());
+   const signal=request.signal;
+   let bytes;
+   if(first&&key==='hello'){
+    const prepared=first;first=null;
+    if(prepared.id===person.i)bytes=await prepared.bytes;
+   }
+   if(!bytes){
+    const url=new URL(clipPath(person.i,key),import.meta.url);
+    const r=await fetch(url,{signal,priority:'high'});
+    if(!r.ok)return;
+    bytes=await r.arrayBuffer();
+   }
+   if(signal.aborted)return;
+   const buffer=await bus.context.decodeAudioData(bytes);
    play(id,buffer);
   }catch{/* A missing recording or canceled turn still has captions. */}
   finally{if(turn===id)request=null}
@@ -82,5 +98,5 @@ export function makeVoice(engine){
   if(failed)return 'AI voice unavailable';
   return reply?'Voicing reply…':'';
  }
- return {speak,stop,enable,status,destroy(){stop();reset()},get speaking(){return !!playing}};
+ return {speak,stop,prepareHello,enable,status,destroy(){stop();reset()},get speaking(){return !!playing}};
 }
