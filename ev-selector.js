@@ -1,4 +1,4 @@
-import {loadEV,makePlayerSuv,models} from './vehicles.js';
+import {loadEV,makePlayerSuv,upgradeEV,models} from './vehicles.js';
 import {finish} from './garage.js';
 
 const key='spindle-city-ev-v1';
@@ -14,7 +14,9 @@ export function savedEV(){
 // route and mission callbacks all continue to use the same car object.
 export function replaceEV(car,id,city,quality){
  if(!car.evId||!Object.hasOwn(models,id)||car.evId===id)return false;
- const previous=car.root,next=makePlayerSuv(city,quality,id);
+ const previous=car.root;
+ if(previous.userData.placeholder&&upgradeEV(previous,city,quality,id)){car.evId=id;car.model=previous.name;finish(car);return true}
+ const next=makePlayerSuv(city,quality,id);
  next.position.copy(previous.position);
  // The driving loop writes yaw only. Preserve the same Euler representation.
  next.rotation.copy(previous.rotation);
