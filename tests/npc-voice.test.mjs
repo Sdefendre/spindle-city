@@ -126,13 +126,26 @@ test('approaching keeps one low-priority walker and reuses their recording',asyn
  assert.equal(requests.length,3);
  assert.match(requests[2].url.href,/01\/greeting\.mp3$/);
  assert.equal(requests[2].priority,'high');
- const hello=voice.speak({i:1},'Hi','hello');
- requests[1].finish();await hello;
+ requests[1].finish();
+ await new Promise(setImmediate);
+ await voice.speak({i:1},'Hi','hello');
  assert.equal(requests.length,3);
  const greeting=voice.speak({i:1},'How are you?','greeting');
  requests[2].finish();await greeting;
  assert.equal(requests.length,3);
  assert.equal(sources.length,2);
+});
+
+test('a greeting replaces a pending speculative clip with a high-priority request',async t=>{
+ const {voice,requests,sources}=setup(t);
+ voice.prepareHello(1,true);
+ const hello=voice.speak({i:1},'Hi','hello');
+ assert.equal(requests.length,2);
+ assert.ok(requests[0].signal.aborted);
+ assert.equal(requests[1].priority,'high');
+ assert.equal(requests[1].url.href,requests[0].url.href);
+ requests[1].finish();await hello;
+ assert.equal(sources.length,1);
 });
 
 test('only audible conversations warm their replies and never mix up locals',async t=>{
