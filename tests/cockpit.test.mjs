@@ -4,6 +4,7 @@ import * as T from '../dist/vendor/three.module.js';
 import {models} from '../dist/vehicles.js';
 import {classes} from '../dist/vehicle-core.js';
 import {makeCockpit} from '../dist/cockpit.js';
+import {displayBuffers,makeDisplays} from '../dist/cockpit-displays.js';
 import {driverView,steeringInput} from '../dist/cockpit-view.js';
 import {makeRain} from '../dist/weather.js';
 import {makeWheel} from '../dist/cockpit-wheel.js';
@@ -184,6 +185,40 @@ test('one connected cabin survives repeated switches, looking around, and rear v
  assert.deepEqual(cockpit.root.position,camera.position);
  cockpit.update(null);
  assert.equal(cockpit.root.visible,false);
+});
+
+test('driver cluster uploads track visible inputs and shared canvas ownership',t=>{
+ setup(t);
+ let now=0,steer=0;
+ t.mock.method(performance,'now',()=>now);
+ const buffers=displayBuffers(),display=makeDisplays('x',buffers),other=makeDisplays('fallback',buffers);
+ const state={speed:0,road:'Park Street',units:'mph',assist:false};
+ const frame={displayState:()=>state,reverse:false,night:false,time:'12:00'};
+ const textureFor=(displays,canvas)=>{
+  let texture;
+  displays.root.traverse(object=>{if(object.material?.map?.image===canvas)texture=object.material.map});
+  return texture;
+ };
+ const cluster=textureFor(display,buffers.cluster.canvas),center=textureFor(display,buffers.center.canvas);
+ function paint(displays=display){now+=130;displays.update(frame,steer)}
+ paint();
+ const first=cluster.version;
+ const centerFirst=center.version;
+ frame.night=true;frame.time='22:00';state.speed=.02;
+ paint();
+ assert.equal(cluster.version,first);
+ assert.equal(center.version,centerFirst+1);
+ for(const change of [{speed:.06},{speed:.4},{units:'km/h'},{road:'Beacon Street'},{assist:true}]){
+  const previous=cluster.version;
+  Object.assign(state,change);paint();
+  assert.equal(cluster.version,previous+1);
+ }
+ const previous=cluster.version;
+ steer=.1;paint();
+ frame.reverse=true;paint();
+ assert.equal(cluster.version,previous+2);
+ paint(other);paint();
+ assert.equal(cluster.version,previous+3);
 });
 
 test('a failed mirror pass restores the main target, shadows and cabin visibility',t=>{
