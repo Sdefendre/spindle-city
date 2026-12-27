@@ -13,9 +13,10 @@ function geography(data){
  let calls=0;
  class Path2D{
   points=[];
+  closed=false;
   moveTo(x,y){this.points.push([x,y])}
   lineTo(x,y){this.points.push([x,y])}
-  closePath(){}
+  closePath(){this.closed=true}
  }
  const ctx={
   fill(){},stroke(){},fillRect(){},setLineDash(){},scale(){},
@@ -107,4 +108,22 @@ test('buildings span narrow cells and bridge clearance extends across a water gr
  assert.equal(geo.blocked(129,140),false);
  assert.equal(geo.blocked(138,140),true);
  assert.equal(geo.blocked(129,140),false);
+});
+
+test('prepared map paths preserve order, bounds and open or closed outlines',()=>{
+ const points=[[96.5,64],[-0,256],[32.125,32]];
+ const {geo}=geography({
+  roads:[road(points,'bridge')],
+  buildings:[{p:points}],
+  coast:[[[103,0],[103,256]]],
+ });
+ for(const outline of [geo.roads[0],geo.buildings[0]]){
+  assert.deepEqual({...outline.box},{x:-0,y:32,r:96.5,b:256});
+  assert.deepEqual(outline.path.points,points);
+ }
+ assert.equal(geo.roads[0].path.closed,false);
+ assert.equal(geo.buildings[0].path.closed,true);
+ assert.deepEqual({...geo.waterAll[0].box},{x:-7000,y:0,r:103,b:256});
+ assert.deepEqual(geo.waterAll[0].path.points,[[103,0],[103,256],[-7000,256],[-7000,0]]);
+ assert.equal(geo.waterAll[0].path.closed,true);
 });

@@ -50,3 +50,4 @@ collision-props-drive	0598d0a	car collision CPU ms per 7.5 s night drive	37.6,38
 horizontal-surface-attributes	26712d5	Boston CPU ms to build position, UV and normal attributes	6.96	2.01	keep	byte-identical Float32 buffers on all three cities; see ../horizontal-surfaces/
 traffic-range-first	2c0a30a	Boston CPU ms per 2220 traffic updates	131.29	100.42	keep	45 moving cars; about 6 percent less CPU in paired full-render browser drives
 traffic-column-index	2c0a30a	CPU ms per 7.5 s Boston night drive	42.60,42.70	45.70,43.40	discard	faster Node replay, slower full-render Chrome drive
+map-outline-single-pass	3192020	Boston cold browser geography median ms	19.95	15.80	keep	same map path and bounds for all three cities; repeat desktop median 16.70 to 11.65 ms
