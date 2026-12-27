@@ -4,6 +4,23 @@ import {shopMaterial,fasciaPanel} from './shopfronts.js';
 import * as T from './vendor/three.module.js';
 const S=1/1.5;
 
+function batchNormals(positions){
+ const normals=new Float32Array(positions.length);
+ const round=Math.fround;
+ for(let i=0;i<positions.length;i+=9){
+  const bx=positions[i+3],by=positions[i+4],bz=positions[i+5];
+  const cx=positions[i+6]-bx,cy=positions[i+7]-by,cz=positions[i+8]-bz;
+  const ax=positions[i]-bx,ay=positions[i+1]-by,az=positions[i+2]-bz;
+  // Round the cross product as Three does when storing it before normalization.
+  const x=round(cy*az-cz*ay),y=round(cz*ax-cx*az),z=round(cx*ay-cy*ax);
+  const scale=1/(Math.sqrt(x*x+y*y+z*z)||1);
+  normals[i]=normals[i+3]=normals[i+6]=x*scale;
+  normals[i+1]=normals[i+4]=normals[i+7]=y*scale;
+  normals[i+2]=normals[i+5]=normals[i+8]=z*scale;
+ }
+ return new T.BufferAttribute(normals,3);
+}
+
 function makeRoofTexture(renderer){
  const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');
  ctx.fillStyle='#4a4e52';ctx.fillRect(0,0,256,256);
@@ -571,10 +588,12 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  for(let out of batches.values()){
   if(!out.p.length)continue;
   let g=new T.BufferGeometry();
-  g.setAttribute('position',new T.Float32BufferAttribute(out.p,3));
+  const position=new T.Float32BufferAttribute(out.p,3);
+  g.setAttribute('position',position);
   g.setAttribute('uv',new T.Float32BufferAttribute(out.uv,2));
   g.setAttribute('color',new T.Float32BufferAttribute(out.c,3));
-  g.computeVertexNormals();g.computeBoundingSphere();
+  g.setAttribute('normal',batchNormals(position.array));
+  g.computeBoundingSphere();
   let m=new T.Mesh(g,mat[out.type]);
   m.castShadow=['brick','granite','stone','siding','roof','masonry','tower'].includes(out.type);
   m.receiveShadow=true;
