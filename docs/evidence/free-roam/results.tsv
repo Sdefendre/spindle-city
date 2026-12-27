@@ -66,3 +66,4 @@ crowd-steering-axis	d0d4a09	Boston steering CPU ms per 7.5 s walk, desktop	6.3,5
 walker-car-bounds	d0d4a09	median CPU ms for 108000 Boston car-only queries	135.01	17.36	keep	matching results on 180 recorded cases and 35280 boundary probes; see ../walker-car-bounds/
 traffic-visible-walkers	8e08372	CPU ms per traffic update during Boston night drive	.132,.121	.117,.128	discard	browser timings overlapped with 45 moving cars and High rendering
 crowd-road-distance	8e08372	CPU ms per 274000 recorded Boston walker range checks	33.39,31.83	8.10,8.05	keep	exact match for 5208 browser range comparisons in the staged game; touch walk 2.8–2.9 to 1.9–2.1 ms with the frame rate holding at 60 FPS
+traffic-model-scene	6afe9cb	hidden civilian meshes visited per scene matrix pass	315	0	keep	45 moving detailed cars, identical frozen pixels and visible matrices; desktop and emulated touch driving p95 held at 16.7–16.8 ms

@@ -215,7 +215,7 @@ export function makeCar(city,color='#bbad79'){
  function add(geometry,mat,x=0,y=0,z=0,parent=body){const m=new T.Mesh(geometry,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
  add(trafficParts.body,paint);
  const cabin=add(trafficParts.cabin,trafficMaterials.glass),roof=add(trafficParts.roof,paint,0,1.56,-.15);
- Object.assign(root.userData,{cabin,roof,paint,tail});
+ Object.assign(root.userData,{body,cabin,roof,paint,tail});
  for(const side of [-1,1]){for(const z of [-1.3,1.3]){const tire=add(trafficParts.tire,trafficMaterials.rubber,side*.88,.36,z,root);tire.rotation.z=Math.PI/2;const hub=add(trafficParts.hub,trafficMaterials.hub,side*.89,.36,z,root);hub.rotation.z=Math.PI/2}add(trafficParts.light,trafficMaterials.head,side*.52,.83,2.09);add(trafficParts.light,tail,side*.52,.83,-2.11)}
  add(trafficParts.bumper,trafficMaterials.trim,0,.52,2.1);add(trafficParts.bumper,trafficMaterials.trim,0,.52,-2.12);
  // Per-car tail material so one car's brake lights do not light the whole fleet; body group tilts, wheels stay put.
