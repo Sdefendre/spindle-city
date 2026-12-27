@@ -79,6 +79,15 @@ test('driving into a building polygon stops the car short of it and reports impa
  const z=s.z;run(s,{throttle:-1},1,world);assert.ok(s.z<z-.5,'can reverse away after the hit');
 });
 
+test('building bounds preserve contact tolerance between collinear edges',()=>{
+ const building=[{x:31,z:0},{x:34,z:0},{x:34,z:5},{x:31,z:5}];
+ const world=createCollisionWorld({buildings:[building]});
+ const touchX=31-.96;
+ assert.equal(world.hits(touchX,2.38,0),'building');
+ assert.equal(world.hits(touchX-5e-9,2.38,0),'building');
+ assert.equal(world.hits(touchX-5e-8,2.38,0),null);
+});
+
 test('allowsTunnel, other cars and props are honoured',()=>{
  const tunnel=createCollisionWorld({buildings:[wall],allowsTunnel:()=>true}),s=car({speed:15});
  assert.equal(run(s,{throttle:1},2,tunnel).collision,null);assert.ok(s.z>20);

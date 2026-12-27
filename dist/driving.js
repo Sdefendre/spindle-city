@@ -1,12 +1,13 @@
 // Metres, metres/second and radians. Collision is a swept, oriented vehicle
 // footprint, rather than the player's old small circle sliding along each axis.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const contactTolerance=1e-8;
 export const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const cross=(a,b,c)=>(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x);
 function inside(p,polygon){let hit=false;for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
  const a=polygon[i],b=polygon[j];if((a.z>p.z)!==(b.z>p.z)&&p.x<(b.x-a.x)*(p.z-a.z)/(b.z-a.z)+a.x)hit=!hit;
 }return hit;}
-function intersects(a,b,c,d){const x=cross(a,b,c),y=cross(a,b,d),u=cross(c,d,a),v=cross(c,d,b);return x*y<=0&&u*v<=0&&Math.max(Math.min(a.x,b.x),Math.min(c.x,d.x))<=Math.min(Math.max(a.x,b.x),Math.max(c.x,d.x))+1e-8&&Math.max(Math.min(a.z,b.z),Math.min(c.z,d.z))<=Math.min(Math.max(a.z,b.z),Math.max(c.z,d.z))+1e-8;}
+function intersects(a,b,c,d){const x=cross(a,b,c),y=cross(a,b,d),u=cross(c,d,a),v=cross(c,d,b);return x*y<=0&&u*v<=0&&Math.max(Math.min(a.x,b.x),Math.min(c.x,d.x))<=Math.min(Math.max(a.x,b.x),Math.max(c.x,d.x))+contactTolerance&&Math.max(Math.min(a.z,b.z),Math.min(c.z,d.z))<=Math.min(Math.max(a.z,b.z),Math.max(c.z,d.z))+contactTolerance;}
 export function carCorners(x,z,heading,halfWidth=.96,halfLength=2.38){
  const s=Math.sin(heading),c=Math.cos(heading);
  return [[-halfWidth,-halfLength],[halfWidth,-halfLength],[halfWidth,halfLength],[-halfWidth,halfLength]].map(([a,b])=>({x:x+a*c+b*s,z:z-a*s+b*c}));
@@ -16,11 +17,29 @@ function polygonsTouch(a,b){
  for(let i=0;i<a.length;i++)for(let j=0;j<b.length;j++)if(intersects(a[i],a[(i+1)%a.length],b[j],b[(j+1)%b.length]))return true;
  return false;
 }
+function footprintBounds(polygon){
+ let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+ for(const {x,z} of polygon){
+  left=Math.min(left,x);right=Math.max(right,x);
+  top=Math.min(top,z);bottom=Math.max(bottom,z);
+ }
+ return {polygon,left,right,top,bottom};
+}
 function circleTouch(x,z,heading,p){const dx=p.x-x,dz=p.z-z,c=Math.cos(heading),s=Math.sin(heading),a=dx*c-dz*s,b=dx*s+dz*c;return Math.hypot(a-clamp(a,-.96,.96),b-clamp(b,-2.38,2.38))<p.radius;}
 
 export function createCollisionWorld({buildings=[],props=[],fixedProps=0,blocked=null,allowsTunnel=null}={}){
  const buckets=new Map(),cell=32;let struck=null;
- for(const polygon of buildings){if(polygon.length<3)continue;const xs=polygon.map(p=>p.x),zs=polygon.map(p=>p.z);for(let x=Math.floor(Math.min(...xs)/cell);x<=Math.floor(Math.max(...xs)/cell);x++)for(let z=Math.floor(Math.min(...zs)/cell);z<=Math.floor(Math.max(...zs)/cell);z++){const key=x+','+z;if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(polygon);}}
+ for(const polygon of buildings){
+  if(polygon.length<3)continue;
+  const footprint=footprintBounds(polygon);
+  const left=Math.floor(footprint.left/cell),right=Math.floor(footprint.right/cell);
+  const top=Math.floor(footprint.top/cell),bottom=Math.floor(footprint.bottom/cell);
+  for(let x=left;x<=right;x++)for(let z=top;z<=bottom;z++){
+   const key=x+','+z;
+   if(!buckets.has(key))buckets.set(key,[]);
+   buckets.get(key).push(footprint);
+  }
+ }
  // Index the fixed trees, lamps and other scenery. Streamed signal poles
  // stay in the live tail and are always checked against their current positions.
  const propCells=new Map(),vehicleReach=3;
@@ -54,7 +73,13 @@ export function createCollisionWorld({buildings=[],props=[],fixedProps=0,blocked
   if(blocked&&samples.some(p=>blocked(p.x,p.z)))return 'boundary';
   if(!allowsTunnel?.(x,z)){
    const nearby=new Set();for(const p of samples)for(const b of buckets.get(Math.floor(p.x/cell)+','+Math.floor(p.z/cell))||[])nearby.add(b);
-   for(const polygon of nearby)if(polygonsTouch(corners,polygon))return 'building';
+   const {left,right,top,bottom}=footprintBounds(corners);
+   for(const footprint of nearby){
+    // Keep the same edge tolerance as the exact polygon intersection.
+    if(left>footprint.right+contactTolerance||footprint.left>right+contactTolerance||
+     top>footprint.bottom+contactTolerance||footprint.top>bottom+contactTolerance)continue;
+    if(polygonsTouch(corners,footprint.polygon))return 'building';
+   }
   }
   const prop=firstProp(x,z,vehicleReach,p=>{
    const dx=p.x-x,dz=p.z-z,range=p.radius+vehicleReach;
