@@ -33,6 +33,13 @@ if('serviceWorker' in navigator){
  sw.addEventListener('controllerchange',()=>{
   const previous=controller;
   controller=sw.controller;
+  // The first page already downloaded this exact map before it was controlled.
+  if(!previous&&controller){
+   const active=controller,map=globalThis.activeCity?.compactMap;
+   if(map)Promise.resolve(globalThis.cityPreparation).then(()=>{
+    if(sw.controller===active)active.postMessage({type:'CACHE_STARTUP_MAP',map});
+   }).catch(()=>{});
+  }
   // clients.claim() on the very first install does not replace an old release.
   if(previous&&previous!==controller)update();
  });
