@@ -132,7 +132,9 @@ function greet(){
   return;
  }
  const prior=locals.near;
- const {near,greet}=locals.update(crowd.pedestrians,player,elapsed,Geo.blocked);
+ const warmVoice=soundOn&&!voice.muted&&inputFocused&&!document.hidden;
+ const {near,greet,approaching}=locals.update(crowd.pedestrians,player,elapsed,Geo.blocked,warmVoice);
+ if(approaching)voice.prepareHello(approaching.id,true);
  if(prior&&prior!==near)voice.stop();
  talkButton.hidden=!near;
  if(!near)return;

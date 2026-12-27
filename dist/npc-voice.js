@@ -11,13 +11,14 @@ export function warmOpening(city){
   opening=prepare(id,['hello','greeting','neighborhood',place,'drive','name-'+place,'food','mood','hobby','joke','bye','thanks','unsure']);
  }
 }
-function prepare(id,keys){
+function fetchClip(id,key,priority,signal){
+ const url=new URL(clipPath(id,key),import.meta.url);
+ return fetch(url,{priority,signal}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+}
+function prepare(id,keys,priority='high',controller){
  const clips=new Map();
- for(const key of keys){
-  const url=new URL(clipPath(id,key),import.meta.url);
-  clips.set(key,fetch(url,{priority:'high'}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null));
- }
- return {id,clips};
+ for(const key of keys)clips.set(key,fetchClip(id,key,priority,controller?.signal));
+ return {id,clips,controller};
 }
 
 // Short authored lines are pre-rendered by Kokoro. Only custom answers need
@@ -26,9 +27,18 @@ export function makeVoice(engine){
  let worker,loading=false,ready=false,failed=false,percent=0,deadline;
  let turn=0,lineStart=0,playing=null,request=null,reply=null,first=opening,alternate,topics;
  opening=null;
- function prepareHello(id){
+ function prepareHello(id,approaching=false){
   // Another resident can greet us before we reach the spawn target.
-  if(first?.id!==id&&alternate?.id!==id)alternate=prepare(id,['hello','greeting']);
+  if(first?.id===id)return;
+  if(alternate?.id===id){
+   if(!approaching&&!alternate.clips.has('greeting')){
+    alternate.clips.set('greeting',fetchClip(id,'greeting','high',alternate.controller?.signal));
+   }
+   return;
+  }
+  alternate?.controller?.abort();
+  // While passing through a neighborhood, defer the longer line until talking.
+  alternate=approaching?prepare(id,['hello'],'low',new AbortController()):prepare(id,['hello','greeting']);
  }
  function prepareTopics(id,city){
   if(engine.muted||!engine.mix.master)return;
@@ -130,7 +140,7 @@ export function makeVoice(engine){
   if(failed)return 'AI voice unavailable';
   return reply?'Voicing reply…':'';
  }
- return {speak,stop,prepareHello,prepareTopics,enable,status,destroy(){stop();reset()},get speaking(){return !!playing},
+ return {speak,stop,prepareHello,prepareTopics,enable,status,destroy(){stop();alternate?.controller?.abort();reset()},get speaking(){return !!playing},
   get muted(){return engine.muted||!engine.mix.master},
   get canEnableSpeech(){return !worker&&!this.muted},
   get readyForChat(){return !loading||this.muted},

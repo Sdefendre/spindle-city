@@ -27,8 +27,8 @@ function setup(t,city){
  }};
  const engine={dialogue:bus,muted:false,mix:{master:.8}};
  const fetch=globalThis.fetch;
- globalThis.fetch=(url,{signal})=>new Promise(resolve=>requests.push({
-  url,signal,finish:()=>resolve({ok:true,arrayBuffer:async()=>[1,2,3]})
+ globalThis.fetch=(url,{signal,priority})=>new Promise(resolve=>requests.push({
+  url,signal,priority,finish:()=>resolve({ok:true,arrayBuffer:async()=>[1,2,3]})
  }));
  if(city)warmOpening(city);
  const voice=makeVoice(engine);
@@ -110,6 +110,29 @@ test('an alternate walker preserves the hint and a late clip stays silent after 
  await voice.speak({i:0},'Hi','hello');
  assert.equal(sources.length,1);
  assert.equal(requests.length,15);
+});
+
+test('approaching keeps one low-priority walker and reuses their recording',async t=>{
+ const {voice,requests,sources}=setup(t);
+ voice.prepareHello(2,true);
+ assert.equal(requests[0].priority,'low');
+ voice.prepareHello(1,true);
+ voice.prepareHello(1,true);
+ assert.equal(requests.length,2);
+ assert.ok(requests[0].signal.aborted);
+ assert.match(requests[1].url.href,/01\/hello\.mp3$/);
+ assert.equal(requests[1].priority,'low');
+ voice.prepareHello(1);
+ assert.equal(requests.length,3);
+ assert.match(requests[2].url.href,/01\/greeting\.mp3$/);
+ assert.equal(requests[2].priority,'high');
+ const hello=voice.speak({i:1},'Hi','hello');
+ requests[1].finish();await hello;
+ assert.equal(requests.length,3);
+ const greeting=voice.speak({i:1},'How are you?','greeting');
+ requests[2].finish();await greeting;
+ assert.equal(requests.length,3);
+ assert.equal(sources.length,2);
 });
 
 test('only audible conversations warm their replies and never mix up locals',async t=>{
