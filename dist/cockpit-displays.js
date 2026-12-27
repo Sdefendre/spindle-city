@@ -40,9 +40,11 @@ function screenMesh(w,h,ctx){
  return {group,texture};
 }
 
+function gearFor(speed,reverse){return reverse?'R':Math.abs(speed)>.05?'D':'P'}
+
 function dial(ctx,state,x,y,centered=false){
  const {speed,units,night,reverse}=state;
- const gear=reverse?'R':Math.abs(speed)>.05?'D':'P';
+ const gear=gearFor(speed,reverse);
  ctx.textAlign=centered?'center':'left';
  ctx.fillStyle=night?'#deebfa':'#18212c';
  ctx.font='600 122px system-ui';
@@ -120,7 +122,15 @@ export function makeDisplays(id,buffers){
   last=now;lastNight=frame.night;
   const state={...frame.displayState(),reverse:frame.reverse,night:frame.night,time:frame.time,steer};
   drawCenter(buffers,state,spec.accent);center.texture.needsUpdate=true;
-  if(cluster){drawCluster(buffers.cluster,state);cluster.texture.needsUpdate=true}
+  if(!cluster)return;
+  const {speed,units,reverse,road,assist}=state;
+  const inputs=[speedValue(speed,units),gearFor(speed,reverse),units,road,assist,steer];
+  const paint=buffers.clusterPaint;
+  // Each cluster texture reads the shared canvas when its own upload is due.
+  if(paint?.texture===cluster.texture&&inputs.every((value,i)=>Object.is(value,paint.inputs[i])))return;
+  drawCluster(buffers.cluster,state);
+  cluster.texture.needsUpdate=true;
+  buffers.clusterPaint={texture:cluster.texture,inputs};
  }
  return {root,update};
 }
