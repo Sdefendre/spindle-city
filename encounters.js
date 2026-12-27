@@ -3,17 +3,21 @@
 export function encounters(){
  const visits=new Map(),inside=new Set();
  let talkingTo=null,nextGreeting=0;
- function update(people,player,time,blocked){
-  let near=null,best=4.9;
+ function update(people,player,time,blocked,warmVoice=false){
+  let near=null,best=4.9,approaching=null,approachDistance=10;
   for(const p of people){
    const distance=Math.hypot(player.x-p.x,player.y-p.y);
    if(!p.active||p.knocked||distance>10){inside.delete(p.id);continue}
    // Keep a greeted resident in focus while passersby cross the view.
    const focused=p===talkingTo&&inside.has(p.id);
-   if(p.crossing||p.flee>0||distance>(focused?5.5:best))continue;
+   if(p.crossing||p.flee>0)continue;
+   const outside=distance>(focused?5.5:best);
+   if(outside&&(!warmVoice||near||distance>=approachDistance))continue;
    let clear=true;
    for(const t of [.25,.5,.75])if(blocked(player.x+(p.x-player.x)*t,player.y+(p.y-player.y)*t)){clear=false;break}
-   if(clear){near=p;best=focused?-1:distance}
+   if(!clear)continue;
+   if(outside){approaching=p;approachDistance=distance}
+   else{near=p;best=focused?-1:distance}
   }
   const greet=!!near&&!inside.has(near.id)&&time>=nextGreeting;
   if(greet){
@@ -21,7 +25,7 @@ export function encounters(){
    near.visit=visits.get(near.id)||0;visits.set(near.id,near.visit+1);
   }
   talkingTo=near;
-  return {near,greet};
+  return {near,greet,approaching:near?null:approaching};
  }
  return {update,get near(){return talkingTo},leave(){talkingTo=null}};
 }
