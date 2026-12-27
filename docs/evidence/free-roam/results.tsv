@@ -57,3 +57,4 @@ architecture-triangle-normals	57533a1	Boston normal generation CPU median ms, de
 building-collision-bounds	94f43ff	Boston CPU ms for collision checks per 7.5 s night drive	12.7,13.2	10.4,10.3	keep	45 moving cars, 40 mph, 281142 replay queries matched across all cities; see ../building-collision-bounds/
 approach-voice-dual-prefetch	b37c366	Boston desktop prompt to voiced hello ms with 800 ms injected clip delay	808,808	15,15	discard	single hello at low priority yielded similar latency and deferred the longer clip
 approach-voice-single-prefetch	b37c366	Boston desktop prompt to voiced hello ms with 800 ms injected clip delay	806,808	16,15	keep	single low-priority hello; superseded requests canceled; see ../approaching-voice/
+demand-priority-greeting	75829fc	Boston desktop prompt to voiced hello ms with initial fetch stalled 4.2 s	2639,2684	16,17	keep	retain completed prefetch; cancel stalled request and issue high-priority demand fetch; see ../greeting-priority/
