@@ -73,18 +73,20 @@ export async function installTrafficModel(root,variant){
  // Garage changes can arrive before the shared model finishes loading.
  root.userData.paint.userData.trafficFinish={value:new T.Vector2(0,1)};
  const {geometry,map}=await source(variant);
- const {paint,tail,cabin,setBrake}=root.userData,body=cabin.parent;
+ const {paint,tail,body,setBrake}=root.userData;
  const brake=finishMaterial(paint,tail,map);
  root.userData.setBrake=amount=>{
   setBrake(amount);
   brake.value=tail.emissiveIntensity;
  };
- // Retain the contact shadow and the body's existing suspension pivot.
- for(const m of root.children)if(m.isMesh&&!m.material.transparent)m.visible=false;
- for(const m of body.children)m.visible=false;
  const model=new T.Mesh(geometry,paint);
  model.name=variant[0];
  model.castShadow=model.receiveShadow=true;
+ // Stop traversing the replaced parts. Keep the contact shadow and the
+ // suspension pivot used by the detailed body when the player drives it.
+ const fallbackParts=root.children.filter(part=>part.isMesh&&!part.material.transparent);
+ root.remove(...fallbackParts);
+ body.clear();
  body.add(model);
  return model;
 }
