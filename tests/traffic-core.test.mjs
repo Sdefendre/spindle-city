@@ -246,3 +246,24 @@ test('dropping quality keeps the nearest walkers, not the earliest spawns',async
 test('preset budgets scale independently of input device',()=>{
  for(const key of ['cars','people','heads','signs'])assert.ok(density.mobile[key]<density.balanced[key]&&density.balanced[key]<density.high[key]);
 });
+
+test('traffic keeps distant parked blockers at the look boundary in fleet order',()=>{
+ const road={name:'Straight'};
+ const map={routePoint:()=>({x:0,y:63,angle:Math.PI/2})};
+ const makeDriver=()=>({x:0,y:63,heading:0,route:road,pos:0,v:30,cruise:30,waiting:0,
+  root:{userData:{}},parked:false});
+ const left={x:-.5,y:144,parked:true,destroyed:true};
+ const right={x:.5,y:144,parked:true};
+ // The driver and right obstacle share a column. The left obstacle occurs first.
+ const first=makeDriver();
+ updateTraffic(map,[first,left,right],{x:0,y:-200},null,0);
+ assert.equal(first.clear,48);
+ assert.equal(first.blocker,left);
+ const reversed=makeDriver();
+ updateTraffic(map,[reversed,right,left],{x:0,y:-200},null,0);
+ assert.equal(reversed.blocker,right);
+ const withPlayer=makeDriver(),entered={x:0,y:64,parked:true};
+ updateTraffic(map,[withPlayer,entered,left,right],{x:0,y:144},entered,0);
+ assert.equal(withPlayer.clear,48);
+ assert.equal(withPlayer.blocker,'player');
+});

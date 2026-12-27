@@ -29,11 +29,16 @@ export function updateTraffic(Geo,cars,player,vehicle,dt,people=[],time=0,honk){
   // Forward distance (metres) past the stop gap for an obstacle inside this car's lane ahead.
   const test=(ox,oy,half,gap,who)=>{const dx=ox-c.x,dy=oy-c.y;if(dx>range||dx< -range||dy>range||dy< -range)return;const f=(dx*s+dy*k)*S;if(f<=0||f>look)return;const side=(dx*k-dy*s)*S;if(side>half||side< -half)return;if(f-gap<clear){clear=f-gap;blocker=who}};
   test(player.x,player.y,vehicle?1.9:1.3,vehicle?6:4,'player');
+  const edge=c.path?.[0];
   for(const o of cars)if(o!==c&&o!==vehicle){
-   // The blended normals briefly narrow the gap on a hairpin. Drivers
-   // already on opposite edges must finish the turn, not yield mutually.
-   const e=c.path?.[0],other=o.path?.[0];
-   if(e&&!o.parked&&other?.from===e.to&&other.to===e.from)continue;
+   // Reject distant cars before comparing lane edges or projecting the gap.
+   const dx=o.x-c.x,dy=o.y-c.y;
+   if(dx>range||dx< -range||dy>range||dy< -range)continue;
+   // Drivers already on opposite edges must finish a hairpin without yielding mutually.
+   if(edge&&!o.parked){
+    const opposite=o.path?.[0];
+    if(opposite?.from===edge.to&&opposite.to===edge.from)continue;
+   }
    test(o.x,o.y,1.85,6,o);
   }
   for(const p of people)if(!p.knocked&&p.c.root.visible)test(p.x,p.y,1.65,4,'walker');

@@ -48,3 +48,5 @@ surface-driving-frames	6c72167	High forward driving frames in 3.5 s	406,405	407,
 collision-props-walk	0598d0a	14k Boston walking queries median ms	1038.05	8.86	keep	identical outcomes with captured fixed props and live signal poles
 collision-props-drive	0598d0a	car collision CPU ms per 7.5 s night drive	37.6,38.7	13.0,13.1	keep	45 moving cars and High rendering; forward samples held 59.2–59.3 FPS
 horizontal-surface-attributes	26712d5	Boston CPU ms to build position, UV and normal attributes	6.96	2.01	keep	byte-identical Float32 buffers on all three cities; see ../horizontal-surfaces/
+traffic-range-first	2c0a30a	Boston CPU ms per 2220 traffic updates	131.29	100.42	keep	45 moving cars; about 6 percent less CPU in paired full-render browser drives
+traffic-column-index	2c0a30a	CPU ms per 7.5 s Boston night drive	42.60,42.70	45.70,43.40	discard	faster Node replay, slower full-render Chrome drive
