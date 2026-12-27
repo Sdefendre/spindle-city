@@ -64,3 +64,5 @@ start-menu-walk-focus	2c1384d	Boston first controlled touch repeat ms from Walk 
 start-menu-drive-focus	2c1384d	Boston cold and repeat speed after 850 ms immediate W, mph	0,0	6,6	keep	hidden driving button had retained keyboard focus; see ../start-menu-focus/
 crowd-steering-axis	d0d4a09	Boston steering CPU ms per 7.5 s walk, desktop	6.3,5.9	5.7,6.0	discard	39 percent saving on the repeated trace, desktop browser samples overlapped; pursued walking car checks
 walker-car-bounds	d0d4a09	median CPU ms for 108000 Boston car-only queries	135.01	17.36	keep	matching results on 180 recorded cases and 35280 boundary probes; see ../walker-car-bounds/
+traffic-visible-walkers	8e08372	CPU ms per traffic update during Boston night drive	.132,.121	.117,.128	discard	browser timings overlapped with 45 moving cars and High rendering
+crowd-road-distance	8e08372	CPU ms per 274000 recorded Boston walker range checks	33.39,31.83	8.10,8.05	keep	exact match for 5208 browser range comparisons in the staged game; touch walk 2.8–2.9 to 1.9–2.1 ms with the frame rate holding at 60 FPS

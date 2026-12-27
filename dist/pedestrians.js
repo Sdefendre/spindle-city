@@ -92,6 +92,20 @@ export function minDistToRoute(geom,x,y){
  return best;
 }
 
+function segmentIndexAt(segs,pos){
+ for(let i=0;i<segs.length;i++)if(pos<=segs[i].end)return i;
+ return segs.length-1;
+}
+
+export function roadCenterDistance(geom,pos,x,y){
+ const segs=geom.segments;
+ if(!segs.length)return Infinity;
+ const clampedPos=clamp(pos,0,geom.total);
+ const seg=segs[segmentIndexAt(segs,clampedPos)],s=clampedPos-seg.start;
+ const cx=seg.ax+seg.tx*s,cy=seg.ay+seg.ty*s;
+ return Math.hypot(cx-x,cy-y);
+}
+
 /**
  * Computes a smooth sidewalk point and local tangent/normal frame at distance
  * `pos` along `geom`, avoiding teleport jumps and asphalt corner-cutting at bends.
@@ -100,8 +114,7 @@ export function sidewalkFrame(geom,pos,side,extra=1.45){
  const segs=geom.segments;
  if(!segs.length)return null;
  const clampedPos=clamp(pos,0,geom.total);
- let index=segs.length-1;
- for(let i=0;i<segs.length;i++){if(clampedPos<=segs[i].end){index=i;break}}
+ const index=segmentIndexAt(segs,clampedPos);
  const seg=segs[index],s=clampedPos-seg.start;
  const cx=seg.ax+seg.tx*s,cy=seg.ay+seg.ty*s;
  const prev=index>0?segs[index-1]:null,next=index<segs.length-1?segs[index+1]:null;
@@ -754,10 +767,9 @@ export function createPedestrians(scene,Geo,random=Math.random){
     person.pos=nextPos;
    }
 
-   const roadFrame=sidewalkFrame(geom,person.pos,person.side,smoothLane);
-   const roadDistance=roadFrame?Math.hypot(roadFrame.cx-player.x,roadFrame.cy-player.y):Infinity;
    // Most walkers are offscreen. Avoid the more expensive building/water path
    // test until their road segment is close enough to matter.
+   const roadDistance=roadCenterDistance(geom,person.pos,player.x,player.y);
    if(roadDistance>ACTIVE_RADIUS+geom.hw+4){person.c.root.visible=false;person.active=false;continue}
 
    const allowSnap=!person.active||step===0;
