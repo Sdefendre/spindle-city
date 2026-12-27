@@ -26,15 +26,39 @@ function animatePresence(rig,time,talking,lookYaw){
 
 /** A drop-in replacement for makeCharacter with `root` and `update` preserved. */
 export function makeDetailedCharacter(scene,{src=playerAsset,detail=true,height=1.8,facingOffset=0,onLoad,onError}={}){
- const fallback=makeCharacter(scene,{detail}),root=fallback.root,fallbackChildren=[...fallback.root.children];
- let mixer=null,active=null,lastTime=null,loaded=false,talking=false,lookYaw=0,presence=null;const actions={};
+ let fallback=makeCharacter(scene,{detail});
+ const root=fallback.root,fallbackChildren=[...root.children];
+ let mixer=null,active=null,lastTime=null,talking=false,lookYaw=0,presence=null;const actions={};
  const setAction=(name,fade=.18)=>{const next=actions[name]||actions.idle||actions.walk||actions.run;if(!next||next===active)return;next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();if(active)active.crossFadeTo(next,fade,false);active=next};
  const ready=loadCharacter(loader,src).then(gltf=>{
   const model=gltf.scene||gltf.scenes?.[0];if(!model)return false;
-  prepareModel(model,{height,facingOffset});root.add(model);for(const node of fallbackChildren)node.visible=false;
+  prepareModel(model,{height,facingOffset});
   mixer=new T.AnimationMixer(model);for(const name of ['idle','walk','run']){const clip=findClip(gltf.animations||[],name);if(clip)actions[name]=mixer.clipAction(clip)}
   presence=makePresence(model);
-  setAction('idle',0);loaded=true;onLoad?.({model,animations:gltf.animations||[]});return true;
+  setAction('idle',0);
+  root.add(model);
+  // Invisible Object3Ds still get world-matrix updates during rendering.
+  root.remove(...fallbackChildren);
+  fallback=null;
+  onLoad?.({model,animations:gltf.animations||[]});
+  return true;
  }).catch(error=>{onError?.(error);return false});
- return {root,ready,get isDetailed(){return loaded},setPresentation({talk=false,lookYaw:nextLookYaw=0}={}){talking=!!talk;lookYaw=Number.isFinite(nextLookYaw)?nextLookYaw:0;fallback.setPresentation?.({talking,lookYaw})},update(time,moving,running,presentation){if(presentation)this.setPresentation(presentation);fallback.update(time,moving,running,{talking,lookYaw});if(!mixer)return;const dt=lastTime===null?0:Math.min(.05,Math.max(0,time-lastTime));lastTime=time;setAction(running&&moving?'run':moving?'walk':'idle');if(presence)for(const [b,r] of presence.rest)b.rotation.copy(r);mixer.update(dt);animatePresence(presence,time,talking,lookYaw)}};
+ return {
+  root,ready,
+  get isDetailed(){return fallback===null},
+  setPresentation({talk=false,lookYaw:nextLookYaw=0}={}){
+   talking=!!talk;lookYaw=Number.isFinite(nextLookYaw)?nextLookYaw:0;
+   fallback?.setPresentation?.({talking,lookYaw});
+  },
+  update(time,moving,running,presentation){
+   if(presentation)this.setPresentation(presentation);
+   if(fallback)return fallback.update(time,moving,running,{talking,lookYaw});
+   const dt=lastTime===null?0:Math.min(.05,Math.max(0,time-lastTime));
+   lastTime=time;
+   setAction(running&&moving?'run':moving?'walk':'idle');
+   if(presence)for(const [b,r] of presence.rest)b.rotation.copy(r);
+   mixer.update(dt);
+   animatePresence(presence,time,talking,lookYaw);
+  },
+ };
 }
