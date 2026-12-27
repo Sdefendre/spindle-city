@@ -52,3 +52,4 @@ traffic-range-first	2c0a30a	Boston CPU ms per 2220 traffic updates	131.29	100.42
 traffic-column-index	2c0a30a	CPU ms per 7.5 s Boston night drive	42.60,42.70	45.70,43.40	discard	faster Node replay, slower full-render Chrome drive
 map-outline-single-pass	3192020	Boston cold browser geography median ms	19.95	15.80	keep	same map path and bounds for all three cities; repeat desktop median 16.70 to 11.65 ms
 player-rig-detach	ed2539e	Boston desktop CPU ms for 192 player world-matrix updates	6.75,6.89	3.26,3.55	keep	101 hidden nodes removed after GLB becomes active; visible pose digest matched
+first-repeat-map-cache	93a0c51	Boston first repeat controls ms with slow expired map	1922,1929	535,538	keep	before repeat map in shell; retained when browser HTTP cache cleared

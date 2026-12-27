@@ -1,6 +1,6 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20261227-player-rig';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20261227-repeat-map-seed';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
@@ -15,7 +15,22 @@ const storable=response=>response&&response.status===200&&response.type==='basic
 self.addEventListener('install',event=>event.waitUntil(caches.open(SHELL_CACHE).then(cache=>Promise.all(SHELL.map(async url=>{const response=await fetch(new Request(url,{cache:'reload'}));if(!storable(response))throw new Error('shell '+url);await cache.put(new URL(url,SCOPE).href,response)})))));
 // The title screen can request activation. A drive in progress can defer its reload.
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>(key.startsWith(PREFIX)||key.startsWith(LEGACY_PREFIX))&&key!==SHELL_CACHE&&key!==ASSET_CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
-self.addEventListener('message',event=>{if(event.data?.type==='ACTIVATE_UPDATE')event.waitUntil(self.skipWaiting())});
+const COMPACT_MAP=/^boston-map-[a-f0-9]{16}\.js$/;
+self.addEventListener('message',event=>{
+ const {type,map}=event.data||{};
+ if(type==='ACTIVATE_UPDATE')event.waitUntil(self.skipWaiting());
+ if(type==='CACHE_STARTUP_MAP'&&typeof map==='string'&&COMPACT_MAP.test(map))event.waitUntil(cacheStartupMap(map));
+});
+
+async function cacheStartupMap(name){
+ const url=new URL(name,SCOPE).href;
+ try{
+  if(await caches.match(url,{cacheName:SHELL_CACHE}))return;
+  // A cold visit has already fetched this hash. Never download it again here.
+  const response=await fetch(url,{mode:'same-origin',cache:'only-if-cached'});
+  if(storable(response))await putShell(url,response);
+ }catch{}
+}
 
 async function putShell(key,response){try{const cache=await caches.open(SHELL_CACHE);await cache.put(key,response)}catch{}}
 async function putAsset(request,response){try{
@@ -30,12 +45,13 @@ function revalidate(request){
  if(request.cache==='reload'||request.cache==='no-store')return fetch(request);
  return fetch(request,{cache:'no-cache'});
 }
-// On the first visit controlled by this worker, the hashed file may already
-// be fresh in the HTTP cache from the previous uncontrolled page load.
+// The first uncontrolled page can leave a hashed file in the HTTP cache.
+// Reuse it even on reload: its content changes only when its URL changes.
 async function immutable(event,request){
  const hit=await caches.match(request.url,{cacheName:SHELL_CACHE});
  if(hit)return hit;
- const response=await fetch(request);
+ const cache=request.cache==='no-store'||request.cache==='only-if-cached'?request.cache:'force-cache';
+ const response=await fetch(request,{cache});
  if(storable(response))event.waitUntil(putShell(request.url,response.clone()));
  return response;
 }

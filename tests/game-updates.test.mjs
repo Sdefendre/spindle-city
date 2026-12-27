@@ -6,17 +6,20 @@ import {runInNewContext} from 'node:vm';
 const script=name=>readFileSync(new URL('../dist/'+name,import.meta.url),'utf8');
 const scope='https://game.example/spindle-city/';
 
-function worker({offline=false}={}){
- const requests=[],cache=new Map(),events={};
+function worker({offline=false,cacheOnlyMiss=false}={}){
+ const requests=[],modes=[],cache=new Map(),events={};
  const self={registration:{scope},addEventListener:(name,fn)=>events[name]=fn};
  const caches={
   open:async()=>({put:(key,value)=>cache.set(key,value)}),
   match:async(key,{cacheName})=>cacheName.includes('shell-')?cache.get(key):undefined,
  };
  const fetch=async(request,options)=>{
-  requests.push([request.url,options?.cache??request.cache]);
+  const url=typeof request==='string'?request:request.url;
+  const mode=options?.cache??request.cache;
+  requests.push([url,mode]);
+  modes.push(options?.mode);
   if(offline)throw new Error('Offline');
-  return {status:200,type:'basic',clone:()=>({url:request.url})};
+  return {status:cacheOnlyMiss&&mode==='only-if-cached'?504:200,type:'basic',clone:()=>({url})};
  };
  runInNewContext(script('sw.js'),{self,caches,location:new URL(scope),URL,fetch});
  async function load(path,options={}){
@@ -28,7 +31,12 @@ function worker({offline=false}={}){
   await Promise.all(tasks);
   return result;
  }
- return {load,requests,cache};
+ async function message(data){
+  const tasks=[];
+  events.message({data,waitUntil:task=>tasks.push(task)});
+  await Promise.all(tasks);
+ }
+ return {load,requests,modes,cache,message};
 }
 
 test('ordinary navigation and code requests revalidate the HTTP cache, including non-precached scripts',async()=>{
@@ -55,11 +63,11 @@ test('offline fallback serves cached pages and code, and leaves range and out-of
  assert.equal(requests.length,3);
 });
 
-async function game({controlled=true,waiting=false}={}){
+async function game({controlled=true,waiting=false,compactMap}={}){
  const sw=new EventTarget(),reg=new EventTarget(),page=new EventTarget(),document=new EventTarget();
- const events=[],buttons=[],timers=[];
+ const events=[],buttons=[],timers=[],messages=[];
  let playing=false,now=0;
- const replacement={postMessage:message=>events.push(message.type)};
+ const replacement={postMessage:message=>{messages.push(message);events.push(message.type)}};
  sw.controller=controlled?{}:null;
  sw.register=async()=>reg;
  if(waiting)reg.waiting=replacement;
@@ -70,13 +78,13 @@ async function game({controlled=true,waiting=false}={}){
  document.createElement=()=>({setAttribute(){},append(button){this.button=button}});
  document.addEventListener('app-pausing',()=>events.push('pause'));
  runInNewContext(script('app.js'),{
-  navigator:{serviceWorker:sw},document,Event,addEventListener:page.addEventListener.bind(page),
+  navigator:{serviceWorker:sw},activeCity:{compactMap},document,Event,addEventListener:page.addEventListener.bind(page),
   location:{reload:()=>events.push('reload')},Date:{now:()=>now},
   setTimeout:fn=>timers.push(fn),setInterval:fn=>timers.push(fn),
  });
  page.dispatchEvent(new Event('load'));
  await new Promise(resolve=>setImmediate(resolve));
- return {events,buttons,timers,document,start(){playing=true},advance(ms){now+=ms},
+ return {events,buttons,timers,messages,document,start(){playing=true},advance(ms){now+=ms},
   install(){
    const worker=reg.installing=new EventTarget();
    reg.dispatchEvent(new Event('updatefound'));
@@ -99,6 +107,19 @@ test('first install never reloads, then a release at the title screen activates 
  g.activate();g.activate();
  assert.deepEqual(g.events,['ACTIVATE_UPDATE','reload']);
  assert.equal(g.buttons.length,0);
+});
+
+test('the first active worker receives the already loaded compact Boston map',async()=>{
+ const map='boston-map-ea6aec00518da87b.js';
+ const g=await game({controlled:false,compactMap:map});
+ assert.deepEqual(g.events,[]);
+ g.install();g.activate();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(g.events,['CACHE_STARTUP_MAP']);
+ assert.equal(g.messages[0].map,map);
+ g.install();g.activate();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(g.events,['CACHE_STARTUP_MAP','ACTIVATE_UPDATE','reload']);
 });
 
 test('a waiting release at launch cannot interrupt a drive started before activation',async()=>{
@@ -146,9 +167,9 @@ test('immutable bundles can reuse the HTTP cache before populating the shell cac
  cache.set(scope+'game-ABCD2345.js','current bundle');
  assert.equal(await load('game-ABCD2345.js'),'current bundle');
  assert.equal(requests.length,0);
+ await load('game-ABCD2346.js',{cache:'reload'});
  await load('game-ABCD2346.js');
- await load('game-ABCD2346.js');
- assert.deepEqual(requests,[[scope+'game-ABCD2346.js','default']]);
+ assert.deepEqual(requests,[[scope+'game-ABCD2346.js','force-cache']]);
 });
 
 test('only a matching immutable Boston map can skip revalidation',async()=>{
@@ -159,5 +180,38 @@ test('only a matching immutable Boston map can skip revalidation',async()=>{
  assert.equal(requests.length,0);
  await load('boston-map-ea6aec00518da87c.js');
  await load('assets/boston-map.js');
- assert.deepEqual(requests.map(([,mode])=>mode),['default','no-cache']);
+ assert.deepEqual(requests.map(([,mode])=>mode),['force-cache','no-cache']);
+});
+
+
+test('immutable misses preserve explicit no-store and cache-only fetches',async()=>{
+ const {load,requests}=worker();
+ await load('game-ABCD2345.js',{cache:'no-store'});
+ await load('boston-map-ea6aec00518da87b.js',{cache:'only-if-cached'});
+ assert.deepEqual(requests.map(([,mode])=>mode),['no-store','only-if-cached']);
+});
+
+test('the startup map message copies only a hashed Boston map from the HTTP cache',async()=>{
+ const {requests,modes,cache,message}=worker();
+ const map='boston-map-ea6aec00518da87b.js';
+ for(const name of ['assets/'+map,'https://another.example/'+map,map+'?old=1','boston-map.js','game-ABCD2345.js',null]){
+  await message({type:'CACHE_STARTUP_MAP',map:name});
+ }
+ assert.equal(requests.length,0);
+ await message({type:'CACHE_STARTUP_MAP',map});
+ await message({type:'CACHE_STARTUP_MAP',map});
+ assert.deepEqual(requests,[[scope+map,'only-if-cached']]);
+ assert.deepEqual(modes,['same-origin']);
+ assert.equal(cache.get(scope+map).status,200);
+});
+
+test('a startup map cache miss leaves the normal immutable path available',async()=>{
+ const {load,requests,cache,message}=worker({cacheOnlyMiss:true});
+ const map='boston-map-ea6aec00518da87b.js';
+ await message({type:'CACHE_STARTUP_MAP',map});
+ assert.equal(cache.has(scope+map),false);
+ const response=await load(map);
+ assert.equal(response.status,200);
+ assert.deepEqual(requests.map(([,mode])=>mode),['only-if-cached','force-cache']);
+ assert.ok(cache.has(scope+map));
 });
