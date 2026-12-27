@@ -18,7 +18,9 @@ function fetchClip(id,key,priority,signal){
 function prepare(id,keys,priority='high',controller){
  const clips=new Map();
  for(const key of keys)clips.set(key,fetchClip(id,key,priority,controller?.signal));
- return {id,clips,controller};
+ const batch={id,clips,controller,helloReady:false};
+ if(controller)clips.get('hello').then(bytes=>{batch.helloReady=!!bytes});
+ return batch;
 }
 
 // Short authored lines are pre-rendered by Kokoro. Only custom answers need
@@ -32,7 +34,7 @@ export function makeVoice(engine){
   if(first?.id===id)return;
   if(alternate?.id===id){
    if(!approaching&&!alternate.clips.has('greeting')){
-    alternate.clips.set('greeting',fetchClip(id,'greeting','high',alternate.controller?.signal));
+    alternate.clips.set('greeting',fetchClip(id,'greeting','high'));
    }
    return;
   }
@@ -118,9 +120,14 @@ export function makeVoice(engine){
    const start=first?.id===person.i?first:alternate;
    const batch=key==='hello'||key==='greeting'?start:topics;
    if(batch?.id===person.i&&batch.clips.has(key)){
-    // Keep only compressed bytes for the first and most recent residents.
-    // decodeAudioData detaches its input, so give it a separate copy.
-    bytes=(await batch.clips.get(key))?.slice(0);
+    if(key==='hello'&&batch.controller&&!batch.helloReady){
+     // Once the prompt appears, a queued speculative request can yield to speech.
+     batch.controller.abort();
+     batch.clips.delete(key);
+    }else{
+     // decodeAudioData detaches its input, so give it a separate copy.
+     bytes=(await batch.clips.get(key))?.slice(0);
+    }
     if(signal.aborted)return;
    }
    if(!bytes){
