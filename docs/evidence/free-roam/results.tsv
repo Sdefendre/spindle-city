@@ -60,3 +60,5 @@ approach-voice-single-prefetch	b37c366	Boston desktop prompt to voiced hello ms 
 demand-priority-greeting	75829fc	Boston desktop prompt to voiced hello ms with initial fetch stalled 4.2 s	2639,2684	16,17	keep	retain completed prefetch; cancel stalled request and issue high-priority demand fetch; see ../greeting-priority/
 driver-cluster-idle-upload	38fded3	Model X cluster uploads in eight parked seconds, desktop	61,60	0,0	keep	centre refreshed 60–61 times while parked; paired pixels matched; see ../driver-cluster-uploads/
 driver-cluster-drive-upload	38fded3	Model X cluster uploads per 7.5 s drive, desktop and touch	56,56	37,38	keep	40 mph in night cockpit; desktop 59.2 FPS and emulated touch 59.3 FPS on both revisions
+start-menu-walk-focus	2c1384d	Boston first controlled touch repeat ms from Walk click to Talk prompt	6692,414	618,394	keep	affected W went to the hidden Walk button; candidate sends W to the game; see ../start-menu-focus/
+start-menu-drive-focus	2c1384d	Boston cold and repeat speed after 850 ms immediate W, mph	0,0	6,6	keep	hidden driving button had retained keyboard focus; see ../start-menu-focus/
