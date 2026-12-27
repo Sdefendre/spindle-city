@@ -62,3 +62,5 @@ driver-cluster-idle-upload	38fded3	Model X cluster uploads in eight parked secon
 driver-cluster-drive-upload	38fded3	Model X cluster uploads per 7.5 s drive, desktop and touch	56,56	37,38	keep	40 mph in night cockpit; desktop 59.2 FPS and emulated touch 59.3 FPS on both revisions
 start-menu-walk-focus	2c1384d	Boston first controlled touch repeat ms from Walk click to Talk prompt	6692,414	618,394	keep	affected W went to the hidden Walk button; candidate sends W to the game; see ../start-menu-focus/
 start-menu-drive-focus	2c1384d	Boston cold and repeat speed after 850 ms immediate W, mph	0,0	6,6	keep	hidden driving button had retained keyboard focus; see ../start-menu-focus/
+crowd-steering-axis	d0d4a09	Boston steering CPU ms per 7.5 s walk, desktop	6.3,5.9	5.7,6.0	discard	39 percent saving on the repeated trace, desktop browser samples overlapped; pursued walking car checks
+walker-car-bounds	d0d4a09	median CPU ms for 108000 Boston car-only queries	135.01	17.36	keep	matching results on 180 recorded cases and 35280 boundary probes; see ../walker-car-bounds/
