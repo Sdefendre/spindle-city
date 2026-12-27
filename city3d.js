@@ -1,3 +1,4 @@
+import {horizontalSurfaceGeometry} from './horizontal-surfaces.js';
 import {sceneryReady} from './background-assets.js';
 import {surfaceTextures} from './surface-textures.js';
 import {addStreetAssets,lampPosition} from './street-assets.js';
@@ -67,7 +68,7 @@ export function buildCity(canvas,geo=window.Geo){
  for(const s of Geo.streams)if(s.tunnel==='no')strip(s.p,s.type==='river'?11:4,.03,'#4a8795');
  let roadMaterial;
  const vehicleLight={pose:new T.Vector4(),beam:new T.Vector2()};
- for(const b of surfaceBatches.values()){let isRoad=b.color==='#555e61',isCement=b.color==='#c3c0ad',isWater=b.color==='#4a8795',isMark=b.color==='#d4b457'||b.color==='#dad5c4';let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(b.p,3));let uv=[],scale=isWater?18:isRoad?3.8:2.8;for(let i=0;i<b.p.length;i+=3)uv.push(b.p[i]/scale,b.p[i+2]/scale);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();let m=material(isRoad?'#707373':isCement?'#a9a79f':isWater||isMark?b.color:'#c3cfb3',{map:isRoad?asphaltTexture:isCement?cementTexture:isWater?waterTexture:isMark?null:parkTex,normalMap:isRoad?asphaltNormal:isCement?sidewalkNormal:null,normalScale:new T.Vector2(isRoad?.72:.38,isRoad?.72:.38),roughnessMap:isRoad?asphaltRough:isCement?sidewalkRough:null,side:T.DoubleSide,roughness:isWater?.14:isRoad?.86:.94,metalness:isWater?.38:0});
+ for(const b of surfaceBatches.values()){let isRoad=b.color==='#555e61',isCement=b.color==='#c3c0ad',isWater=b.color==='#4a8795',isMark=b.color==='#d4b457'||b.color==='#dad5c4';let geo=horizontalSurfaceGeometry(b.p,isWater?18:isRoad?3.8:2.8);let m=material(isRoad?'#707373':isCement?'#a9a79f':isWater||isMark?b.color:'#c3cfb3',{map:isRoad?asphaltTexture:isCement?cementTexture:isWater?waterTexture:isMark?null:parkTex,normalMap:isRoad?asphaltNormal:isCement?sidewalkNormal:null,normalScale:new T.Vector2(isRoad?.72:.38,isRoad?.72:.38),roughnessMap:isRoad?asphaltRough:isCement?sidewalkRough:null,side:T.DoubleSide,roughness:isWater?.14:isRoad?.86:.94,metalness:isWater?.38:0});
   if(isRoad)roadMaterial=m;
   if(isRoad||isCement||isMark){
    m.customProgramCacheKey=()=>b.color;
