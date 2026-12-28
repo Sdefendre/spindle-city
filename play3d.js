@@ -147,8 +147,8 @@ function greet(){
  const prior=locals.near;
  const warmVoice=soundOn&&!voice.muted&&inputFocused&&!document.hidden;
  const {near,greet,approaching}=locals.update(crowd.pedestrians,player,elapsed,Geo.blocked,warmVoice);
- if(approaching)voice.prepareHello(approaching.id,true);
  if(prior&&prior!==near)voice.stop();
+ if(approaching)voice.prepareHello(approaching.id);
  talkButton.hidden=!near;
  if(!near)return;
  if(greet||talkButton.dataset.speaker!==String(near.id)||talkButton.dataset.key!==keyName('t')){
