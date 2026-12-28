@@ -280,7 +280,7 @@ export function initExtras(g){
    lamp.position.set(v.x*S+fx*2.4,.92+gh,v.y*S+fz*2.4);
    lamp.target.position.set(v.x*S+fx*19,gh-.25,v.y*S+fz*19);
   }
-  g.presentation.setHeadlights(g,night);
+  g.presentation.setHeadlights(g,night,weather);
   const h=Math.floor(st.hour),m=Math.floor((st.hour-h)*60);
   setText($('time'),String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'));
   setText($('clockCity'),g.config.name.toUpperCase()+' · '+(day<.15?'NIGHT':low>.45?(st.hour<12?'SUNRISE':'GOLDEN HOUR'):'DAYLIGHT')+' · '+weather.name.toUpperCase());

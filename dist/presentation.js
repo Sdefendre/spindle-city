@@ -1,3 +1,4 @@
+import {makeHeadlights,headlightShader} from './headlight-bounce.js';
 import * as T from './vendor/three.module.js';
 // Street View / real-world camera post-processing pass.
 // `ao` drives horizon contact AO (1 = 12-tap, .5 = 6-tap, 0 = none), `optics` enables
@@ -5,7 +6,6 @@ import * as T from './vendor/three.module.js';
 // Preserves deferred screen-space night streetlights (`setLamps`, `setNight`) while
 // adding HalfFloat HDR, calibrated ACES filmic tone mapping, coastal Rayleigh/Mie
 // atmospheric haze (`setAtmosphere`), and dual-ring soft-knee HDR bloom.
-import {makeHeadlights,headlightShader} from './headlight-bounce.js';
 const PRESETS={
  high:{ao:1,optics:1,samples:4,maxLamps:32,shadowSize:4096},
  balanced:{ao:.5,optics:.6,samples:2,maxLamps:16,shadowSize:2048},
@@ -208,8 +208,8 @@ void main(){
   vec3 hazeCol=mix(fogColor,horizonColor,clamp(aerial*0.7,0.0,1.0))+sunColor*mie;
   color=mix(color,hazeCol,clamp(aerial*0.48,0.0,0.56));
  }
- // Analytic in-scatter halo around streetlights in night haze (clipped at surface depth).
- if(doLamps&&outsideGlass>0.0){
+ // Streetlight halos and headlight scatter share the depth-clipped viewing ray.
+ if((doLamps||headlight.y>0.)&&outsideGlass>0.0){
   vec3 rayDir;
   float maxT;
   if(depth<0.99998){
@@ -220,6 +220,7 @@ void main(){
    rayDir=normalize(farP.xyz/max(abs(farP.w),1e-5)*sign(farP.w));
    maxT=160.0;
   }
+  if(headlight.y>0.)color+=headlightHaze(rayDir,maxT,quality>.75)*outsideGlass;
   const vec3 HALO_COL=vec3(1.0,0.70,0.36);
   float haze=0.0;
   for(int i=0;i<32;i++){
@@ -348,8 +349,8 @@ void main(){
    renderer.setRenderTarget(null);
    renderer.render(passScene,passCamera);
   },
-  setHeadlights(g,night){
-   if(post)headlights.update(g,night);
+  setHeadlights(g,night,weather){
+   if(post)headlights.update(g,night,weather);
   },
   setLamps(points){
    // Keep live emitter references as nearby fixtures switch models.
