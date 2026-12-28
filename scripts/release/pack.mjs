@@ -1,6 +1,6 @@
 // Optional Pages optimization. Local development still serves dist/ directly.
 // Output is a staging directory that already contains a copy of dist/.
-import {compactBoston} from './boston.mjs';
+import {compactCityMap} from './compact-map.mjs';
 import {createHash} from 'node:crypto';
 import {build} from 'esbuild';
 import {readFile,writeFile} from 'node:fs/promises';
@@ -21,13 +21,18 @@ if(result.outputFiles.length!==1||!bundle.text.includes('./vendor/wllama/index.m
  Object.keys(result.metafile.inputs).some(path=>/vendor\/(wllama|kokoro)\//.test(path)))throw Error('Unexpected optional model dependency');
 const bytes=gzipSync(bundle.contents).length;
 if(bytes>512*1024)throw Error('Startup JS exceeds 512 KiB compressed');
-const original=await readFile(resolve(source,'assets/boston-map.js'),'utf8');
-const map=compactBoston(original);
-const mapName='boston-map-'+createHash('sha256').update(map).digest('hex').slice(0,16)+'.js';
-const mapBytes=gzipSync(map).length;
-if(mapBytes>=gzipSync(original).length)throw Error('Compact map no longer saves bandwidth');
-await writeFile(resolve(dest,mapName),map);
-console.log(mapName,mapBytes,'bytes gzipped');
+const mapAssets={boston:'boston-map.js','fall-river':'city-map.js','new-bedford':'new-bedford-map.js'};
+const compactMaps={};
+for(const [city,asset] of Object.entries(mapAssets)){
+ const original=await readFile(resolve(source,'assets',asset),'utf8');
+ const map=compactCityMap(original);
+ const mapName=city+'-map-'+createHash('sha256').update(map).digest('hex').slice(0,16)+'.js';
+ const mapBytes=gzipSync(map).length;
+ if(mapBytes>=gzipSync(original).length)throw Error('Compact map no longer saves bandwidth for '+city);
+ await writeFile(resolve(dest,mapName),map);
+ compactMaps[city]=mapName;
+ console.log(mapName,mapBytes,'bytes gzipped');
+}
 
 let html=await readFile(resolve(source,'index.html'),'utf8');
 const boot='<script type="module" src="entry3d.js"></script>';
@@ -56,7 +61,7 @@ const early=await build({
  platform:'browser',bundle:true,format:'iife',target:'es2022',minify:true,write:false
 });
 const preload=`<script>${cities}
-window.CITY_CONFIGS.boston.compactMap='${mapName}';
+window.activeCity.compactMap=${JSON.stringify(compactMaps)}[window.activeCity.id];
 ${geography}
 ${early.outputFiles[0].text}
 </script>`;

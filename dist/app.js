@@ -33,11 +33,14 @@ if('serviceWorker' in navigator){
  sw.addEventListener('controllerchange',()=>{
   const previous=controller;
   controller=sw.controller;
-  // The first page already downloaded this exact map before it was controlled.
+  // Reuse the hashed startup files downloaded before the first worker took control.
   if(!previous&&controller){
    const active=controller,map=globalThis.activeCity?.compactMap;
-   if(map)Promise.resolve(globalThis.cityPreparation).then(()=>{
-    if(sw.controller===active)active.postMessage({type:'CACHE_STARTUP_MAP',map});
+   const bundle=document.querySelector('link[rel="modulepreload"]')?.getAttribute('href');
+   if(map||bundle)Promise.resolve(globalThis.cityPreparation).then(()=>{
+    if(sw.controller!==active)return;
+    if(map)active.postMessage({type:'CACHE_STARTUP_MAP',map});
+    if(bundle)active.postMessage({type:'CACHE_STARTUP_BUNDLE',bundle});
    }).catch(()=>{});
   }
   // clients.claim() on the very first install does not replace an old release.

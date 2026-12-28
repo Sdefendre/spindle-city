@@ -1,17 +1,19 @@
 #!/usr/bin/env node
 // Pass a baseline and a staged release URL. Each navigation gets a new profile.
 // Compare in ABBA order to reduce sensitivity to machine warmup.
-// Override START_MBPS to repeat the same route on a slower link.
-// START_TALK=1 also walks to the first Boston resident and checks the
+// Override START_MBPS for a slower link and START_CITY for another map.
+// START_TALK=1 also walks to the first resident and checks the
 // non-silent Web Audio buffer decoded from the actual greeting request.
 const talk=process.env.START_TALK==='1';
 const mbps=Number(process.env.START_MBPS??10);
+const city=process.env.START_CITY??'boston';
 if(!Number.isFinite(mbps)||mbps<=0)throw Error('Expected a positive START_MBPS');
+if(!['boston','fall-river','new-bedford'].includes(city))throw Error('Expected a supported START_CITY');
 const {chromium}=require('playwright');
 async function measure(input){
  const url=new URL(input);
  if(!['127.0.0.1','localhost','[::1]'].includes(url.hostname))throw Error('Serve the candidate locally');
- url.searchParams.set('city','boston');
+ url.searchParams.set('city',city);
  const browser=await chromium.launch({executablePath:process.env.BROWSER_PATH,args:['--use-angle=metal','--enable-gpu']});
  try{
   const page=await browser.newPage({viewport:{width:1280,height:800}});
@@ -21,7 +23,11 @@ async function measure(input){
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('response',r=>{if(r.status()>=400)errors.push(r.url())});
-  page.on('requestfailed',r=>errors.push(r.url()));
+  page.on('requestfailed',r=>{
+   // The approach hint may yield to an audible greeting request as the player reaches a local.
+   if(/\/assets\/voices\/\d{2}\/hello\.mp3$/.test(r.url())&&r.failure()?.errorText==='net::ERR_ABORTED')return;
+   errors.push(r.url());
+  });
   page.on('request',r=>{if(/wllama|kokoro|\.wasm|\.gguf|\.onnx/.test(r.url()))errors.push(r.url())});
   await page.addInitScript(()=>{
    const observer=new MutationObserver(()=>{

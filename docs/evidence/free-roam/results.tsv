@@ -78,3 +78,6 @@ building-vertices	6908579	Boston complete architecture build median CPU ms	156.4
 road-projection	87325c5	Boston startup nearest-road query CPU median ms	20.55 desktop, 19.80 touch	14.80 desktop, 14.05 touch	keep	14568 real startup queries with exact projections across three cities; street geometry and colliders match
 compact-road-paths	c2fa397	Boston map gzip bytes	251242	242617	keep	exact decoded map and field order; staged cold controls 4095–4104 to 4038–4056 ms at 1.5 Mbps
 alternate-greeting	9f81fee	Samira chat open to audible greeting at 1.5 Mbps ms	1403–1418	298–309	keep	immediate typed reply 893–905 to 218–223 ms; after-greeting open-to-reply 1673–1689 to 777–799 ms
+compact-fall-river-map	cab041f	Fall River cold controls at 1.5 Mbps ms	6562–6586	4939–4954	keep	602204 to 308267 gzip bytes with identical decoded data; audible hello 7569–7589 to 5949–5951 ms
+compact-new-bedford-map	cab041f	New Bedford cold controls at 1.5 Mbps ms	5219–5230	4027–4029	keep	433627 to 219752 gzip bytes with identical decoded data; audible hello 5955–5980 to 4782–4805 ms
+first-repeat-game-cache	cab041f	Boston first repeat controls after HTTP cache clear with 1.5 Mbps JS transfer ms	2599,2599	506,504	keep	cache-only shell copy prevents one network bundle request; ordinary first repeat samples overlapped

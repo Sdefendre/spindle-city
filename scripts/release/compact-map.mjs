@@ -2,7 +2,7 @@
 // in tenths on the source grid. Encode signed residuals as 5-bit groups, with
 // the sixth bit indicating another group, in a URL-safe ASCII alphabet.
 const digits='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-const layers=['roads','buildings','upper','areas','water'];
+const pathLayers=['roads','buildings','upper','areas','water'];
 
 // This self-contained decoder is embedded in the generated classic script.
 function expand(map,starts,coordinates,layers,digits){
@@ -55,15 +55,17 @@ function expand(map,starts,coordinates,layers,digits){
  return map;
 }
 
-export function compactBoston(source){
- const match=/^window\.BOSTON_DATA=([\s\S]+);\s*$/.exec(source);
- if(!match)throw Error('Expected the generated Boston map');
- const map=JSON.parse(match[1]);
+export function compactCityMap(source){
+ const match=/^window\.((?:BOSTON|CITY|NEW_BEDFORD)_DATA)=([\s\S]+);\s*$/.exec(source);
+ if(!match)throw Error('Expected a generated city map');
+ const [,mapKey,json]=match;
+ const map=JSON.parse(json);
+ const layers=pathLayers.filter(name=>name!=='upper'||Object.hasOwn(map,name));
  // Feature-to-feature jumps and within-feature steps have different ranges.
  const starts=[],encoded=[];
  function write(out,value,prior){
   const scaled=Math.round(value*10);
-  if(!Object.is(scaled/10,value)||Math.abs(scaled)>1e7)throw Error('Coordinate outside the Boston grid');
+  if(!Object.is(scaled/10,value)||Math.abs(scaled)>1e7)throw Error('Coordinate outside the map grid');
   const diff=scaled-prior;
   let n=diff<0?-2*diff-1:2*diff;
   while(n>=32){out.push(digits[(n&31)|32]);n>>>=5}
@@ -79,7 +81,7 @@ export function compactBoston(source){
   for(const record of map[name]){
    let dx=0,dy=0;
    for(const [i,point] of record.p.entries()){
-    if(point.length!==2)throw Error('Expected 2D Boston paths');
+    if(point.length!==2)throw Error('Expected a 2D map path');
     const priorX=x,priorY=y,out=i?encoded:starts;
     // Road points often follow the preceding step. Store its signed error.
     const predict=road&&i>1;
@@ -100,10 +102,10 @@ export function compactBoston(source){
   map[name]=[order,shapes];
  }
  if(map.trees)map.trees=map.trees.map(point=>{
-  if(point.length!==3)throw Error('Expected a scaled Boston tree');
+  if(point.length!==3)throw Error('Expected a scaled tree');
   x=write(encoded,point[0],x);y=write(encoded,point[1],y);
   return point[2];
  });
  const args=[map,starts.join(''),encoded.join(''),layers,digits].map(v=>JSON.stringify(v)).join(',');
- return 'window.BOSTON_DATA=('+expand.toString()+')('+args+');\n';
+ return 'window.'+mapKey+'=('+expand.toString()+')('+args+');\n';
 }
