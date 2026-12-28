@@ -308,9 +308,9 @@ export function initExtras(g){
  }
 
  const pin=new T.Group();
- // The waypoint must stay legible. Clear the reflection mask only where
- // the shaft or ring passes the depth test, leaving the road ribbon alone.
- const marker={...roadOverlay,blendSrcAlpha:T.OneFactor,blendDstAlpha:T.ZeroFactor,side:T.DoubleSide,fog:false};
+ // Keep the waypoint legible. MAX replaces wet samples with positive
+ // marker alpha without lowering dry samples at multisampled edges.
+ const marker={...roadOverlay,blendEquationAlpha:T.MaxEquation,side:T.DoubleSide,fog:false};
  const pinMat=new T.MeshBasicMaterial({color:'#b58cff',opacity:.48,...marker});
  const pinShaft=new T.Mesh(new T.CylinderGeometry(.48,.48,24,16,1,true),pinMat),pinRing=new T.Mesh(new T.RingGeometry(.7,1.12,24),new T.MeshBasicMaterial({color:'#e5d6ff',opacity:.8,...marker}));
  pinShaft.position.y=12;pinRing.rotation.x=-Math.PI/2;pinRing.position.y=.18;pin.add(pinShaft,pinRing);pin.visible=false;pin.renderOrder=3;scene.add(pin);
