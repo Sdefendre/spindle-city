@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {reflectionStrength} from '../dist/wet-reflections.js';
 import {makeRain,stepWeather} from '../dist/weather.js';
 import {makeCharacter} from '../dist/character.js';
+import {addStreetDetail} from '../dist/street-detail.js';
 import {DirectionalLight,PerspectiveCamera,Scene,CustomBlending,SrcAlphaFactor,OneMinusSrcAlphaFactor,ZeroFactor,OneFactor} from '../dist/vendor/three.module.js';
 import {makePresentation} from '../dist/presentation.js';
 import {loadSettings,renderOptions} from '../dist/settings-core.js';
@@ -38,6 +39,17 @@ test('contact shadows and rain blend their color without overwriting wet asphalt
   assert.deepEqual([m.blendSrc,m.blendDst],[SrcAlphaFactor,OneMinusSrcAlphaFactor]);
   assert.deepEqual([m.blendSrcAlpha,m.blendDstAlpha],[ZeroFactor,OneFactor]);
  }
+});
+
+test('translucent wires leave the depth and visible fraction of the road underneath',()=>{
+ const scene=new Scene();
+ const road={id:1,drive:true,name:'Main',type:'primary',width:18,p:[[0,0],[100,0]]};
+ addStreetDetail(scene,{roads:[road],blocked:()=>false,nearestRoad:()=>({r:road,distance:0}),
+  routePoint:(r,d)=>({x:d,y:0,angle:0})});
+ const wire=scene.children.find(o=>o.isLineSegments).material;
+ assert.ok(wire.transparent&&!wire.depthWrite);
+ assert.equal(wire.blending,CustomBlending);
+ assert.deepEqual([wire.blendSrcAlpha,wire.blendDstAlpha],[ZeroFactor,OneMinusSrcAlphaFactor]);
 });
 
 test('only wet High and Balanced HDR views trace reflections, even across Auto drops',t=>{

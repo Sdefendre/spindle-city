@@ -16,6 +16,10 @@ export const roadOverlay={
  blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor
 };
 
+// Smoke and thin wires obscure part of the view. Scale the signed mask by
+// the fraction we can still see and reconstruct the road from its own depth.
+export const translucentForeground={...roadOverlay,blendDstAlpha:OneMinusSrcAlphaFactor};
+
 // Reserve negative alpha in the linear HDR target for asphalt only.
 // Direct output and the rear mirror need only the original RGB.
 export const roadMask=`
