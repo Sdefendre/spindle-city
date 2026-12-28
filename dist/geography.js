@@ -78,29 +78,50 @@ window.createGeography=(d=>{
  const tunnels=roads.filter(r=>r.tunnel!=='no'),bridges=roads.filter(r=>r.bridge!=='no');
  const bridgeMargin=30,crossings=grid(bridges,128,bridgeMargin);
  const visible=(o,v)=>!v||o.box.r>v.x&&o.box.x<v.r&&o.box.b>v.y&&o.box.y<v.b;
- function distance(x,y,r){let best={distance:Infinity};for(let i=1;i<r.p.length;i++){let a=r.p[i-1],b=r.p[i],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1))),px=a[0]+dx*t,py=a[1]+dy*t,dist=Math.hypot(px-x,py-y);if(dist<best.distance)best={distance:dist,x:px,y:py,angle:Math.atan2(dy,dx),r}}return best}
+ function projectRoad(x,y,r,hit={distance:Infinity}){
+  const points=r.p;
+  let best=hit.distance,bestX,bestY,bestDx,bestDy;
+  for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i],dx=b[0]-a[0],dy=b[1]-a[1];
+   const t=max(0,min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));
+   const px=a[0]+dx*t,py=a[1]+dy*t;
+   const ox=px-x,oy=py-y;
+   // Distance cannot be smaller than either axis separation.
+   if(ox>best||ox< -best||oy>best||oy< -best)continue;
+   const dist=Math.hypot(ox,oy);
+   if(dist<best){best=dist;bestX=px;bestY=py;bestDx=dx;bestDy=dy}
+  }
+  if(best<hit.distance){
+   hit.distance=best;hit.x=bestX;hit.y=bestY;hit.dx=bestDx;hit.dy=bestDy;hit.r=r;
+  }
+  return hit;
+ }
+ // Compute the heading once, after the road and segment are chosen.
+ function roadResult(hit){
+  if(!hit.r)return hit;
+  return {distance:hit.distance,x:hit.x,y:hit.y,angle:Math.atan2(hit.dy,hit.dx),r:hit.r};
+ }
  // A road within reach of a point must intersect its expanded cell.
  // Fall back to the full map when no nearby road meets the filters.
  const reach=48,streets=grid(roads,128,reach);
  function nearestRoad(x,y,drive=false,named=false){
   function find(start,end,ids,limit){
-   let best={distance:Infinity};
+   const best={distance:Infinity};
    for(let j=start;j<end;j++){
     const r=roads[ids?ids[j]:j];
     if(drive&&!r.drive||named&&!r.name)continue;
     const d=Math.min(limit,best.distance);
     if(x<r.box.x-d||x>r.box.r+d||y<r.box.y-d||y>r.box.b+d)continue;
-    const v=distance(x,y,r);
-    if(v.distance<best.distance)best=v;
+    projectRoad(x,y,r,best);
    }
    return best;
   }
   if(x>=0&&y>=0&&x<W&&y<H){
    const i=streets.index(x,y);
    const near=find(streets.offsets[i],streets.offsets[i+1],streets.ids,reach);
-   if(near.distance<=reach)return near;
+   if(near.distance<=reach)return roadResult(near);
   }
-  return find(0,roads.length,null,Infinity);
+  return roadResult(find(0,roads.length,null,Infinity));
  }
  function blocked(x,y){
   if(x<20||y<20||x>W-20||y>H-20)return true;
@@ -109,7 +130,7 @@ window.createGeography=(d=>{
    const b=buildings[blocks.ids[j]],box=b.box;
    if(x<box.x-pad||x>box.r+pad||y<box.y-pad||y>box.b+pad)continue;
    if(hit.isPointInPath(b.path,x,y)){
-    if(!tunnels.some(r=>distance(x,y,r).distance<r.width/2))return true;
+    if(!tunnels.some(r=>projectRoad(x,y,r).distance<r.width/2))return true;
     break;
    }
   }
@@ -119,7 +140,7 @@ window.createGeography=(d=>{
   for(let j=crossings.offsets[k];j<crossings.offsets[k+1];j++){
    const r=bridges[crossings.ids[j]];
    if(x>r.box.x-bridgeMargin&&x<r.box.r+bridgeMargin&&y>r.box.y-bridgeMargin&&y<r.box.b+bridgeMargin&&
-      distance(x,y,r).distance<r.width/2+3)return false;
+      projectRoad(x,y,r).distance<r.width/2+3)return false;
   }
   return true;
  }
