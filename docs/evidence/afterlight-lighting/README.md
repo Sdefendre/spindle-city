@@ -13,7 +13,7 @@ The phone-sized reflection pair uses **Balanced** explicitly. Touch Auto chose M
 
 ## Captures
 
-Before used main at `80cdf2aa148f01407773909a5a2fb830316ed3ab`. After used the game at `2c05edf8036030cf520758f69ef97c026be73958`. Each ran from its own loopback copy of `dist/` with a fresh Playwright context, DPR 1, sound off and the same starting vehicle. The portrait context used mobile and touch emulation. It reported one touch point and a coarse pointer. The desktop reported zero touch points and did not match the coarse pointer query.
+The stills compare main at `d8c685169fc24abeb977f06e9697b67b73113b15` with the updated lighting branch. No waypoint or damaged vehicle was active in these views. The driving clip and timing runs compare `80cdf2aa` with `2c05edf`, before the waypoint, smoke and wire adjustments. Each ran from its own loopback copy of `dist/` with a fresh Playwright context, DPR 1, sound off and the same starting vehicle. The portrait context used mobile and touch emulation. It reported one touch point and a coarse pointer. The desktop reported zero touch points and did not match the coarse pointer query.
 
 For stills, load `/?city=boston&weather=rain` at 22.00 or 15.25 game hours. Seed Math.random with 123 using a 32-bit LCG (1664525, 1013904223). Step the game frame and its clock at 60 Hz, enter the car, allow scenery to load, switch from cockpit to chase after 20 ticks and open Photo Mode after 45 ticks. Hide controls, leave the Natural filter and 68° FOV, set the photo camera as below and render at 0.75 s. Both builds matched on game time, camera, wetness (1), tier and traffic count. The PNGs are full browser captures. The clip uses the normal High chase camera, a drag back toward center and forward input, with every second game frame encoded at 30 fps.
 
@@ -36,6 +36,8 @@ To check the mask directly, freeze the rainy afternoon scene above. Place a rout
 | All three together | 33,726 | 24,912 | 0 |
 
 The last row counts each pixel once, even where multiple overlays cross it. With the fix, every wet pixel retained its exact alpha on desktop High and touch Balanced. On touch Balanced, the combined overlays changed color on 30,669 wet pixels. Neither run marked any new pixels as wet.
+
+The route ribbon sits on the road. The waypoint shaft and ring need to stay legible above it. They use the larger of the marker and surface alpha for each covered sample. Smoke and translucent wires keep the original scene depth and attenuate the mask in proportion to opacity. In a separate chase check with a target 29 map units ahead, the pin and ring produced no new wet pixels on either viewport. One smoke sprite at 45% opacity softened the mask on 7,599 wet pixels on desktop and 8,418 on touch without erasing any of them.
 
 ## Frame times
 
