@@ -103,6 +103,8 @@ test('an alternate walker preserves the hint and a late clip stays silent after 
  assert.match(requests[13].url.href,/04\/hello\.mp3$/);
  const play=voice.speak({i:4},'Hi','hello');
  voice.stop();
+ assert.ok(requests[13].signal.aborted);
+ assert.ok(requests[14].signal.aborted);
  for(const req of requests)req.finish();
  await play;
  assert.equal(sources.length,0);
@@ -111,25 +113,24 @@ test('an alternate walker preserves the hint and a late clip stays silent after 
  assert.equal(requests.length,15);
 });
 
-test('approaching keeps one low-priority walker and reuses their recording',async t=>{
+test('approaching keeps one low-priority walker and reuses a completed hello',async t=>{
  const {voice,requests,sources}=setup(t);
- voice.prepareHello(2,true);
+ voice.prepareHello(2);
  assert.equal(requests[0].priority,'low');
- voice.prepareHello(1,true);
- voice.prepareHello(1,true);
+ voice.prepareHello(1);
+ voice.prepareHello(1);
  assert.equal(requests.length,2);
  assert.ok(requests[0].signal.aborted);
  assert.match(requests[1].url.href,/01\/hello\.mp3$/);
  assert.equal(requests[1].priority,'low');
- voice.prepareHello(1);
- assert.equal(requests.length,3);
- assert.match(requests[2].url.href,/01\/greeting\.mp3$/);
- assert.equal(requests[2].priority,'high');
  requests[1].finish();
  await new Promise(setImmediate);
  await voice.speak({i:1},'Hi','hello');
- assert.equal(requests.length,3);
+ assert.equal(requests.length,2);
  const greeting=voice.speak({i:1},'How are you?','greeting');
+ assert.equal(requests.length,3);
+ assert.match(requests[2].url.href,/01\/greeting\.mp3$/);
+ assert.equal(requests[2].priority,'high');
  requests[2].finish();await greeting;
  assert.equal(requests.length,3);
  assert.equal(sources.length,2);
@@ -137,7 +138,7 @@ test('approaching keeps one low-priority walker and reuses their recording',asyn
 
 test('a greeting replaces a pending speculative clip with a high-priority request',async t=>{
  const {voice,requests,sources}=setup(t);
- voice.prepareHello(1,true);
+ voice.prepareHello(1);
  const hello=voice.speak({i:1},'Hi','hello');
  assert.equal(requests.length,2);
  assert.ok(requests[0].signal.aborted);
@@ -165,18 +166,22 @@ test('alternate locals load only the selected audible line',async t=>{
  assert.equal(sources.length,2);
 });
 
-test('leaving an alternate conversation cancels its returning greeting',async t=>{
- const {voice,requests,sources}=setup(t);
- const returning=voice.speak({i:4},'Welcome back.','returnHello');
- assert.equal(requests.length,1);
- assert.match(requests[0].url.href,/04\/returnHello\.mp3$/);
- assert.equal(requests[0].priority,'high');
- voice.stop();
- assert.ok(requests[0].signal.aborted);
- requests[0].finish();
- await returning;
- assert.equal(requests.length,1);
- assert.equal(sources.length,0);
+test('opening and leaving a conversation cancels unspoken alternate lines',async t=>{
+ for(const key of ['greeting','returnHello'])await t.test(key,async sub=>{
+  const {voice,requests,sources}=setup(sub);
+  voice.prepareHello(4);
+  const greeting=voice.speak({i:4},'Good to see you.',key);
+  assert.equal(requests.length,2);
+  assert.ok(requests[0].signal.aborted);
+  assert.ok(requests[1].url.href.endsWith('/04/'+key+'.mp3'));
+  assert.equal(requests[1].priority,'high');
+  voice.stop();
+  assert.ok(requests[1].signal.aborted);
+  for(const request of requests)request.finish();
+  await greeting;
+  assert.equal(requests.length,2);
+  assert.equal(sources.length,0);
+ });
 });
 
 test('quick answers match the spoken script for every local in every city',async()=>{
