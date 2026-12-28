@@ -595,6 +595,9 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
   g.setAttribute('normal',batchNormals(position.array));
   g.computeBoundingSphere();
   let m=new T.Mesh(g,mat[out.type]);
+  // The batch vertices are already in world coordinates.
+  m.matrixAutoUpdate=false;
+  m.matrixWorldNeedsUpdate=true;
   m.castShadow=['brick','granite','stone','siding','roof','masonry','tower'].includes(out.type);
   m.receiveShadow=true;
   scene.add(m);
