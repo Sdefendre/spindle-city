@@ -47,6 +47,8 @@ test('rig slots track nearby walkers, retain neighbors and restore displaced cha
  const slots=[false,true,true].map(isRigged=>({rig:{root:new Group(),isRigged}}));
  const people=[0,10,100].map(x=>({x,y:0,scale:.95,c:{root:new Group()}}));
  const originals=people.map(p=>p.c);
+ const sidewalk=new Group();
+ sidewalk.add(...originals.map(c=>c.root));
  function update(x,limit){
   for(const p of people)p.c.root.visible=true;
   assignWalkers(slots,people,{x,y:0},limit);
@@ -56,18 +58,22 @@ test('rig slots track nearby walkers, retain neighbors and restore displaced cha
  assert.equal(a,slots[1].rig);
  assert.equal(b,slots[2].rig);
  assert.equal(a.root.scale.x,.95);
+ assert.deepEqual(originals.map(c=>c.root.parent),[null,null,sidewalk]);
  update(9,2);
  assert.equal(people[0].c,a);
+ assert.equal(originals[0].root.parent,null);
  update(100,1);
  assert.equal(people[2].c,a);
  assert.equal(people[0].c,originals[0]);
  assert.equal(people[1].c,originals[1]);
+ assert.deepEqual(originals.map(c=>c.root.parent),[sidewalk,sidewalk,null]);
  people[2].knocked=true;
  update(100,1);
  assert.equal(people[2].c,originals[2]);
  assert.equal(people[1].c,a);
  assignWalkers(slots,[],{x:0,y:0},0);
  assert.ok(people.every((p,i)=>p.c===originals[i]));
+ assert.ok(originals.every(c=>c.root.parent===sidewalk));
 });
 
 test('garage changes reach textured traffic and reset when a car is recycled',async()=>{
