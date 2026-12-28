@@ -27,7 +27,7 @@ function prepare(id,keys,priority='high',controller){
 // the speech worker. Reuse the game's unlocked audio context on touch devices.
 export function makeVoice(engine){
  let worker,loading=false,ready=false,failed=false,percent=0,deadline;
- let turn=0,lineStart=0,playing=null,request=null,reply=null,first=opening,alternate,topics;
+ let turn=0,lineStart=0,playing=null,request=null,reply=null,first=opening,alternate;
  opening=null;
  function prepareHello(id,approaching=false){
   // Another resident can greet us before we reach the spawn target.
@@ -41,11 +41,6 @@ export function makeVoice(engine){
   alternate?.controller?.abort();
   // While passing through a neighborhood, defer the longer line until talking.
   alternate=approaching?prepare(id,['hello'],'low',new AbortController()):prepare(id,['hello','greeting']);
- }
- function prepareTopics(id,city){
-  if(engine.muted||!engine.mix.master)return;
-  const keys=['neighborhood',city,'drive','name-'+city,'food','mood','hobby','joke','bye','thanks','unsure'];
-  if(topics?.id!==id)topics=first?.id===id?first:prepare(id,keys);
  }
  function stop(){
   turn++;
@@ -117,8 +112,9 @@ export function makeVoice(engine){
   try{
    const signal=request.signal;
    let bytes;
-   const start=first?.id===person.i?first:alternate;
-   const batch=key==='hello'||key==='greeting'?start:topics;
+   // The opening resident already has a warm reply bank. Elsewhere, request
+   // only the spoken line so unused topics cannot contend with the greeting.
+   const batch=first?.id===person.i?first:key==='hello'||key==='greeting'?alternate:null;
    if(batch?.id===person.i&&batch.clips.has(key)){
     if(key==='hello'&&batch.controller&&!batch.helloReady){
      // Once the prompt appears, a queued speculative request can yield to speech.
@@ -147,7 +143,7 @@ export function makeVoice(engine){
   if(failed)return 'AI voice unavailable';
   return reply?'Voicing reply…':'';
  }
- return {speak,stop,prepareHello,prepareTopics,enable,status,destroy(){stop();alternate?.controller?.abort();reset()},get speaking(){return !!playing},
+ return {speak,stop,prepareHello,enable,status,destroy(){stop();alternate?.controller?.abort();reset()},get speaking(){return !!playing},
   get muted(){return engine.muted||!engine.mix.master},
   get canEnableSpeech(){return !worker&&!this.muted},
   get readyForChat(){return !loading||this.muted},

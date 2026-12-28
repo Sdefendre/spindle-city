@@ -77,3 +77,4 @@ empty-rig-pool	b962311	Boston synchronous walker pool startup CPU ms in paired d
 building-vertices	6908579	Boston complete architecture build median CPU ms	156.40 desktop, 153.90 touch	117.60 desktop, 116.50 touch	keep	15586878 vertices checked across three cities with matching attribute bytes, bounds and transforms; staged controls 1190–1205 to 1166 ms at 10 Mbps
 road-projection	87325c5	Boston startup nearest-road query CPU median ms	20.55 desktop, 19.80 touch	14.80 desktop, 14.05 touch	keep	14568 real startup queries with exact projections across three cities; street geometry and colliders match
 compact-road-paths	c2fa397	Boston map gzip bytes	251242	242617	keep	exact decoded map and field order; staged cold controls 4095–4104 to 4038–4056 ms at 1.5 Mbps
+alternate-greeting	9f81fee	Samira chat open to audible greeting at 1.5 Mbps ms	1410–1414	297–299	keep	immediate typed reply 894–895 to 218–223 ms; after-greeting open-to-reply 1690–1691 to 777 ms

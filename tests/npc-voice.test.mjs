@@ -90,7 +90,6 @@ test('early opening clips match each spawn and are reused without refetching',as
    assert.equal(requests.length,13);
    await again;
    const cityClip=city.replace('-','');
-   voice.prepareTopics(i,cityClip);
    const answer=voice.speak({i},'Hello',cityClip);
    requests[3].finish();await answer;
    assert.equal(requests.length,13);
@@ -148,21 +147,36 @@ test('a greeting replaces a pending speculative clip with a high-priority reques
  assert.equal(sources.length,1);
 });
 
-test('only audible conversations warm their replies and never mix up locals',async t=>{
+test('alternate locals load only the selected audible line',async t=>{
  const {voice,engine,requests,sources}=setup(t);
  engine.muted=true;
- voice.prepareTopics(0,'boston');
+ await voice.speak({i:4},'Good to meet you.','greeting');
  assert.equal(requests.length,0);
  engine.muted=false;
- voice.prepareTopics(0,'boston');
- assert.equal(requests.length,11);
- const play=voice.speak({i:0},'Beacon Hill.','boston');
- requests[1].finish();await play;
- assert.equal(requests.length,11);
+ const play=voice.speak({i:4},'Good to meet you.','greeting');
+ assert.equal(requests.length,1);
+ assert.match(requests[0].url.href,/04\/greeting\.mp3$/);
+ requests[0].finish();await play;
  const next=voice.speak({i:1},'Drive safely.','drive');
- assert.match(requests[11].url.href,/01\/drive\.mp3$/);
- requests[11].finish();await next;
+ assert.equal(requests.length,2);
+ assert.match(requests[1].url.href,/01\/drive\.mp3$/);
+ assert.equal(requests[1].priority,'high');
+ requests[1].finish();await next;
  assert.equal(sources.length,2);
+});
+
+test('leaving an alternate conversation cancels its returning greeting',async t=>{
+ const {voice,requests,sources}=setup(t);
+ const returning=voice.speak({i:4},'Welcome back.','returnHello');
+ assert.equal(requests.length,1);
+ assert.match(requests[0].url.href,/04\/returnHello\.mp3$/);
+ assert.equal(requests[0].priority,'high');
+ voice.stop();
+ assert.ok(requests[0].signal.aborted);
+ requests[0].finish();
+ await returning;
+ assert.equal(requests.length,1);
+ assert.equal(sources.length,0);
 });
 
 test('quick answers match the spoken script for every local in every city',async()=>{
