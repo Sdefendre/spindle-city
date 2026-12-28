@@ -8,48 +8,35 @@ export function warmOpening(city){
  const id={boston:0,'fall-river':1,'new-bedford':2}[city];
  if(Number.isInteger(id)){
   const place=city.replace('-','');
-  opening=prepare(id,['hello','greeting','neighborhood',place,'drive','name-'+place,'food','mood','hobby','joke','bye','thanks','unsure']);
+  const keys=['hello','greeting','neighborhood',place,'drive','name-'+place,'food','mood','hobby','joke','bye','thanks','unsure'];
+  opening={id,clips:new Map(keys.map(key=>[key,fetchClip(id,key,'high')]))};
  }
 }
 function fetchClip(id,key,priority,signal){
  const url=new URL(clipPath(id,key),import.meta.url);
  return fetch(url,{priority,signal}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
 }
-function prepare(id,keys,priority='high',controller){
- const clips=new Map();
- for(const key of keys)clips.set(key,fetchClip(id,key,priority,controller?.signal));
- const batch={id,clips,controller,helloReady:false};
- if(controller)clips.get('hello').then(bytes=>{batch.helloReady=!!bytes});
- return batch;
-}
-
 // Short authored lines are pre-rendered by Kokoro. Only custom answers need
 // the speech worker. Reuse the game's unlocked audio context on touch devices.
 export function makeVoice(engine){
  let worker,loading=false,ready=false,failed=false,percent=0,deadline;
- let turn=0,lineStart=0,playing=null,request=null,reply=null,first=opening,alternate,topics;
+ let turn=0,lineStart=0,playing=null,request=null,reply=null,first=opening,alternate;
  opening=null;
- function prepareHello(id,approaching=false){
-  // Another resident can greet us before we reach the spawn target.
-  if(first?.id===id)return;
-  if(alternate?.id===id){
-   if(!approaching&&!alternate.clips.has('greeting')){
-    alternate.clips.set('greeting',fetchClip(id,'greeting','high'));
-   }
-   return;
-  }
+ function prepareHello(id){
+  if(first?.id===id||alternate?.id===id)return;
   alternate?.controller?.abort();
-  // While passing through a neighborhood, defer the longer line until talking.
-  alternate=approaching?prepare(id,['hello'],'low',new AbortController()):prepare(id,['hello','greeting']);
- }
- function prepareTopics(id,city){
-  if(engine.muted||!engine.mix.master)return;
-  const keys=['neighborhood',city,'drive','name-'+city,'food','mood','hobby','joke','bye','thanks','unsure'];
-  if(topics?.id!==id)topics=first?.id===id?first:prepare(id,keys);
+  const hint={id,bytes:null,controller:new AbortController()};
+  alternate=hint;
+  fetchClip(id,'hello','low',hint.controller.signal).then(bytes=>{
+   hint.bytes=bytes;hint.controller=null;
+  });
  }
  function stop(){
   turn++;
   request?.abort();request=null;reply=null;
+  // Active speech takes priority over a speculative download. Completed
+  // approach hellos can still be reused without going back to the network.
+  if(alternate?.controller){alternate.controller.abort();alternate=null}
   if(playing){
    playing.onended=null;
    playing.stop();playing.disconnect();playing=null;
@@ -117,26 +104,17 @@ export function makeVoice(engine){
   try{
    const signal=request.signal;
    let bytes;
-   const start=first?.id===person.i?first:alternate;
-   const batch=key==='hello'||key==='greeting'?start:topics;
-   if(batch?.id===person.i&&batch.clips.has(key)){
-    if(key==='hello'&&batch.controller&&!batch.helloReady){
-     // Once the prompt appears, a queued speculative request can yield to speech.
-     batch.controller.abort();
-     batch.clips.delete(key);
-    }else{
-     // decodeAudioData detaches its input, so give it a separate copy.
-     bytes=(await batch.clips.get(key))?.slice(0);
-    }
-    if(signal.aborted)return;
-   }
-   if(!bytes){
-    const url=new URL(clipPath(person.i,key),import.meta.url);
-    const r=await fetch(url,{signal,priority:'high'});
-    if(!r.ok)return;
-    bytes=await r.arrayBuffer();
+   // The opening resident already has a warm reply bank. Elsewhere, request
+   // only the spoken line so unused topics cannot contend with the greeting.
+   // decodeAudioData detaches its input, so copy clips held in memory.
+   if(first?.id===person.i&&first.clips.has(key)){
+    bytes=(await first.clips.get(key))?.slice(0);
+   }else if(key==='hello'&&alternate?.id===person.i){
+    bytes=alternate.bytes?.slice(0);
    }
    if(signal.aborted)return;
+   if(!bytes)bytes=await fetchClip(person.i,key,'high',signal);
+   if(!bytes||signal.aborted)return;
    const buffer=await bus.context.decodeAudioData(bytes);
    play(id,buffer);
   }catch{/* A missing recording or canceled turn still has captions. */}
@@ -147,7 +125,7 @@ export function makeVoice(engine){
   if(failed)return 'AI voice unavailable';
   return reply?'Voicing reply…':'';
  }
- return {speak,stop,prepareHello,prepareTopics,enable,status,destroy(){stop();alternate?.controller?.abort();reset()},get speaking(){return !!playing},
+ return {speak,stop,prepareHello,enable,status,destroy(){stop();reset()},get speaking(){return !!playing},
   get muted(){return engine.muted||!engine.mix.master},
   get canEnableSpeech(){return !worker&&!this.muted},
   get readyForChat(){return !loading||this.muted},
