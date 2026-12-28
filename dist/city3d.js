@@ -15,7 +15,10 @@ function material(color,extra={}){return new T.MeshStandardMaterial({color,rough
 export function buildCity(canvas,geo=window.Geo){
  const Geo=geo,mobile=matchMedia('(pointer:coarse)').matches;
  const renderer=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.25:2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
- const scene=new T.Scene();scene.background=new T.Color('#b6cce0');scene.fog=new T.Fog('#c9d8e7',170,740);
+ const scene=new T.Scene();
+ // The city root stays at identity. Dynamic children update their own matrices.
+ scene.matrixAutoUpdate=false;
+ scene.background=new T.Color('#b6cce0');scene.fog=new T.Fog('#c9d8e7',170,740);
  const camera=new T.PerspectiveCamera(68,innerWidth/innerHeight,.08,900);
  scene.add(new T.HemisphereLight('#bfd8f4','#5c5953',.76));const sun=new T.DirectionalLight('#fff8eb',3.65);sun.position.set(820,90,2120);sun.castShadow=true;sun.shadow.mapSize.set(mobile?1024:4096,mobile?1024:4096);sun.shadow.camera.left=-56;sun.shadow.camera.right=56;sun.shadow.camera.top=56;sun.shadow.camera.bottom=-56;sun.shadow.camera.near=1;sun.shadow.camera.far=240;sun.shadow.bias=-.00018;sun.shadow.normalBias=.08;scene.add(sun,sun.target);
  const gCan=document.createElement('canvas');gCan.width=gCan.height=256;const gCtx=gCan.getContext('2d');gCtx.fillStyle='#5c6c4d';gCtx.fillRect(0,0,256,256);let gSeed=515;for(let i=0;i<5000;i++){gSeed=(gSeed*1664525+1013904223)>>>0;const x=gSeed>>>24;gSeed=(gSeed*1664525+1013904223)>>>0;const y=gSeed>>>24;const v=(gSeed>>16)&31;gCtx.fillStyle=i%3?`rgba(${72+v},${92+v},${58+v},0.34)`:`rgba(${104+v},${108+v},${84+v},0.22)`;gCtx.fillRect(x,y,3,3);}const groundTex=new T.CanvasTexture(gCan);groundTex.colorSpace=T.SRGBColorSpace;groundTex.wrapS=groundTex.wrapT=T.RepeatWrapping;groundTex.repeat.set(220,220);const parkTex=groundTex.clone();parkTex.repeat.set(1,1);groundTex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
