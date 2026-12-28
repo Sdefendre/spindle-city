@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Matrix4,Vector3,Vector4} from '../dist/vendor/three.module.js';
+import {DirectionalLight,Matrix4,PerspectiveCamera,Scene,Vector3,Vector4} from '../dist/vendor/three.module.js';
 import {makeHeadlights} from '../dist/headlight-bounce.js';
+import {makePresentation} from '../dist/presentation.js';
+import {loadSettings,renderOptions} from '../dist/settings-core.js';
 
 const clear={rain:0,fog:0};
 function setup(){
@@ -84,4 +86,40 @@ test('haze follows weather and darkness with reduced in-cabin scatter',()=>{
  lights.update(game,1,fog);
  assert.ok(beam.y>0&&beam.y<dry);
  assert.equal(beam.x,outside.x);
+});
+
+test('Auto uses the existing post pass and clears live beams on a drop to Mobile',t=>{
+ const {game}=setup(),scene=new Scene(),camera=new PerspectiveCamera(),sun=new DirectionalLight();
+ const calls=[];
+ let power;
+ const renderer={shadowMap:{},extensions:{has:()=>true},getPixelRatio:()=>1,
+  getDrawingBufferSize:v=>v.set(1280,800),setRenderTarget(){},
+  render(s){
+   calls.push(s===scene?'scene':'post');
+   if(s!==scene)power=s.children[0].material.uniforms.headlight.value.x;
+  }};
+ const previous=globalThis.addEventListener;
+ globalThis.addEventListener=()=>{};
+ t.after(()=>{if(previous)globalThis.addEventListener=previous;else delete globalThis.addEventListener});
+ const post=makePresentation(renderer,scene,camera),prefs=loadSettings(null);
+ function render(touch,drops){
+  calls.length=0;
+  const options=renderOptions(prefs,touch,drops,1);
+  game.quality=options.tier;
+  post.setQuality(options,sun);
+  post.setHeadlights(game,1,clear);
+  post.render(0);
+ }
+ render(false,0);
+ assert.ok(power>0);
+ assert.deepEqual(calls,['scene','post']);
+ game.Geo.blocked=()=>assert.fail('direct or Mobile path queried the map');
+ render(false,2);
+ assert.equal(power,0);
+ assert.deepEqual(calls,['scene','post']);
+ render(true,0);
+ assert.deepEqual(calls,['scene']);
+ prefs.post='off';
+ render(false,0);
+ assert.deepEqual(calls,['scene']);
 });
