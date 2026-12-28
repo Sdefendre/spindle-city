@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.js';
 import {reflectionStrength,wetReflections} from './wet-reflections.js';
+import {makeExposureMeter} from './eye-adaptation.js';
 // Street View / real-world camera post-processing pass.
 // `ao` drives horizon contact AO (1 = 12-tap, .5 = 6-tap, 0 = none), `optics` enables
 // subtle wide-angle lens curvature + outer-edge chromatic aberration + micro-contrast.
@@ -277,7 +278,7 @@ void main(){
 }`
  });
 
- let preset=PRESETS.high,post=false,wet=0;
+ let preset=PRESETS.high,post=false,wet=0,solarExposure=1.06,meter=null;
  const passScene=new T.Scene(),passCamera=new T.Camera();
  passScene.add(new T.Mesh(new T.PlaneGeometry(2,2),mat));
  function resize(){
@@ -326,14 +327,14 @@ void main(){
    if(opts.horizonColor)uniforms.horizonColor.value.copy(opts.horizonColor);
    if(opts.sunColor)uniforms.sunColor.value.copy(opts.sunColor);
    if(opts.sunDir)sunDirWorld.copy(opts.sunDir).normalize();
-   if(typeof opts.exposure==='number')uniforms.exposure.value=opts.exposure;
+   if(typeof opts.exposure==='number')solarExposure=opts.exposure;
    if(typeof opts.wet==='number')wet=opts.wet;
    if(typeof opts.gold==='number')uniforms.gold.value=opts.gold;
    if(typeof opts.dayFactor==='number')uniforms.dayFactor.value=opts.dayFactor;
   },
   render(time){
    if(!post){
-    renderer.toneMappingExposure=uniforms.exposure.value;
+    renderer.toneMappingExposure=solarExposure;
     renderer.render(scene,camera);
     return;
    }
@@ -347,6 +348,7 @@ void main(){
    uniforms.sunDirView.value.copy(sunDirWorld).transformDirection(camera.matrixWorldInverse);
    uniforms.wetStrength.value=isHalfFloatOk&&preset!==PRESETS.mobile?reflectionStrength(wet):0;
    updateLamps();
+   uniforms.exposure.value=solarExposure*(meter?.update(time,uniforms.dayFactor.value)??1);
    renderer.setRenderTarget(null);
    renderer.render(passScene,passCamera);
   },
@@ -370,6 +372,11 @@ void main(){
    if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
    if(post&&!enabled)target.dispose();
    post=enabled;
+   if(post&&isHalfFloatOk&&preset!==PRESETS.mobile&&renderer.readRenderTargetPixelsAsync){
+    meter??=makeExposureMeter(renderer,target.texture);
+   }else if(meter){
+    meter.dispose();meter=null;
+   }
    if(!post)return;
    uniforms.quality.value=preset.ao;
    uniforms.optics.value=preset.optics;
