@@ -5,6 +5,7 @@
 // the presentation render call, so it needs no other changes to the game loop.
 // Map coordinates are 1.5 units per metre; world = map * S.
 import {weatherAt,stepWeather,visibility,makeRain} from './weather.js';
+import {makeUmbrellas} from './umbrellas.js';
 import {solarCycle} from './sky.js';
 import {planRoadRoute} from './route-planner.js';
 import {setText} from './hud.js';
@@ -192,6 +193,7 @@ export function initExtras(g){
  const lamp=new T.SpotLight('#fff2d8',0,56,.46,.68,1.75);lamp.castShadow=false;scene.add(lamp,lamp.target);
 
  const override=new URLSearchParams(location.search).get('weather'),rain=makeRain(scene);
+ const umbrellas=makeUmbrellas(scene,g.city.camera,g.crowd.pedestrians);
  const weather=stepWeather(null,weatherAt(st.hour,override));
  function applySky(dt=0){
   if(dt)stepWeather(weather,weatherAt(st.hour,override),dt);
@@ -340,7 +342,10 @@ export function initExtras(g){
   const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
   waterUniforms.uTime.value=time;
   try{if(g.started&&!g.paused&&!g.mapOpen)tick(dt);else applySky()}catch(e){console.error('extras',e)}
-  render(time);
+  try{
+   umbrellas.update(weather.rain,g.quality);
+   render(time);
+  }finally{umbrellas.restoreArms()}
  };
  applySky();
  // ---- Full-map overlay and click/tap waypoint control. This is intentionally

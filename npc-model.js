@@ -145,6 +145,7 @@ function presenceRig(model){
   else if(!found.neck&&/neck/.test(n))found.neck=node;
   else if(!found.chest&&/(chest|upperchest)/.test(n))found.chest=node;
   else if(!found.spine&&/spine/.test(n))found.spine=node;
+  if(n==='righthand'||n==='hand_r')found.rightHand=node;
   if(/shoulder|clavicle/.test(n))found.shoulders.push(node);
  });
  const rest=new Map();for(const bone of [found.head,found.neck,found.chest,found.spine,...found.shoulders])if(bone)rest.set(bone,bone.rotation.clone());
@@ -248,6 +249,8 @@ export function createNPC(scene, {
     ready,
     variant,
     get isRigged() { return rigged; },
+    get height() { return rigged ? config.height : undefined; },
+    get rightHand() { return rigged ? presence.found.rightHand : fallback.rightHand; },
     setPresentation({talk=false,lookYaw:nextLookYaw=0,mouth=0}={}) {
       talking=!!talk;lookYaw=Number.isFinite(nextLookYaw)?nextLookYaw:0;
       if(model&&talk&&face===undefined)face=createFace(model,variant);
