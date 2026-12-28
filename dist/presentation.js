@@ -5,6 +5,7 @@ import * as T from './vendor/three.module.js';
 // Preserves deferred screen-space night streetlights (`setLamps`, `setNight`) while
 // adding HalfFloat HDR, calibrated ACES filmic tone mapping, coastal Rayleigh/Mie
 // atmospheric haze (`setAtmosphere`), and dual-ring soft-knee HDR bloom.
+import {makeHeadlights,headlightShader} from './headlight-bounce.js';
 const PRESETS={
  high:{ao:1,optics:1,samples:4,maxLamps:32,shadowSize:4096},
  balanced:{ao:.5,optics:.6,samples:2,maxLamps:16,shadowSize:2048},
@@ -29,7 +30,9 @@ export function makePresentation(renderer,scene,camera){
 
  const sunDirWorld=new T.Vector3(-0.48,0.68,-0.55).normalize();
 
+ const headlights=makeHeadlights();
  const uniforms={
+  ...headlights.uniforms,
   colorTex:{value:target.texture},
   depthTex:{value:target.depthTexture},
   resolution:{value:new T.Vector2()},
@@ -110,6 +113,8 @@ vec3 softBloomSample(vec2 sampleUv){
  return s*max(contrib,0.0);
 }
 vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(0.0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),c));}
+
+${headlightShader}
 
 void main(){
  // Subtle wide-angle street-camera lens barrel distortion.
@@ -192,6 +197,9 @@ void main(){
     }
    }
    color+=albedo*lampLight*(night*exterior);
+  }
+  if(headlight.x>0.&&exterior>0.&&dist<60.){
+   color+=headlightFill(color,center,normal,quality>.75)*exterior;
   }
   // Coastal Rayleigh + Mie atmospheric perspective: crisp foreground, soft marine horizon.
   float aerial=1.0-exp(-max(dist-66.0,0.0)*0.00092);
@@ -334,10 +342,14 @@ void main(){
    if(scene.fog?.color)uniforms.fogColor.value.copy(scene.fog.color);
    renderer.setRenderTarget(target);
    renderer.render(scene,camera);
+   headlights.project(camera);
    uniforms.sunDirView.value.copy(sunDirWorld).transformDirection(camera.matrixWorldInverse);
    updateLamps();
    renderer.setRenderTarget(null);
    renderer.render(passScene,passCamera);
+  },
+  setHeadlights(g,night){
+   if(post)headlights.update(g,night);
   },
   setLamps(points){
    // Keep live emitter references as nearby fixtures switch models.
