@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.js';
 import {network,density} from './traffic-core.js';
+import {translucentForeground} from './wet-reflections.js';
 const S=1/1.5;
 
 export function addStreetDetail(scene,Geo=window.Geo,aggregate=null){
@@ -194,7 +195,7 @@ export function addStreetDetail(scene,Geo=window.Geo,aggregate=null){
  if(wirePositions.length){
   const wireGeo=new T.BufferGeometry();
   wireGeo.setAttribute('position',new T.Float32BufferAttribute(wirePositions,3));
-  const wires=new T.LineSegments(wireGeo,new T.LineBasicMaterial({color:'#1d2023',transparent:true,opacity:.78}));
+  const wires=new T.LineSegments(wireGeo,new T.LineBasicMaterial({color:'#1d2023',opacity:.78,...translucentForeground}));
   scene.add(wires);
  }
 
