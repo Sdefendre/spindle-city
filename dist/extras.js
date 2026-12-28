@@ -260,7 +260,7 @@ export function initExtras(g){
    horizonColor:tmpHorizon,
    sunColor:sun.color,
    sunDir:tmpSunDir,
-   exposure,
+   exposure,wet,
    dayFactor:day,
    gold:sky.gold.value*(1-cloud),
   });

@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.js';
+import {reflectionStrength,wetReflections} from './wet-reflections.js';
 // Street View / real-world camera post-processing pass.
 // `ao` drives horizon contact AO (1 = 12-tap, .5 = 6-tap, 0 = none), `optics` enables
 // subtle wide-angle lens curvature + outer-edge chromatic aberration + micro-contrast.
@@ -41,6 +42,8 @@ export function makePresentation(renderer,scene,camera){
   time:{value:0},
   exposure:{value:1.06},
   quality:{value:1},
+  wetStrength:{value:0},
+  viewToWorld:{value:camera.matrixWorld},
   optics:{value:1},
   dayFactor:{value:1},
   gold:{value:0},
@@ -63,6 +66,8 @@ uniform float time,exposure,quality,optics,dayFactor,night,gold;
 uniform vec3 lampPos[32];
 uniform int lampCount;
 uniform bool inCabin;
+
+${wetReflections}
 
 vec3 viewPosition(vec2 uv){
  float d=texture2D(depthTex,uv).r;
@@ -120,13 +125,14 @@ void main(){
 
  // Subtle outer-corner chromatic aberration.
  vec2 ca=centered*(0.0009*optics*r2);
+ vec4 surface=texture2D(colorTex,uv);
  vec3 color;
  if(optics>0.2){
   color.r=texture2D(colorTex,clamp(uv+ca,vec2(0.001),vec2(0.999))).r;
-  color.g=texture2D(colorTex,uv).g;
+  color.g=surface.g;
   color.b=texture2D(colorTex,clamp(uv-ca,vec2(0.001),vec2(0.999))).b;
  }else{
-  color=texture2D(colorTex,uv).rgb;
+  color=surface.rgb;
  }
 
  float depth=texture2D(depthTex,uv).r;
@@ -168,6 +174,9 @@ void main(){
    float ao=1.0-clamp(occ*(12.0/taps)*0.12*distFade,0.0,0.34);
    vec3 shadowTint=mix(vec3(0.76,0.82,0.90),vec3(0.80,0.86,0.94),dayFactor);
    color*=mix(shadowTint,vec3(1.0),ao);
+  }
+  if(wetStrength>0.0&&surface.a<-.02&&dist<58.0&&outsideGlass>0.0){
+   color=reflectStreet(color,center,viewDir,uv,-surface.a*outsideGlass);
   }
   float exterior=inCabin?outsideGlass:smoothstep(0.95,1.45,dist);
   if(doLamps&&exterior>0.0){
@@ -268,7 +277,7 @@ void main(){
 }`
  });
 
- let preset=PRESETS.high,post=false;
+ let preset=PRESETS.high,post=false,wet=0;
  const passScene=new T.Scene(),passCamera=new T.Camera();
  passScene.add(new T.Mesh(new T.PlaneGeometry(2,2),mat));
  function resize(){
@@ -318,6 +327,7 @@ void main(){
    if(opts.sunColor)uniforms.sunColor.value.copy(opts.sunColor);
    if(opts.sunDir)sunDirWorld.copy(opts.sunDir).normalize();
    if(typeof opts.exposure==='number')uniforms.exposure.value=opts.exposure;
+   if(typeof opts.wet==='number')wet=opts.wet;
    if(typeof opts.gold==='number')uniforms.gold.value=opts.gold;
    if(typeof opts.dayFactor==='number')uniforms.dayFactor.value=opts.dayFactor;
   },
@@ -335,6 +345,7 @@ void main(){
    renderer.setRenderTarget(target);
    renderer.render(scene,camera);
    uniforms.sunDirView.value.copy(sunDirWorld).transformDirection(camera.matrixWorldInverse);
+   uniforms.wetStrength.value=isHalfFloatOk&&preset!==PRESETS.mobile?reflectionStrength(wet):0;
    updateLamps();
    renderer.setRenderTarget(null);
    renderer.render(passScene,passCamera);

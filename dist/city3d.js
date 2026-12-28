@@ -1,3 +1,4 @@
+import {roadMask} from './wet-reflections.js';
 import {horizontalSurfaceGeometry} from './horizontal-surfaces.js';
 import {sceneryReady} from './background-assets.js';
 import {surfaceTextures} from './surface-textures.js';
@@ -82,6 +83,7 @@ export function buildCity(canvas,geo=window.Geo){
      shader.uniforms.vehicleBeam={value:vehicleLight.beam};
      shader.fragmentShader=shader.fragmentShader
       .replace('#include <common>','#include <common>\nuniform sampler2D worn; uniform vec4 vehiclePose; uniform vec2 vehicleBeam;')
+      .replace('#include <opaque_fragment>',roadMask)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
        // On lower tiers, approximate the dipped beams on the asphalt alone.
        vec2 delta=vRoadPos.xz-vehiclePose.xy;
