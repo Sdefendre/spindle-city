@@ -293,9 +293,11 @@ export function assignWalkers(slots,people,player,limit){
   if(!slot.person)continue;
   if(wanted.delete(slot.person))continue;
   slot.rig.root.visible=false;
+  slot.originalParent?.add(slot.original.root);
   slot.person.c=slot.original;
   slot.person=null;
   slot.original=null;
+  slot.originalParent=null;
  }
  for(const slot of slots){
   if(slot.person||!wanted.size||!slot.rig.isRigged)continue;
@@ -303,7 +305,11 @@ export function assignWalkers(slots,people,player,limit){
   wanted.delete(person);
   slot.person=person;
   slot.original=person.c;
-  slot.original.root.visible=false;
+  const originalRoot=slot.original.root;
+  originalRoot.visible=false;
+  // The detailed rig takes this walker's place until the slot is reassigned.
+  slot.originalParent=originalRoot.parent;
+  originalRoot.removeFromParent();
   person.c=slot.rig;
   person.c.root.scale.setScalar(person.scale);
   person.c.root.position.copy(slot.original.root.position);
