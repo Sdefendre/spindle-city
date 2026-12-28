@@ -16,12 +16,14 @@ export function initConversation({config,places,player,voice,onOpen,onClose,onLi
  </div>`;
  document.body.append(dialog);
  const el=q=>dialog.querySelector(q),choices=el('.choices'),form=el('form'),input=el('input'),status=el('[role=status]'),enable=el('.enable');
- let timer,story,local,history=[],selected=0,token=0,waiting=false;
+ let timer,story,local,history=[],selected=null,token=0,waiting=false;
  const buttons=()=>[...choices.children,enable,el('.walk')].filter(b=>!b.hidden&&!b.disabled);
  function focus(i){
-  const all=buttons();selected=(i+all.length)%all.length;
-  all[selected].focus({preventScroll:true});all[selected].scrollIntoView({block:'nearest'});
+  const all=buttons();selected=all[(i+all.length)%all.length];
+  selected.focus({preventScroll:true});selected.scrollIntoView({block:'nearest'});
  }
+ // The AI button comes and goes, so positions in the list are not stable.
+ function step(d){focus(buttons().indexOf(selected)+d)}
  function refresh(){
   const s=getStatus();
   const speech=voice.status();
@@ -32,6 +34,7 @@ export function initConversation({config,places,player,voice,onOpen,onClose,onLi
   const addVoice=s.ready&&voice.canEnableSpeech;
   enable.hidden=!s.canEnable&&!addVoice;
   enable.textContent=addVoice?'AI voice · 116 MB':voice.muted?'Open-ended AI · 116 MB':'Open-ended AI · 232 MB';
+  if(enable.hidden&&selected===enable)focus(0);
   input.disabled=el('form button').disabled=waiting;
  }
  function say(line,key){
@@ -89,13 +92,13 @@ export function initConversation({config,places,player,voice,onOpen,onClose,onLi
   e.stopPropagation();
   if(e.key==='Escape'){e.preventDefault();close()}
   else if(e.target!==input&&['ArrowUp','ArrowDown'].includes(e.key)){
-   e.preventDefault();focus(selected+(e.key==='ArrowDown'?1:-1));
+   e.preventDefault();step(e.key==='ArrowDown'?1:-1);
   }
  };
  function pad({pressed:p}){
   if(p.back||p.pause)return close();
-  if(p.up||p.left)focus(selected-1);if(p.down||p.right)focus(selected+1);
-  if(p.confirm)buttons()[selected]?.click();
+  if(p.up||p.left)step(-1);if(p.down||p.right)step(1);
+  if(p.confirm)selected.click();
  }
  return {open,close,pad,get active(){return dialog.open}};
 }
