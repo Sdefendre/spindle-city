@@ -16,6 +16,20 @@ function fetchClip(id,key,priority,signal){
  const url=new URL(clipPath(id,key),import.meta.url);
  return fetch(url,{priority,signal}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
 }
+
+function authoredOffset(buffer){
+ // The recorded lines have a quiet lead-in. Keep the remaining pause and
+ // leave a replacement clip alone if any channel has early audible content.
+ const seconds=.2,quietPeak=.00056;
+ const length=Math.ceil(seconds*buffer.sampleRate);
+ if(buffer.length<=length)return 0;
+ for(let channel=0;channel<buffer.numberOfChannels;channel++){
+  const samples=buffer.getChannelData(channel);
+  for(let i=0;i<length;i++)if(Math.abs(samples[i])>=quietPeak)return 0;
+ }
+ return seconds;
+}
+
 // Short authored lines are pre-rendered by Kokoro. Only custom answers need
 // the speech worker. Reuse the game's unlocked audio context on touch devices.
 export function makeVoice(engine){
@@ -42,14 +56,15 @@ export function makeVoice(engine){
    playing.stop();playing.disconnect();playing=null;
   }
  }
- function play(id,buffer){
+ function play(id,buffer,authored=false){
   const bus=engine.dialogue;
   if(turn!==id||!bus||engine.muted||!engine.mix.master)return;
   const source=bus.context.createBufferSource();
   source.buffer=buffer;source.connect(bus);
   source.onended=()=>{source.disconnect();if(playing===source)playing=null};
-  lineStart=bus.context.currentTime;
-  source.start();playing=source;
+  const offset=authored?authoredOffset(buffer):0;
+  lineStart=bus.context.currentTime-offset;
+  source.start(0,offset);playing=source;
  }
  function reset(){
   clearTimeout(deadline);
@@ -116,7 +131,7 @@ export function makeVoice(engine){
    if(!bytes)bytes=await fetchClip(person.i,key,'high',signal);
    if(!bytes||signal.aborted)return;
    const buffer=await bus.context.decodeAudioData(bytes);
-   play(id,buffer);
+   play(id,buffer,true);
   }catch{/* A missing recording or canceled turn still has captions. */}
   finally{if(turn===id)request=null}
  }
