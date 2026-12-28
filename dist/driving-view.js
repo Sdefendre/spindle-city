@@ -420,17 +420,27 @@ export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=nul
 
  if(route?.points?.length){
   const rPts=route.points,start=Math.max(0,(route.index||0)-1);
-  let count=0;
-  c.beginPath();
-  for(let i=start;i<rPts.length;i++){
-   const pt=rPts[i],wx=pt.x,wy=pt.y??pt.z;
-   const dx=(wx-px)*S,dz=(wy-py)*S,forward=dx*sin+dz*cos;
-   if(forward<=-8||forward>=120)continue;
-   const right=-dx*cos+dz*sin;
+  let count=0,joined=false;
+  const project=(wx,wy)=>{
+   const dx=(wx-px)*S,dz=(wy-py)*S,forward=dx*sin+dz*cos,right=-dx*cos+dz*sin;
    const scale=wScale/(1+forward*.032);
    const hDelta=elev?elev(wx,wy)-baseHeight:0;
    const sx=cx+right*scale,sy=base-forward*scale*.58-hDelta*scale;
-   if(count++)c.lineTo(sx,sy);else c.moveTo(sx,sy);
+   if(joined)c.lineTo(sx,sy);else c.moveTo(sx,sy);
+   joined=true;count++;
+  };
+  c.beginPath();
+  // Clip each segment to the view. Both ends of a long street can lie outside it.
+  for(let i=start+1;i<rPts.length;i++){
+   const a=rPts[i-1],b=rPts[i],ax=a.x,ay=a.y??a.z,bx=b.x-ax,by=(b.y??b.z)-ay;
+   const from=((ax-px)*sin+(ay-py)*cos)*S,span=(bx*sin+by*cos)*S;
+   const t0=(-8-from)/span,t1=(120-from)/span;
+   const enter=span?Math.max(0,Math.min(t0,t1)):0,leave=span?Math.min(1,Math.max(t0,t1)):1;
+   if(enter>=leave||!span&&(from<=-8||from>=120)){joined=false;continue}
+   if(enter>0)joined=false;
+   if(!joined)project(ax+bx*enter,ay+by*enter);
+   project(ax+bx*leave,ay+by*leave);
+   if(leave<1)joined=false;
   }
   if(count>=2){
    c.strokeStyle=assist?'#3e9bff66':'#a8b5c366';
