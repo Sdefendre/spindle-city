@@ -5,6 +5,7 @@
 // the presentation render call, so it needs no other changes to the game loop.
 // Map coordinates are 1.5 units per metre; world = map * S.
 import {weatherAt,stepWeather,visibility,makeRain} from './weather.js';
+import {roadOverlay} from './wet-reflections.js';
 import {makeUmbrellas} from './umbrellas.js';
 import {solarCycle} from './sky.js';
 import {planRoadRoute} from './route-planner.js';
@@ -260,7 +261,7 @@ export function initExtras(g){
    horizonColor:tmpHorizon,
    sunColor:sun.color,
    sunDir:tmpSunDir,
-   exposure,
+   exposure,wet,
    dayFactor:day,
    gold:sky.gold.value*(1-cloud),
   });
@@ -280,6 +281,7 @@ export function initExtras(g){
    lamp.position.set(v.x*S+fx*2.4,.92+gh,v.y*S+fz*2.4);
    lamp.target.position.set(v.x*S+fx*19,gh-.25,v.y*S+fz*19);
   }
+  g.presentation.setHeadlights?.(g,night,weather);
   const h=Math.floor(st.hour),m=Math.floor((st.hour-h)*60);
   setText($('time'),String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'));
   setText($('clockCity'),g.config.name.toUpperCase()+' · '+(day<.15?'NIGHT':low>.45?(st.hour<12?'SUNRISE':'GOLDEN HOUR'):'DAYLIGHT')+' · '+weather.name.toUpperCase());
@@ -287,7 +289,7 @@ export function initExtras(g){
 
  // ---- GPS: one free-roam target, one road route, and one optional waypoint
  let target=null,route=null,routeTimer=0,gpsIndex=-1,waypoint=null;
- const ribbon=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({color:'#c4f678',transparent:true,opacity:.6,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
+ const ribbon=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({color:'#c4f678',opacity:.6,...roadOverlay,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
  ribbon.frustumCulled=false;ribbon.renderOrder=2;scene.add(ribbon);
  function drawRoute(){
   const pts=route?route.points:[],pos=[];
@@ -307,8 +309,11 @@ export function initExtras(g){
  }
 
  const pin=new T.Group();
- const pinMat=new T.MeshBasicMaterial({color:'#b58cff',transparent:true,opacity:.48,depthWrite:false,side:T.DoubleSide,fog:false});
- const pinShaft=new T.Mesh(new T.CylinderGeometry(.48,.48,24,16,1,true),pinMat),pinRing=new T.Mesh(new T.RingGeometry(.7,1.12,24),new T.MeshBasicMaterial({color:'#e5d6ff',transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide,fog:false}));
+ // Keep the waypoint legible. MAX replaces wet samples with positive
+ // marker alpha without lowering dry samples at multisampled edges.
+ const marker={...roadOverlay,blendEquationAlpha:T.MaxEquation,side:T.DoubleSide,fog:false};
+ const pinMat=new T.MeshBasicMaterial({color:'#b58cff',opacity:.48,...marker});
+ const pinShaft=new T.Mesh(new T.CylinderGeometry(.48,.48,24,16,1,true),pinMat),pinRing=new T.Mesh(new T.RingGeometry(.7,1.12,24),new T.MeshBasicMaterial({color:'#e5d6ff',opacity:.8,...marker}));
  pinShaft.position.y=12;pinRing.rotation.x=-Math.PI/2;pinRing.position.y=.18;pin.add(pinShaft,pinRing);pin.visible=false;pin.renderOrder=3;scene.add(pin);
  function snapWaypoint(p){
   const road=Geo.nearestRoad(p.x,p.y,true);

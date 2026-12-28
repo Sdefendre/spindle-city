@@ -1,4 +1,7 @@
+import {makeHeadlights,headlightShader} from './headlight-bounce.js';
 import * as T from './vendor/three.module.js';
+import {reflectionStrength,wetReflections} from './wet-reflections.js';
+import {makeExposureMeter} from './eye-adaptation.js';
 // Street View / real-world camera post-processing pass.
 // `ao` drives horizon contact AO (1 = 12-tap, .5 = 6-tap, 0 = none), `optics` enables
 // subtle wide-angle lens curvature + outer-edge chromatic aberration + micro-contrast.
@@ -29,7 +32,9 @@ export function makePresentation(renderer,scene,camera){
 
  const sunDirWorld=new T.Vector3(-0.48,0.68,-0.55).normalize();
 
+ const headlights=makeHeadlights();
  const uniforms={
+  ...headlights.uniforms,
   colorTex:{value:target.texture},
   depthTex:{value:target.depthTexture},
   resolution:{value:new T.Vector2()},
@@ -41,6 +46,8 @@ export function makePresentation(renderer,scene,camera){
   time:{value:0},
   exposure:{value:1.06},
   quality:{value:1},
+  wetStrength:{value:0},
+  viewToWorld:{value:camera.matrixWorld},
   optics:{value:1},
   dayFactor:{value:1},
   gold:{value:0},
@@ -63,6 +70,8 @@ uniform float time,exposure,quality,optics,dayFactor,night,gold;
 uniform vec3 lampPos[32];
 uniform int lampCount;
 uniform bool inCabin;
+
+${wetReflections}
 
 vec3 viewPosition(vec2 uv){
  float d=texture2D(depthTex,uv).r;
@@ -111,6 +120,8 @@ vec3 softBloomSample(vec2 sampleUv){
 }
 vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(0.0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),c));}
 
+${headlightShader}
+
 void main(){
  // Subtle wide-angle street-camera lens barrel distortion.
  vec2 centered=vUv-0.5;
@@ -120,13 +131,14 @@ void main(){
 
  // Subtle outer-corner chromatic aberration.
  vec2 ca=centered*(0.0009*optics*r2);
+ vec4 surface=texture2D(colorTex,uv);
  vec3 color;
  if(optics>0.2){
   color.r=texture2D(colorTex,clamp(uv+ca,vec2(0.001),vec2(0.999))).r;
-  color.g=texture2D(colorTex,uv).g;
+  color.g=surface.g;
   color.b=texture2D(colorTex,clamp(uv-ca,vec2(0.001),vec2(0.999))).b;
  }else{
-  color=texture2D(colorTex,uv).rgb;
+  color=surface.rgb;
  }
 
  float depth=texture2D(depthTex,uv).r;
@@ -169,6 +181,9 @@ void main(){
    vec3 shadowTint=mix(vec3(0.76,0.82,0.90),vec3(0.80,0.86,0.94),dayFactor);
    color*=mix(shadowTint,vec3(1.0),ao);
   }
+  if(wetStrength>0.0&&surface.a<-.02&&dist<58.0&&outsideGlass>0.0){
+   color=reflectStreet(color,center,viewDir,uv,-surface.a*outsideGlass);
+  }
   float exterior=inCabin?outsideGlass:smoothstep(0.95,1.45,dist);
   if(doLamps&&exterior>0.0){
    const float LAMP_RADIUS=22.0;
@@ -193,6 +208,9 @@ void main(){
    }
    color+=albedo*lampLight*(night*exterior);
   }
+  if(headlight.x>0.&&exterior>0.&&dist<60.){
+   color+=headlightFill(color,center,normal,quality>.75)*exterior;
+  }
   // Coastal Rayleigh + Mie atmospheric perspective: crisp foreground, soft marine horizon.
   float aerial=1.0-exp(-max(dist-66.0,0.0)*0.00092);
   float sunAlign=max(0.0,dot(viewDir,normalize(sunDirView)));
@@ -200,8 +218,8 @@ void main(){
   vec3 hazeCol=mix(fogColor,horizonColor,clamp(aerial*0.7,0.0,1.0))+sunColor*mie;
   color=mix(color,hazeCol,clamp(aerial*0.48,0.0,0.56));
  }
- // Analytic in-scatter halo around streetlights in night haze (clipped at surface depth).
- if(doLamps&&outsideGlass>0.0){
+ // Streetlight halos and headlight scatter share the depth-clipped viewing ray.
+ if((doLamps||headlight.y>0.)&&outsideGlass>0.0){
   vec3 rayDir;
   float maxT;
   if(depth<0.99998){
@@ -212,6 +230,7 @@ void main(){
    rayDir=normalize(farP.xyz/max(abs(farP.w),1e-5)*sign(farP.w));
    maxT=160.0;
   }
+  if(headlight.y>0.)color+=headlightHaze(rayDir,maxT,quality>.75)*outsideGlass;
   const vec3 HALO_COL=vec3(1.0,0.70,0.36);
   float haze=0.0;
   for(int i=0;i<32;i++){
@@ -268,7 +287,7 @@ void main(){
 }`
  });
 
- let preset=PRESETS.high,post=false;
+ let preset=PRESETS.high,post=false,wet=0,solarExposure=1.06,meter=null;
  const passScene=new T.Scene(),passCamera=new T.Camera();
  passScene.add(new T.Mesh(new T.PlaneGeometry(2,2),mat));
  function resize(){
@@ -317,13 +336,14 @@ void main(){
    if(opts.horizonColor)uniforms.horizonColor.value.copy(opts.horizonColor);
    if(opts.sunColor)uniforms.sunColor.value.copy(opts.sunColor);
    if(opts.sunDir)sunDirWorld.copy(opts.sunDir).normalize();
-   if(typeof opts.exposure==='number')uniforms.exposure.value=opts.exposure;
+   if(typeof opts.exposure==='number')solarExposure=opts.exposure;
+   if(typeof opts.wet==='number')wet=opts.wet;
    if(typeof opts.gold==='number')uniforms.gold.value=opts.gold;
    if(typeof opts.dayFactor==='number')uniforms.dayFactor.value=opts.dayFactor;
   },
   render(time){
    if(!post){
-    renderer.toneMappingExposure=uniforms.exposure.value;
+    renderer.toneMappingExposure=solarExposure;
     renderer.render(scene,camera);
     return;
    }
@@ -334,10 +354,16 @@ void main(){
    if(scene.fog?.color)uniforms.fogColor.value.copy(scene.fog.color);
    renderer.setRenderTarget(target);
    renderer.render(scene,camera);
+   headlights.project(camera);
    uniforms.sunDirView.value.copy(sunDirWorld).transformDirection(camera.matrixWorldInverse);
+   uniforms.wetStrength.value=isHalfFloatOk&&preset!==PRESETS.mobile?reflectionStrength(wet):0;
    updateLamps();
+   uniforms.exposure.value=solarExposure*(meter?.update(time,uniforms.dayFactor.value)??1);
    renderer.setRenderTarget(null);
    renderer.render(passScene,passCamera);
+  },
+  setHeadlights(g,night,weather){
+   if(post)headlights.update(g,night,weather);
   },
   setLamps(points){
    // Keep live emitter references as nearby fixtures switch models.
@@ -359,6 +385,11 @@ void main(){
    if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
    if(post&&!enabled)target.dispose();
    post=enabled;
+   if(post&&isHalfFloatOk&&preset!==PRESETS.mobile&&renderer.readRenderTargetPixelsAsync){
+    meter??=makeExposureMeter(renderer,target.texture);
+   }else if(meter){
+    meter.dispose();meter=null;
+   }
    if(!post)return;
    uniforms.quality.value=preset.ao;
    uniforms.optics.value=preset.optics;
