@@ -1,3 +1,5 @@
+import {CustomBlending,SrcAlphaFactor,OneMinusSrcAlphaFactor,ZeroFactor,OneFactor} from './vendor/three.module.js';
+
 // Leave the last film of moisture to the asphalt's existing environment map.
 const DRY_LIMIT=.08;
 export function reflectionStrength(wet){
@@ -5,9 +7,17 @@ export function reflectionStrength(wet){
  return t*t*(3-2*t);
 }
 
-// Reserve negative alpha in the linear HDR target for asphalt only. Normal
-// alpha blending (e.g. the windscreen) attenuates the mask as it covers the
-// road. Direct output and the rear mirror need only the original RGB.
+// Decals and rain shade the surface without replacing it. Use normal RGB
+// blending but keep destination alpha intact, even under overlapping draws.
+// NormalBlending would add source opacity to the signed puddle mask.
+export const roadOverlay={
+ transparent:true,depthWrite:false,blending:CustomBlending,
+ blendSrc:SrcAlphaFactor,blendDst:OneMinusSrcAlphaFactor,
+ blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor
+};
+
+// Reserve negative alpha in the linear HDR target for asphalt only.
+// Direct output and the rear mirror need only the original RGB.
 export const roadMask=`
 #include <opaque_fragment>
 #ifndef TONE_MAPPING

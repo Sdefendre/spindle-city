@@ -1,4 +1,4 @@
-import {roadMask} from './wet-reflections.js';
+import {roadMask,roadOverlay} from './wet-reflections.js';
 import {horizontalSurfaceGeometry} from './horizontal-surfaces.js';
 import {sceneryReady} from './background-assets.js';
 import {surfaceTextures} from './surface-textures.js';
@@ -213,7 +213,7 @@ const contactShadowTex=(()=>{const c=document.createElement('canvas');c.width=c.
  g.fillStyle=tire;g.fillRect(x-16,y-16,32,32);
 }
 return new T.CanvasTexture(c)})();
-const contactShadowMat=new T.MeshBasicMaterial({color:0x000000,map:contactShadowTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+const contactShadowMat=new T.MeshBasicMaterial({color:0x000000,map:contactShadowTex,...roadOverlay,polygonOffset:true,polygonOffsetFactor:-2});
 export function makeCar(city,color='#bbad79'){
  const root=new T.Group();city.scene.add(root);const paint=new T.MeshPhysicalMaterial({color,metalness:.26,roughness:.28,clearcoat:.85,clearcoatRoughness:.09,envMapIntensity:1.25,side:T.DoubleSide}),tail=trafficMaterials.tail.clone(),body=new T.Group();root.add(body);
  const shadow=new T.Mesh(new T.PlaneGeometry(3.1,5.65),contactShadowMat);shadow.rotation.x=-Math.PI/2;shadow.position.y=.025;root.add(shadow);

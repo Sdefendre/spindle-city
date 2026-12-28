@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {reflectionStrength} from '../dist/wet-reflections.js';
-import {stepWeather} from '../dist/weather.js';
-import {DirectionalLight,PerspectiveCamera,Scene} from '../dist/vendor/three.module.js';
+import {makeRain,stepWeather} from '../dist/weather.js';
+import {makeCharacter} from '../dist/character.js';
+import {DirectionalLight,PerspectiveCamera,Scene,CustomBlending,SrcAlphaFactor,OneMinusSrcAlphaFactor,ZeroFactor,OneFactor} from '../dist/vendor/three.module.js';
 import {makePresentation} from '../dist/presentation.js';
 import {loadSettings,renderOptions} from '../dist/settings-core.js';
 
@@ -21,6 +22,22 @@ test('reflections fade continuously with standing water, including after rain st
   previous=strength;
  }
  assert.equal(previous,0);
+});
+
+test('contact shadows and rain blend their color without overwriting wet asphalt alpha',async t=>{
+ globalThis.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})};
+ t.after(()=>{delete globalThis.document});
+ const {makeCar}=await import('../dist/city3d.js');
+ const scene=new Scene(),car=makeCar({scene}),person=makeCharacter(scene);
+ makeRain(scene);
+ const shadow=root=>root.children.find(o=>o.material?.transparent);
+ for(const overlay of [shadow(car),shadow(person.root),scene.children.find(o=>o.isLineSegments),scene.children.find(o=>o.isPoints)]){
+  const m=overlay.material;
+  assert.ok(m.transparent&&!m.depthWrite);
+  assert.equal(m.blending,CustomBlending);
+  assert.deepEqual([m.blendSrc,m.blendDst],[SrcAlphaFactor,OneMinusSrcAlphaFactor]);
+  assert.deepEqual([m.blendSrcAlpha,m.blendDstAlpha],[ZeroFactor,OneFactor]);
+ }
 });
 
 test('only wet High and Balanced HDR views trace reflections, even across Auto drops',t=>{
