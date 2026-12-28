@@ -1,3 +1,4 @@
+import {makeHeadlights,headlightShader} from './headlight-bounce.js';
 import * as T from './vendor/three.module.js';
 import {reflectionStrength,wetReflections} from './wet-reflections.js';
 import {makeExposureMeter} from './eye-adaptation.js';
@@ -31,7 +32,9 @@ export function makePresentation(renderer,scene,camera){
 
  const sunDirWorld=new T.Vector3(-0.48,0.68,-0.55).normalize();
 
+ const headlights=makeHeadlights();
  const uniforms={
+  ...headlights.uniforms,
   colorTex:{value:target.texture},
   depthTex:{value:target.depthTexture},
   resolution:{value:new T.Vector2()},
@@ -116,6 +119,8 @@ vec3 softBloomSample(vec2 sampleUv){
  return s*max(contrib,0.0);
 }
 vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(0.0)),vec3(1.0/2.4))-0.055,step(vec3(0.0031308),c));}
+
+${headlightShader}
 
 void main(){
  // Subtle wide-angle street-camera lens barrel distortion.
@@ -203,6 +208,9 @@ void main(){
    }
    color+=albedo*lampLight*(night*exterior);
   }
+  if(headlight.x>0.&&exterior>0.&&dist<60.){
+   color+=headlightFill(color,center,normal,quality>.75)*exterior;
+  }
   // Coastal Rayleigh + Mie atmospheric perspective: crisp foreground, soft marine horizon.
   float aerial=1.0-exp(-max(dist-66.0,0.0)*0.00092);
   float sunAlign=max(0.0,dot(viewDir,normalize(sunDirView)));
@@ -210,8 +218,8 @@ void main(){
   vec3 hazeCol=mix(fogColor,horizonColor,clamp(aerial*0.7,0.0,1.0))+sunColor*mie;
   color=mix(color,hazeCol,clamp(aerial*0.48,0.0,0.56));
  }
- // Analytic in-scatter halo around streetlights in night haze (clipped at surface depth).
- if(doLamps&&outsideGlass>0.0){
+ // Streetlight halos and headlight scatter share the depth-clipped viewing ray.
+ if((doLamps||headlight.y>0.)&&outsideGlass>0.0){
   vec3 rayDir;
   float maxT;
   if(depth<0.99998){
@@ -222,6 +230,7 @@ void main(){
    rayDir=normalize(farP.xyz/max(abs(farP.w),1e-5)*sign(farP.w));
    maxT=160.0;
   }
+  if(headlight.y>0.)color+=headlightHaze(rayDir,maxT,quality>.75)*outsideGlass;
   const vec3 HALO_COL=vec3(1.0,0.70,0.36);
   float haze=0.0;
   for(int i=0;i<32;i++){
@@ -345,12 +354,16 @@ void main(){
    if(scene.fog?.color)uniforms.fogColor.value.copy(scene.fog.color);
    renderer.setRenderTarget(target);
    renderer.render(scene,camera);
+   headlights.project(camera);
    uniforms.sunDirView.value.copy(sunDirWorld).transformDirection(camera.matrixWorldInverse);
    uniforms.wetStrength.value=isHalfFloatOk&&preset!==PRESETS.mobile?reflectionStrength(wet):0;
    updateLamps();
    uniforms.exposure.value=solarExposure*(meter?.update(time,uniforms.dayFactor.value)??1);
    renderer.setRenderTarget(null);
    renderer.render(passScene,passCamera);
+  },
+  setHeadlights(g,night,weather){
+   if(post)headlights.update(g,night,weather);
   },
   setLamps(points){
    // Keep live emitter references as nearby fixtures switch models.

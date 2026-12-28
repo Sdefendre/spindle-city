@@ -123,17 +123,21 @@ window.createGeography=(d=>{
   }
   return roadResult(find(0,roads.length,null,Infinity));
  }
- function blocked(x,y){
-  if(x<20||y<20||x>W-20||y>H-20)return true;
+ // Light can cross water and the driving boundary. Share only the indexed
+ // building test and its tunnel clearance with movement.
+ function inBuilding(x,y){
+  if(x<0||y<0||x>=W||y>=H)return false;
   const i=blocks.index(x,y);
   for(let j=blocks.offsets[i];j<blocks.offsets[i+1];j++){
    const b=buildings[blocks.ids[j]],box=b.box;
    if(x<box.x-pad||x>box.r+pad||y<box.y-pad||y>box.b+pad)continue;
-   if(hit.isPointInPath(b.path,x,y)){
-    if(!tunnels.some(r=>projectRoad(x,y,r).distance<r.width/2))return true;
-    break;
-   }
+   if(hit.isPointInPath(b.path,x,y))return !tunnels.some(r=>projectRoad(x,y,r).distance<r.width/2);
   }
+  return false;
+ }
+ function blocked(x,y){
+  if(x<20||y<20||x>W-20||y>H-20)return true;
+  if(inBuilding(x,y))return true;
   // Bridge clearance varies inside a cell, so only cache the water fill.
   if(!inWater(x,y))return false;
   const k=crossings.index(x,y);
@@ -153,7 +157,7 @@ window.createGeography=(d=>{
  const map=document.createElement('canvas');map.width=700;map.height=Math.round(700*H/W);let mc=map.getContext('2d');mc.scale(700/W,700/W);draw(mc,null,false);
  const driving=roads.filter(r=>r.drive&&!r.type.includes('motorway')&&r.p.length>1);
  function routePoint(route,t){const p=route.p;let total=0;const lens=[];for(let i=1;i<p.length;i++){let l=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);lens.push(l);total+=l}let dist=((t%total)+total)%total;for(let i=0;i<lens.length;i++){if(dist<=lens[i]){let f=dist/(lens[i]||1),a=p[i],b=p[i+1],angle=Math.atan2(b[1]-a[1],b[0]-a[0]);return{x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,angle}}dist-=lens[i]}return{x:p[0][0],y:p[0][1],angle:0}}
- return{W,H,roads,buildings,areas,waterAll,streams,draw,map,blocked,safePoint,nearestRoad,routePoint,driving,data:d};
+ return{W,H,roads,buildings,areas,waterAll,streams,draw,map,blocked,inBuilding,safePoint,nearestRoad,routePoint,driving,data:d};
 });
 // Some callers preload a map. The game normally waits for the selected city.
 if(window.CITY_DATA)window.Geo=window.createGeography(window.CITY_DATA);
