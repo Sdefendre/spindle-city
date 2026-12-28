@@ -221,15 +221,34 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  let propSeed=9109;const pRnd=()=>{propSeed=(propSeed*1664525+1013904223)>>>0;return propSeed/4294967296};
 
  function b(key,type){let k=key+'|'+type;if(!batches.has(k))batches.set(k,{p:[],uv:[],c:[],type});return batches.get(k)}
- function tri(out,a,b,c,color,uv=[[0,0],[1,0],[0,1]]){out.p.push(...a,...b,...c);for(let i=0;i<3;i++){out.c.push(color.r,color.g,color.b);out.uv.push(...uv[i])}}
- function quad(out,a,b,c,d,color,u=1,v=1){tri(out,a,b,c,color,[[0,0],[u,0],[u,v]]);tri(out,a,c,d,color,[[0,0],[u,v],[0,v]])}
+ // Append each attribute in vertex order without temporary UV tuples.
+ function writeTriangle(out,a,b,c,color,u0,v0,u1,v1,u2,v2){
+  const {r,g,b:blue}=color;
+  out.p.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);
+  out.c.push(r,g,blue,r,g,blue,r,g,blue);
+  out.uv.push(u0,v0,u1,v1,u2,v2);
+ }
+ const triangleUV=[[0,0],[1,0],[0,1]];
+ function tri(out,a,b,c,color,uv=triangleUV){
+  writeTriangle(out,a,b,c,color,uv[0][0],uv[0][1],uv[1][0],uv[1][1],uv[2][0],uv[2][1]);
+ }
+ function quad(out,a,b,c,d,color,u=1,v=1){
+  writeTriangle(out,a,b,c,color,0,0,u,0,u,v);
+  writeTriangle(out,a,c,d,color,0,0,u,v,0,v);
+ }
  const C=x=>new T.Color(x),stone=C('#d4cab2'),graniteTrim=C('#c2baa6'),creamTrim=C('#ece8dc'),roofColor=C('#4a4e50');
  const awningPalette=[C('#6a292d'),C('#264c3b'),C('#24384e'),C('#363b40'),C('#755c3f'),C('#4b3042')];
  const signBandPalette=[C('#1f312c'),C('#2c2524'),C('#1e2b3c'),C('#382820'),C('#28332c')];
 
  function edges(p){let area=0;for(let i=0;i<p.length;i++){let a=p[i],e=p[(i+1)%p.length];area+=a[0]*e[1]-e[0]*a[1]}const sign=area>0?1:-1;return p.map((a,i)=>{let e=p[(i+1)%p.length],dx=e[0]-a[0],dz=e[1]-a[1],len=Math.hypot(dx,dz);return{a,e,dx:dx/len,dz:dz/len,nx:dz/len*sign,nz:-dx/len*sign,len}}).filter(e=>e.len>.05)}
  function pt(e,t,y,off=0){return[e.a[0]+e.dx*t+e.nx*off,y,e.a[1]+e.dz*t+e.nz*off]}
- function wall(out,e,bottom,top,col,off=0,uvScale=2){let a=pt(e,0,bottom,off),at=pt(e,0,top,off),bt=pt(e,e.len,top,off),b=pt(e,e.len,bottom,off),u=e.len/uvScale,v=(top-bottom)/uvScale;tri(out,a,at,bt,col,[[0,0],[0,v],[u,v]]);tri(out,a,bt,b,col,[[0,0],[u,v],[u,0]])}
+ function wall(out,e,bottom,top,col,off=0,uvScale=2){
+  const a=pt(e,0,bottom,off),at=pt(e,0,top,off);
+  const bt=pt(e,e.len,top,off),b=pt(e,e.len,bottom,off);
+  const u=e.len/uvScale,v=(top-bottom)/uvScale;
+  writeTriangle(out,a,at,bt,col,0,0,0,v,u,v);
+  writeTriangle(out,a,bt,b,col,0,0,u,v,u,0);
+ }
  function band(out,e,y,height,col,depth=.16){wall(out,e,y,y+height,col,depth);quad(out,pt(e,0,y+height,0),pt(e,e.len,y+height,0),pt(e,e.len,y+height,depth),pt(e,0,y+height,depth),col);quad(out,pt(e,0,y,depth),pt(e,e.len,y,depth),pt(e,e.len,y,0),pt(e,0,y,0),col)}
 
  function edgeBox(out,e,t0,t1,y0,y1,d0,d1,col,uvScale=2){
