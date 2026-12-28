@@ -11,7 +11,8 @@ import {terrainSampler,updateTerrainPanel} from './navigation-terrain.js';
 import {createGarage,finish} from './garage.js';
 import {speedLimit} from './vehicle-core.js';
 import {makeCivilian} from './fleet.js';
-import {buildCity,makeCharacter,T} from './city3d.js';
+import {buildCity} from './city3d.js';
+import {Vector3} from './vendor/three.module.js';
 import {bindEVSelector,savedEV} from './ev-selector.js';
 import {loadEV,makePlayerSuv,upgradeEV} from './vehicles.js';
 import {initSettings} from './settings.js';
@@ -84,7 +85,7 @@ let autoRoute=null,currentRoadType='',roughSurface=false;
 const padState=createPadState();let padFrame=readPad(padState,[]),padLookHold=0,padMenu=null,padStatusKey='',padWarned='',inputFocused=document.hasFocus();
 let seed=213;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};const cars=[];
 const signals=createSignals(scene,Geo,city.propColliders,city.updateStops);
-const trafficPoint=new T.Vector3();
+const trafficPoint=new Vector3();
 function offscreen(c){
  const p=trafficPoint.set(c.x*S,1,c.y*S).project(camera);
  return p.z>1||Math.abs(p.x)>1.3||Math.abs(p.y)>1.3;
@@ -101,7 +102,7 @@ const crowd=createPedestrians(scene,Geo,rand);crowd.update(0,0,player);
 function warmTexture(map,cutout){if(!started&&(isMobile||(cutout&&renderer.shadowMap.enabled)))renderer.initTexture(map)}
 const updateWalkers=walkerPool(scene,isMobile,warmTexture,config.id);
 const pedestrianPhysics=createPedestrianPhysics(scene,Geo,{mobile:isMobile});
-const wallDistance=createWallProbe(city.wallMeshes),target=new T.Vector3(),desired=new T.Vector3(),direction=new T.Vector3();
+const wallDistance=createWallProbe(city.wallMeshes),target=new Vector3(),desired=new Vector3(),direction=new Vector3();
 function save(){try{localStorage.setItem(KEY,JSON.stringify({found:[...found]}))}catch{}}
 function refresh(){const n=found.size,total=places.length;$('count').textContent=n+' / '+total;$('progressBar').style.width=n/Math.max(1,total)*100+'%';renderDiscoveries($('placeList'),config,places,found)}refresh();
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),4500)}
@@ -387,7 +388,7 @@ let ready=false;function frame(t){
  if(photo.active||help.active){audioEngine.setActive(false);if(photo.active)photo.frame(dt);requestAnimationFrame(frame);return}
  audioEngine.setActive(started&&!paused&&!mapOpen&&inputFocused&&!document.hidden&&$('cityOverlay').classList.contains('hidden'));if(mapOpen&&t-mapDrawTime>150){mapDrawTime=t;drawMap($('bigmap').getContext('2d'),800,650,true)};if(started&&!paused&&!mapOpen&&$('cityOverlay').classList.contains('hidden'))update(dt);else if(!started){character.root.position.set(player.x*S,.08,player.y*S);character.root.rotation.y=player.heading;character.update(t/1000,false,false)}if(!paused){positionCamera(dt);presentation.render(t/1000)}if(!ready){ready=true;$('walkStart').disabled=false;$('play').disabled=false;$('play').innerHTML=`Start driving <span>↗</span>`;settings.intro();if(activeOverlay()===$('start')&&document.body.classList.contains('pad-nav'))focusMenu($('play'));$('game').dataset.ready='true'}requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
-const extrasContext={Geo,scene,sun,T,toast,S,places,config,presentation,lampHeadMat:city.lampHeadMat,player,cars,crowd,city,playerDriving,audio:audioEngine,teleport,closeMap(){if(mapOpen){document.activeElement?.blur();toggleMap()}},settings,get cockpit(){return !!vehicle&&firstPerson&&!lookingBack&&!photo.active},get quality(){return settings.tier},get vehicle(){return vehicle},get autoDriving(){return !!autoRoute},cancelAuto,get started(){return started},get paused(){return paused||photo.active||help.active||conversation.active},get mapOpen(){return mapOpen}};
+const extrasContext={Geo,scene,sun,toast,S,places,config,presentation,lampHeadMat:city.lampHeadMat,player,cars,crowd,city,playerDriving,audio:audioEngine,teleport,closeMap(){if(mapOpen){document.activeElement?.blur();toggleMap()}},settings,get cockpit(){return !!vehicle&&firstPerson&&!lookingBack&&!photo.active},get quality(){return settings.tier},get vehicle(){return vehicle},get autoDriving(){return !!autoRoute},cancelAuto,get started(){return started},get paused(){return paused||photo.active||help.active||conversation.active},get mapOpen(){return mapOpen}};
 extrasContext.garage=createGarage(extrasContext);
 bindEVSelector(cars.find(c=>c.evId),city,settings,toast);
 fleet(player,extrasContext.quality,0);signals(player,0,extrasContext.quality);

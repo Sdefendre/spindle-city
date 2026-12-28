@@ -1,6 +1,7 @@
 import {hit,service} from './vehicle-core.js';
 import {navOverlays} from './driving-view.js';
 import {translucentForeground} from './wet-reflections.js';
+import {CanvasTexture,DoubleSide,Mesh,MeshBasicMaterial,RingGeometry,Sprite,SpriteMaterial} from './vendor/three.module.js';
 
 const paints=[null,'#237995','#bc4435','#f4b843'];
 export function finish(car){
@@ -15,7 +16,7 @@ export function finish(car){
  else{tail.color.copy(tail.userData.lens);tail.emissive.copy(tail.userData.glow)}
 }
 
-function smoke({T,scene,S}){
+function smoke({scene,S}){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
  // A single shared soft-edged plume. Stagger the lobes so a four-sprite
  // mobile plume still has a distinct silhouette against the street.
@@ -25,11 +26,11 @@ function smoke({T,scene,S}){
   fade.addColorStop(0,'#fff');fade.addColorStop(.45,'#ffffffbd');fade.addColorStop(1,'#ffffff00');
   ctx.fillStyle=fade;ctx.fillRect(0,0,64,64);
  }
- const map=new T.CanvasTexture(canvas),puffs=[],limits={mobile:4,balanced:7,high:10};
+ const map=new CanvasTexture(canvas),puffs=[],limits={mobile:4,balanced:7,high:10};
  return (v,t,tier)=>{
   const count=v&&v.health<=35?limits[tier]:0;
   while(puffs.length<count){
-   const puff=new T.Sprite(new T.SpriteMaterial({map,color:puffs.length%2?0x66656a:0x141317,...translucentForeground}));scene.add(puff);puffs.push(puff);
+   const puff=new Sprite(new SpriteMaterial({map,color:puffs.length%2?0x66656a:0x141317,...translucentForeground}));scene.add(puff);puffs.push(puff);
   }
   for(let i=0;i<puffs.length;i++){
    const p=puffs[i];p.visible=i<count;if(!p.visible)continue;
@@ -42,9 +43,9 @@ function smoke({T,scene,S}){
 }
 
 export function createGarage(g){
- const {Geo,T,scene,S,player,toast}=g,emit=smoke(g);
+ const {Geo,scene,S,player,toast}=g,emit=smoke(g);
  const shop=Geo.nearestRoad(player.x-90,player.y-100,true,true);
- const ring=new T.Mesh(new T.RingGeometry(4.4,5,32),new T.MeshBasicMaterial({color:0x35d6a5,side:T.DoubleSide}));
+ const ring=new Mesh(new RingGeometry(4.4,5,32),new MeshBasicMaterial({color:0x35d6a5,side:DoubleSide}));
  ring.rotation.x=-Math.PI/2;ring.position.set(shop.x*S,.19,shop.y*S);scene.add(ring);
  navOverlays.add((c,t)=>{
   const x=t.ox+shop.x*t.scale,y=t.oy+shop.y*t.scale;

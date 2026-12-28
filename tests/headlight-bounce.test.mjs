@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as T from '../dist/vendor/three.module.js';
-import {DirectionalLight,Matrix4,PerspectiveCamera,Scene,Vector3,Vector4} from '../dist/vendor/three.module.js';
+import {Color,DirectionalLight,Fog,Matrix4,PerspectiveCamera,Scene,Vector2,Vector3,Vector4} from '../dist/vendor/three.module.js';
 import {initExtras} from '../dist/extras.js';
 import {navOverlays} from '../dist/driving-view.js';
 import {makeHeadlights} from '../dist/headlight-bounce.js';
@@ -20,11 +19,11 @@ test('sky startup still works with a cached presentation missing setHeadlights',
  const overlays=new Set(navOverlays);
  t.after(()=>{for(const draw of navOverlays)if(!overlays.has(draw))navOverlays.delete(draw)});
  const scene=new Scene();
- scene.fog=new T.Fog(0,10,1000);
- const city={camera:new PerspectiveCamera(),glass:{},vehicleLight:{beam:new T.Vector2()},
-  sky:{cover:{},sunPath:{value:new Vector3()},day:{},gold:{},horizon:{value:new T.Color()}}};
+ scene.fog=new Fog(0,10,1000);
+ const city={camera:new PerspectiveCamera(),glass:{},vehicleLight:{beam:new Vector2()},
+  sky:{cover:{},sunPath:{value:new Vector3()},day:{},gold:{},horizon:{value:new Color()}}};
  const presentation={render(){}};
- const game={T,scene,city,presentation,sun:new DirectionalLight(),config:{id:'test',name:'Test'},
+ const game={scene,city,presentation,sun:new DirectionalLight(),config:{id:'test',name:'Test'},
   crowd:{pedestrians:[]},settings:{},quality:'high'};
  const extras=initExtras(game);
  assert.equal(hud.time.textContent,'15:15');
