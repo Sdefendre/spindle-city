@@ -1,5 +1,6 @@
 import {hit,service} from './vehicle-core.js';
 import {navOverlays} from './driving-view.js';
+import {translucentForeground} from './wet-reflections.js';
 
 const paints=[null,'#237995','#bc4435','#f4b843'];
 export function finish(car){
@@ -28,7 +29,7 @@ function smoke({T,scene,S}){
  return (v,t,tier)=>{
   const count=v&&v.health<=35?limits[tier]:0;
   while(puffs.length<count){
-   const puff=new T.Sprite(new T.SpriteMaterial({map,color:puffs.length%2?0x66656a:0x141317,transparent:true,depthWrite:false}));scene.add(puff);puffs.push(puff);
+   const puff=new T.Sprite(new T.SpriteMaterial({map,color:puffs.length%2?0x66656a:0x141317,...translucentForeground}));scene.add(puff);puffs.push(puff);
   }
   for(let i=0;i<puffs.length;i++){
    const p=puffs[i];p.visible=i<count;if(!p.visible)continue;

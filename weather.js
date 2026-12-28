@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.js';
+import {roadOverlay} from './wet-reflections.js';
 
 const forecast={
  clear:{cloud:0,rain:0,fog:0},overcast:{cloud:.78,rain:0,fog:.1},
@@ -144,7 +145,7 @@ export function makeRain(scene){
  };
 
  const streaks=new T.LineSegments(geometry,new T.ShaderMaterial({
-  uniforms,transparent:true,depthWrite:false,
+  uniforms,...roadOverlay,
   vertexShader:`
    attribute vec4 aDrop;
    uniform vec2 uWind,uWindOffset,uFogRange;
@@ -216,7 +217,7 @@ export function makeRain(scene){
 
  // Small refractive highlights on the windshield, not a full-screen distortion pass.
  const beads=new T.Points(beadGeo,new T.ShaderMaterial({
-  uniforms,transparent:true,depthTest:true,depthWrite:false,
+  uniforms,...roadOverlay,depthTest:true,
   vertexShader:`
    attribute vec4 aBead;
    uniform vec4 uBeadFlow;
