@@ -9,7 +9,7 @@ const clear={rain:0,fog:0};
 function setup(){
  const vehicle={x:30,y:60,heading:0};
  const game={vehicle,cars:[vehicle],quality:'high',S:2/3,
-  Geo:{blocked:()=>false},city:{vehicleLight:{pose:new Vector4(20,40,0,1)}}};
+  Geo:{inBuilding:()=>false},city:{vehicleLight:{pose:new Vector4(20,40,0,1)}}};
  const lights=makeHeadlights();
  return {game,lights,beam:lights.uniforms.headlight.value};
 }
@@ -18,7 +18,7 @@ test('Mobile, daylight, walking and destroyed cars clear the effect without any 
  const {game,lights,beam}=setup();
  lights.update(game,1,clear);
  assert.equal(beam.x,1);
- game.Geo.blocked=()=>assert.fail('inactive headlight queried the map');
+ game.Geo.inBuilding=()=>assert.fail('inactive headlight queried the map');
  for(const [quality,vehicle,night] of [['mobile',game.vehicle,1],['high',game.vehicle,0],
   ['balanced',null,1],['high',{destroyed:true},1]]){
   Object.assign(game,{quality,vehicle});
@@ -30,7 +30,7 @@ test('Mobile, daylight, walking and destroyed cars clear the effect without any 
 test('bounce fades toward dawn and Balanced uses one lower energy probe',()=>{
  const {game,lights,beam}=setup();
  const offsets=new Set();
- game.Geo.blocked=x=>{offsets.add(x);return false};
+ game.Geo.inBuilding=x=>{offsets.add(x);return false};
  lights.update(game,1,clear);
  const full=beam.x;
  assert.equal(offsets.size,2);
@@ -45,7 +45,7 @@ test('bounce fades toward dawn and Balanced uses one lower energy probe',()=>{
 
 test('a wall shortens just the intercepted beam and a nearer parked car takes priority',()=>{
  const {game,lights,beam}=setup();
- game.Geo.blocked=(x,z)=>x<30&&z*game.S>=50.4;
+ game.Geo.inBuilding=(x,z)=>x<30&&z*game.S>=50.4;
  lights.update(game,1,clear);
  assert.ok(Math.abs(beam.z-8.4)<.07);
  assert.equal(beam.w,13);
@@ -56,6 +56,15 @@ test('a wall shortens just the intercepted beam and a nearer parked car takes pr
  game.cars[1].heading=Math.PI/2;
  lights.update(game,1,clear);
  assert.ok(Math.abs(beam.z-5.04)<1e-6);
+});
+
+test('a cached geography without building probes still supports vehicle contacts',()=>{
+ const {game,lights,beam}=setup();
+ game.Geo={blocked:()=>true};
+ game.cars.push({x:30,y:72,heading:0,parked:true});
+ lights.update(game,1,clear);
+ assert.ok(Math.abs(beam.z-3.62)<1e-6);
+ assert.equal(beam.w,beam.z);
 });
 
 test('beam coordinates track turns, camera motion and street height',()=>{
@@ -113,7 +122,7 @@ test('Auto uses the existing post pass and clears live beams on a drop to Mobile
  render(false,0);
  assert.ok(power>0);
  assert.deepEqual(calls,['scene','post']);
- game.Geo.blocked=()=>assert.fail('direct or Mobile path queried the map');
+ game.Geo.inBuilding=()=>assert.fail('direct or Mobile path queried the map');
  render(false,2);
  assert.equal(power,0);
  assert.deepEqual(calls,['scene','post']);

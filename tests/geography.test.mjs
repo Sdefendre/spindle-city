@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {makeHeadlights} from '../dist/headlight-bounce.js';
 
 const source=readFileSync(new URL('../dist/geography.js',import.meta.url),'utf8');
 const rect=(x,y,r,b)=>({p:[[x,y],[r,y],[r,b],[x,b]]});
@@ -60,6 +61,30 @@ test('bridge and tunnel clearance are checked per point even inside a single cel
  assert.equal(geo.blocked(161,70),true);
  assert.equal(geo.blocked(141,70),false);
  assert.equal(geo.blocked(10,110),true);
+});
+
+test('headlight probes cross water and the driving boundary, but stop at a building',()=>{
+ const {geo}=geography({
+  water:[rect(40,69,120,78)],buildings:[rect(90,74.5,120,90)],
+  roads:[road([[110,62],[110,100]],'tunnel')],
+ });
+ const lights=makeHeadlights(),S=2/3,vehicle={};
+ function distances(x,y,quality){
+  const pose={x:x*S,y:y*S,z:0,w:1};
+  lights.update({Geo:geo,S,vehicle,cars:[vehicle],quality,city:{vehicleLight:{pose}}},1,{rain:0,fog:0});
+  const {z,w}=lights.uniforms.headlight.value;
+  return [z,w];
+ }
+ // Water and the outer 20 map units still block movement.
+ assert.equal(geo.blocked(60,70),true);
+ assert.equal(geo.blocked(60,240),true);
+ for(const quality of ['high','balanced']){
+  assert.deepEqual(distances(60,60,quality),[13,13]);
+  assert.deepEqual(distances(60,228,quality),[13,13]);
+  assert.deepEqual(distances(110,60,quality),[13,13]); // tunnel through the building
+  // The nose starts at map y=63. Only the wall at 74.5 counts during refinement.
+  for(const hit of distances(96,60,quality))assert.ok(Math.abs(hit-11.5*S)<.063);
+ }
 });
 
 test('off-map coast edges and overlapping polygons keep point-specific shore results',()=>{

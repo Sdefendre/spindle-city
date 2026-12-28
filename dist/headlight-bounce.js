@@ -5,13 +5,15 @@ import {Matrix4,Vector4} from './vendor/three.module.js';
 const reach=13;
 function contact({Geo,S,cars,vehicle},x,z,fx,fz){
  let end=reach;
- for(let d=1;d<=reach;d++){
-  if(Geo.blocked((x+d*fx)/S,(z+d*fz)/S)){
+ // A cached Pages shell can still supply the old inline geography script.
+ // In that case keep vehicle contacts and let scene depth handle walls.
+ for(let d=1;Geo.inBuilding&&d<=reach;d++){
+  if(Geo.inBuilding((x+d*fx)/S,(z+d*fz)/S)){
    // Refine only the hit interval to keep the fill stable in motion.
    end=d;
    for(let step=.5;step>=.0625;step*=.5){
     const t=end-step;
-    if(Geo.blocked((x+t*fx)/S,(z+t*fz)/S))end=t;
+    if(Geo.inBuilding((x+t*fx)/S,(z+t*fz)/S))end=t;
    }
    break;
   }
