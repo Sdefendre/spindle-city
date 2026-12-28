@@ -2,8 +2,8 @@
 // Pass a baseline and a staged release URL. Each navigation gets a new profile.
 // Compare in ABBA order to reduce sensitivity to machine warmup.
 // Override START_MBPS for a slower link and START_CITY for another map.
-// START_TALK=1 also walks to the first resident and checks the
-// non-silent Web Audio buffer decoded from the actual greeting request.
+// START_TALK=1 walks to the first resident and records source start and
+// calculated signal onset from the actual greeting's decoded samples.
 const talk=process.env.START_TALK==='1';
 const mbps=Number(process.env.START_MBPS??10);
 const city=process.env.START_CITY??'boston';
@@ -52,8 +52,14 @@ async function measure(input){
     const time=performance.now(),result=start.apply(this,args);
     const size=sizes.get(this.buffer);
     if(!window.helloMs&&size&&this.context.state==='running'&&
-     performance.getEntriesByType('resource').some(r=>r.name.endsWith('/hello.mp3')&&r.decodedBodySize===size)&&
-     this.buffer.getChannelData(0).some(v=>Math.abs(v)>.01))window.helloMs=Math.round(time);
+     performance.getEntriesByType('resource').some(r=>r.name.endsWith('/hello.mp3')&&r.decodedBodySize===size)){
+     const rate=this.buffer.sampleRate,offset=Math.round((args[1]??0)*rate);
+     const onset=this.buffer.getChannelData(0).subarray(offset).findIndex(v=>Math.abs(v)>.01);
+     if(onset>=0){
+      window.helloMs=Math.round(time);
+      window.helloAudibleMs=Math.round(time+onset/rate*1000);
+     }
+    }
     return result;
    };
    new MutationObserver(()=>{
@@ -70,7 +76,7 @@ async function measure(input){
    try{await page.waitForSelector('#talkButton:visible',{timeout:12000})}
    finally{await page.keyboard.up('w')}
    await page.waitForFunction(()=>window.nearMs&&window.helloMs,undefined,{timeout:15000});
-   Object.assign(result,await page.evaluate(()=>({nearMs:window.nearMs,helloMs:window.helloMs,
+   Object.assign(result,await page.evaluate(()=>({nearMs:window.nearMs,helloMs:window.helloMs,helloAudibleMs:window.helloAudibleMs,
     prompt:document.querySelector('#talkButton').textContent})));
   }
   if(errors.length)throw Error(errors.join(', '));
