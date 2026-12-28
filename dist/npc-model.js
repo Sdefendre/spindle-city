@@ -181,15 +181,17 @@ export function createNPC(scene, {
   variant = 'womanCasual',
   fallbackVariant = null,
   detail = false,
+  proceduralFallback = true,
   preferRigged = true,
   maxRigged = MAX_CONCURRENT_RIGGED_NPCS,
   warmTexture,
   onLoad,
   onError,
 } = {}) {
-  const fallback = makeCharacter(scene, {detail,variant:fallbackVariant});
-  const root = fallback.root;
-  const fallbackChildren = [...root.children];
+  const fallback = proceduralFallback ? makeCharacter(scene, {detail,variant:fallbackVariant}) : null;
+  const root = fallback?.root ?? new T.Group();
+  const fallbackChildren = fallback ? [...root.children] : [];
+  if (!fallback) scene.add(root);
   const config = NPC_VARIANTS[variant];
   const canReserve = preferRigged && !!config && reservedRigSlots < Math.max(0, maxRigged);
   if (canReserve) reservedRigSlots += 1;
@@ -235,7 +237,7 @@ export function createNPC(scene, {
     presence=presenceRig(model);
     root.add(model);
     // Scene matrix updates still visit hidden children of a loaded rig.
-    root.remove(...fallbackChildren);
+    if (fallback) root.remove(...fallbackChildren);
     mixer = nextMixer;
     rigged = true;
     onLoad?.({model, animations: gltf.animations || [], variant});
@@ -252,7 +254,7 @@ export function createNPC(scene, {
     variant,
     get isRigged() { return rigged; },
     get height() { return rigged ? config.height : undefined; },
-    get rightHand() { return rigged ? presence.found.rightHand : fallback.rightHand; },
+    get rightHand() { return rigged ? presence.found.rightHand : fallback?.rightHand; },
     setPresentation({talk=false,lookYaw:nextLookYaw=0,mouth=0}={}) {
       talking=!!talk;lookYaw=Number.isFinite(nextLookYaw)?nextLookYaw:0;
       if(model&&talk&&face===undefined)face=createFace(model,variant);
@@ -260,7 +262,7 @@ export function createNPC(scene, {
     },
     update(time, walking = false, running = false, presentation) {
       if(presentation)this.setPresentation(presentation);
-      if (!mixer) return fallback.update(time, walking, running,{talking,lookYaw});
+      if (!mixer) return fallback?.update(time, walking, running,{talking,lookYaw});
       const delta = lastTime === null ? 0 : Math.min(0.05, Math.max(0, time - lastTime));
       lastTime = time;
       chooseAction(walking);
@@ -322,7 +324,8 @@ export function walkerPool(scene,mobile,warmTexture,city){
  const primary=variants.indexOf(firstWalker(city));
  variants.unshift(...variants.splice(primary,1));
  const slots=variants.slice(0,mobile?4:7).map(variant=>{
-  const rig=createNPC(scene,{variant,warmTexture,maxRigged:variants.length});
+  // The original walker remains visible until a slot has a loaded rig.
+  const rig=createNPC(scene,{variant,warmTexture,maxRigged:variants.length,proceduralFallback:false});
   rig.root.visible=false;
   return {rig};
  });
