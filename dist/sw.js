@@ -1,6 +1,6 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20261228-alternate-greeting';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20261228-compact-city-maps';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
@@ -15,14 +15,16 @@ const storable=response=>response&&response.status===200&&response.type==='basic
 self.addEventListener('install',event=>event.waitUntil(caches.open(SHELL_CACHE).then(cache=>Promise.all(SHELL.map(async url=>{const response=await fetch(new Request(url,{cache:'reload'}));if(!storable(response))throw new Error('shell '+url);await cache.put(new URL(url,SCOPE).href,response)})))));
 // The title screen can request activation. A drive in progress can defer its reload.
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>(key.startsWith(PREFIX)||key.startsWith(LEGACY_PREFIX))&&key!==SHELL_CACHE&&key!==ASSET_CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
-const COMPACT_MAP=/^boston-map-[a-f0-9]{16}\.js$/;
+const COMPACT_MAP=/^(?:boston|fall-river|new-bedford)-map-[a-f0-9]{16}\.js$/;
+const GAME_BUNDLE=/^game-[A-Z0-9]{8}\.js$/;
 self.addEventListener('message',event=>{
- const {type,map}=event.data||{};
+ const {type,map,bundle}=event.data||{};
  if(type==='ACTIVATE_UPDATE')event.waitUntil(self.skipWaiting());
- if(type==='CACHE_STARTUP_MAP'&&typeof map==='string'&&COMPACT_MAP.test(map))event.waitUntil(cacheStartupMap(map));
+ if(type==='CACHE_STARTUP_MAP'&&typeof map==='string'&&COMPACT_MAP.test(map))event.waitUntil(cacheStartupFile(map));
+ if(type==='CACHE_STARTUP_BUNDLE'&&typeof bundle==='string'&&GAME_BUNDLE.test(bundle))event.waitUntil(cacheStartupFile(bundle));
 });
 
-async function cacheStartupMap(name){
+async function cacheStartupFile(name){
  const url=new URL(name,SCOPE).href;
  try{
   if(await caches.match(url,{cacheName:SHELL_CACHE}))return;
@@ -77,7 +79,8 @@ self.addEventListener('fetch',event=>{const request=event.request;
  const url=new URL(request.url);if(url.origin!==location.origin||!url.href.startsWith(SCOPE))return;
  if(request.mode==='navigate'){const page=url.origin+url.pathname;if(page===SCOPE||page===INDEX)event.respondWith(networkFirst(event,request,INDEX));return}
  // Pages uses a fresh content hash for the game bundle and compact map.
- if(/\/(?:game-[A-Z0-9]{8}|boston-map-[a-f0-9]{16})\.js$/.test(url.pathname)){
+ const file=url.pathname.slice(url.pathname.lastIndexOf('/')+1);
+ if(GAME_BUNDLE.test(file)||COMPACT_MAP.test(file)){
   event.respondWith(immutable(event,request));return;
  }
  if(CODE.test(url.pathname))event.respondWith(networkFirst(event,request,request.url));

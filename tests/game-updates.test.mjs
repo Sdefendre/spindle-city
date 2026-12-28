@@ -63,7 +63,7 @@ test('offline fallback serves cached pages and code, and leaves range and out-of
  assert.equal(requests.length,3);
 });
 
-async function game({controlled=true,waiting=false,compactMap}={}){
+async function game({controlled=true,waiting=false,compactMap,bundle}={}){
  const sw=new EventTarget(),reg=new EventTarget(),page=new EventTarget(),document=new EventTarget();
  const events=[],buttons=[],timers=[],messages=[];
  let playing=false,now=0;
@@ -74,7 +74,9 @@ async function game({controlled=true,waiting=false,compactMap}={}){
  reg.update=async()=>events.push('check');
  document.body={classList:{contains:name=>name==='playing'&&playing}};
  document.getElementById=id=>id==='settingsControls'?{prepend:note=>buttons.push(note.button)}:null;
- document.querySelector=()=>buttons[0];
+ document.querySelector=selector=>selector==='link[rel="modulepreload"]'
+  ?bundle&&{getAttribute:()=>bundle}
+  :buttons[0];
  document.createElement=()=>({setAttribute(){},append(button){this.button=button}});
  document.addEventListener('app-pausing',()=>events.push('pause'));
  runInNewContext(script('app.js'),{
@@ -109,17 +111,18 @@ test('first install never reloads, then a release at the title screen activates 
  assert.equal(g.buttons.length,0);
 });
 
-test('the first active worker receives the already loaded compact Boston map',async()=>{
- const map='boston-map-ea6aec00518da87b.js';
- const g=await game({controlled:false,compactMap:map});
+test('the first active worker receives the downloaded startup map and bundle',async()=>{
+ const map='boston-map-ea6aec00518da87b.js',bundle='game-ABCD2345.js';
+ const g=await game({controlled:false,compactMap:map,bundle});
  assert.deepEqual(g.events,[]);
  g.install();g.activate();
  await new Promise(resolve=>setImmediate(resolve));
- assert.deepEqual(g.events,['CACHE_STARTUP_MAP']);
+ assert.deepEqual(g.events,['CACHE_STARTUP_MAP','CACHE_STARTUP_BUNDLE']);
  assert.equal(g.messages[0].map,map);
+ assert.equal(g.messages[1].bundle,bundle);
  g.install();g.activate();
  await new Promise(resolve=>setImmediate(resolve));
- assert.deepEqual(g.events,['CACHE_STARTUP_MAP','ACTIVATE_UPDATE','reload']);
+ assert.deepEqual(g.events,['CACHE_STARTUP_MAP','CACHE_STARTUP_BUNDLE','ACTIVATE_UPDATE','reload']);
 });
 
 test('a waiting release at launch cannot interrupt a drive started before activation',async()=>{
@@ -172,15 +175,18 @@ test('immutable bundles can reuse the HTTP cache before populating the shell cac
  assert.deepEqual(requests,[[scope+'game-ABCD2346.js','force-cache']]);
 });
 
-test('only a matching immutable Boston map can skip revalidation',async()=>{
+test('only a matching immutable city map can skip revalidation',async()=>{
  const {load,cache,requests}=worker();
- const current='boston-map-ea6aec00518da87b.js';
- cache.set(scope+current,'packed city');
- assert.equal(await load(current),'packed city');
- assert.equal(requests.length,0);
- await load('boston-map-ea6aec00518da87c.js');
- await load('assets/boston-map.js');
- assert.deepEqual(requests.map(([,mode])=>mode),['force-cache','no-cache']);
+ for(const city of ['boston','fall-river','new-bedford']){
+  const current=city+'-map-ea6aec00518da87b.js';
+  cache.set(scope+current,city);
+  assert.equal(await load(current),city);
+ }
+ assert.deepEqual(requests,[]);
+ await load('new-bedford-map-ea6aec00518da87c.js');
+ await load('assets/city-map.js');
+ await load('unknown-city-map-ea6aec00518da87c.js');
+ assert.deepEqual(requests.map(([,mode])=>mode),['force-cache','no-cache','no-cache']);
 });
 
 
@@ -191,18 +197,21 @@ test('immutable misses preserve explicit no-store and cache-only fetches',async(
  assert.deepEqual(requests.map(([,mode])=>mode),['no-store','only-if-cached']);
 });
 
-test('the startup map message copies only a hashed Boston map from the HTTP cache',async()=>{
+test('the startup map message copies only published city map hashes from the HTTP cache',async()=>{
  const {requests,modes,cache,message}=worker();
  const map='boston-map-ea6aec00518da87b.js';
- for(const name of ['assets/'+map,'https://another.example/'+map,map+'?old=1','boston-map.js','game-ABCD2345.js',null]){
+ for(const name of ['assets/'+map,'https://another.example/'+map,map+'?old=1','boston-map.js','unknown-city-map-ea6aec00518da87b.js','game-ABCD2345.js',null]){
   await message({type:'CACHE_STARTUP_MAP',map:name});
  }
  assert.equal(requests.length,0);
- await message({type:'CACHE_STARTUP_MAP',map});
- await message({type:'CACHE_STARTUP_MAP',map});
- assert.deepEqual(requests,[[scope+map,'only-if-cached']]);
- assert.deepEqual(modes,['same-origin']);
- assert.equal(cache.get(scope+map).status,200);
+ const maps=[map,'fall-river-map-ea6aec00518da87b.js','new-bedford-map-ea6aec00518da87b.js'];
+ for(const file of maps){
+  await message({type:'CACHE_STARTUP_MAP',map:file});
+  await message({type:'CACHE_STARTUP_MAP',map:file});
+  assert.equal(cache.get(scope+file).status,200);
+ }
+ assert.deepEqual(requests,maps.map(file=>[scope+file,'only-if-cached']));
+ assert.deepEqual(modes,maps.map(()=>'same-origin'));
 });
 
 test('a startup map cache miss leaves the normal immutable path available',async()=>{
@@ -214,4 +223,18 @@ test('a startup map cache miss leaves the normal immutable path available',async
  assert.equal(response.status,200);
  assert.deepEqual(requests.map(([,mode])=>mode),['only-if-cached','force-cache']);
  assert.ok(cache.has(scope+map));
+});
+
+test('the first worker copies only a hashed game bundle already in the HTTP cache',async()=>{
+ const {requests,modes,cache,message}=worker();
+ const bundle='game-ABCD2345.js';
+ for(const name of ['https://another.example/'+bundle,'assets/'+bundle,'entry3d.js',bundle+'?rev=1',null]){
+  await message({type:'CACHE_STARTUP_BUNDLE',bundle:name});
+ }
+ assert.deepEqual(requests,[]);
+ await message({type:'CACHE_STARTUP_BUNDLE',bundle});
+ await message({type:'CACHE_STARTUP_BUNDLE',bundle});
+ assert.deepEqual(requests,[[scope+bundle,'only-if-cached']]);
+ assert.deepEqual(modes,['same-origin']);
+ assert.equal(cache.get(scope+bundle).status,200);
 });
