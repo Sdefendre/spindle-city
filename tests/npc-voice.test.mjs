@@ -15,15 +15,22 @@ test('every authored line has a compressed Kokoro recording with a matching scri
  for(const {path} of lines)assert.ok(statSync('dist/'+path).size>1400,path);
 });
 
+function recordedBuffer(...channels){
+ return {sampleRate:1000,length:channels[0].length,duration:channels[0].length/1000,
+  numberOfChannels:channels.length,getChannelData:channel=>channels[channel]};
+}
+
 function setup(t,city){
  const sources=[],requests=[];
  const bus={context:{
+  currentTime:1,state:'running',
   createBufferSource(){
-   const source={connect(target){assert.equal(target,bus)},start(){this.started=true},stop(){this.stopped=true},disconnect(){}};
+   const source={context:this,connect(target){assert.equal(target,bus)},
+    start(when,offset){this.started=true;this.offset=offset},stop(){this.stopped=true},disconnect(){}};
    sources.push(source);return source;
   },
   createBuffer(){return {copyToChannel(data){this.samples=data}}},
-  decodeAudioData:async bytes=>bytes
+  decodeAudioData:async bytes=>recordedBuffer(new Float32Array(bytes))
  }};
  const engine={dialogue:bus,muted:false,mix:{master:.8}};
  const fetch=globalThis.fetch;
@@ -50,6 +57,35 @@ test('late MP3 responses cannot speak over a new turn or survive a mute',async t
  assert.equal(requests.length,2);assert.equal(voice.speaking,false);
 });
 
+test('authored audio skips the quiet prefix and advances the mouth clock with the same buffer',async t=>{
+ const {voice,engine,sources,requests}=setup(t);
+ const samples=new Float32Array(450);
+ samples.fill(.25,242,375);
+ const buffer=recordedBuffer(samples);
+ engine.dialogue.context.decodeAudioData=async()=>buffer;
+ const phrase=voice.speak({i:1},'Good day','greeting');
+ requests[0].finish();await phrase;
+ assert.equal(sources[0].offset,.2);
+ assert.equal(sources[0].buffer,buffer);
+ assert.equal(voice.mouth,0);
+ engine.dialogue.context.currentTime+=.08;
+ assert.ok(voice.mouth>.9);
+});
+
+test('short recordings and early sound on any channel preserve the full clip',async t=>{
+ const {voice,engine,sources,requests}=setup(t);
+ const right=new Float32Array(450);
+ right[195]=.001;
+ const buffers=[recordedBuffer(new Float32Array(200)),recordedBuffer(new Float32Array(450),right)];
+ for(const [i,buffer] of buffers.entries()){
+  engine.dialogue.context.decodeAudioData=async()=>buffer;
+  const phrase=voice.speak({i:1},'Good day','greeting');
+  requests[i].finish();await phrase;
+  assert.equal(sources[i].offset,0);
+  assert.equal(sources[i].buffer,buffer);
+ }
+});
+
 test('generated answers use the same cast and discard stale worker results',async t=>{
  const {voice,sources}=setup(t),old=globalThis.Worker;
  let worker;
@@ -70,6 +106,7 @@ test('generated answers use the same cast and discard stale worker results',asyn
  await voice.speak({i:3},'Great weather.');
  worker.onmessage({data:{id:worker.job.id,audio:new Float32Array(3),sampling_rate:24000}});
  assert.equal(sources[0].buffer.samples.length,3);
+ assert.equal(sources[0].offset,0);
  assert.ok(voice.speaking);
 });
 

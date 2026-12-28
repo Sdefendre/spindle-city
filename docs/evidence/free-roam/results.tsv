@@ -81,3 +81,4 @@ alternate-greeting	9f81fee	Samira chat open to audible greeting at 1.5 Mbps ms	1
 compact-fall-river-map	cab041f	Fall River cold controls at 1.5 Mbps ms	6562–6586	4939–4954	keep	602204 to 308267 gzip bytes with identical decoded data; audible hello 7569–7589 to 5949–5951 ms
 compact-new-bedford-map	cab041f	New Bedford cold controls at 1.5 Mbps ms	5219–5230	4027–4029	keep	433627 to 219752 gzip bytes with identical decoded data; audible hello 5955–5980 to 4782–4805 ms
 first-repeat-game-cache	cab041f	Boston first repeat controls after HTTP cache clear with 1.5 Mbps JS transfer ms	2599,2599	506,504	keep	cache-only shell copy prevents one network bundle request; ordinary first repeat samples overlapped
+authored-voice-onset	80cdf2a	Boston desktop Talk prompt to Avery signal above 0.01 ms	366–367	165–166	keep	cold typed reply 361–362 to 152–160 ms; all 432 recorded prefixes below guard at 44.1 and 48 kHz
