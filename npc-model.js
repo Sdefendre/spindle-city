@@ -226,15 +226,17 @@ export function createNPC(scene, {
     model = cloneRig(source);
     if(variant==='womanCasual')removeWomanCasualCoveredSkin(model);
     prepareNPCModel(model, config.height, warmTexture, config.facingOffset||0);
-    root.add(model);
-    for (const child of fallbackChildren) child.visible = false;
-    mixer = new T.AnimationMixer(model);
+    const nextMixer = new T.AnimationMixer(model);
     for (const name of ['idle', 'walk']) {
       const clip = findClip(gltf.animations || [], name);
-      if (clip) actions[name] = mixer.clipAction(clip);
+      if (clip) actions[name] = nextMixer.clipAction(clip);
     }
     chooseAction(false, 0);
     presence=presenceRig(model);
+    root.add(model);
+    // Scene matrix updates still visit hidden children of a loaded rig.
+    root.remove(...fallbackChildren);
+    mixer = nextMixer;
     rigged = true;
     onLoad?.({model, animations: gltf.animations || [], variant});
     return true;
