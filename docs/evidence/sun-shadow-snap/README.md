@@ -1,7 +1,5 @@
 # Stabilizing the pole shadow on William Street
 
-**Held locally.** The elapsed-time check measured lower median driving FPS and higher p95 frame time. Both builds varied widely, so the measurements leave the cause uncertain. The port did not clear the zero-regression requirement.
-
 [Before strip](before/strip.png) · [After strip](after/strip.png) · [Side-by-side drive at half speed](drive.mp4) · [Samples](samples.json)
 
 The same 2.971 m drive moved the old shadow grid by fractional texels on 13 of 120 frame transitions. The new grid moved in whole texels on all three presets. In the High recording, the root mean square (RMS) change in pixel brightness along a static pole shadow fell by 97.33%.
@@ -26,26 +24,41 @@ Chrome for Testing 151.0.7922.34 used WebGL 2 with ANGLE Metal on an Apple M4. T
 
 [Desktop before](before/desktop.png) · [Desktop after](after/desktop.png) · [Touch before](before/mobile.png) · [Touch after](after/mobile.png)
 
-## Browser performance
+## Solo browser performance
 
-The stock benchmark ran separately with its normal moving clock in Boston, clear weather, 1280 × 800. Each run used a new browser, a 5 s warmup and three 3.5 s samples. Approximate FPS is the reported frame interval count divided by 3.5 s. The table reports median (minimum–maximum) over five runs of each build. The order was AB, BA, AB, BA, AB with main as A. The three earlier baseline trials are recorded separately as pilots. The last pilot overlapped scene scouting.
+**No repeatable slowdown on this Mac.** In the five requested pairs, median driving FPS held near 140. The stationary and driving p95 frame times increased by 0.28 and 0.09 ms. Neither increase repeated when the run order was reversed. Across the ten pairs, the median within-pair change during driving was 0.000 FPS and −0.100 ms at p95. Every phase in every run had a median frame interval of 6.9 ms. Median long-frame rates were unchanged at 0.20% driving and 0% stationary and exterior (over 33.34 ms).
 
-| Metric | Before | After |
-| --- | ---: | ---: |
-| Stationary cockpit FPS | 144.00 (94.29–144.29) | 144.00 (95.14–144.00) |
-| Stationary cockpit p95 (ms) | 8.00 (7.70–25.43) | 8.00 (7.40–23.34) |
-| Forward drive FPS | 139.14 (88.00–140.00) | 138.86 (87.71–140.00) |
-| Forward drive p95 (ms) | 8.00 (7.50–34.63) | 7.90 (7.56–34.87) |
-| Exterior FPS | 144.00 (86.86–144.29) | 144.00 (86.29–144.29) |
-| Exterior p95 (ms) | 8.00 (7.50–34.80) | 7.70 (7.47–36.06) |
+The earlier large swings occurred during concurrent GPU benchmarking. The original `roam` and `elapsedRoam` records remain in [samples.json](samples.json) for comparison and are excluded from the solo results. `soloRoam.primary` and `soloRoam.reverse` contain all 20 solo runs in capture order. These short samples cannot rule out smaller costs or predict sustained performance on a phone.
 
-The stock benchmark counts frame intervals within a requested sample window. The driving difference was one interval, so a second set of five pairs measured the actual time spanned by the recorded intervals. A temporary copy of `scripts/benchmark-roam.cjs` added only `elapsedMs: values.reduce((total, ms) => total + ms, 0)` to the returned frame summary. The second set reversed the order to BA, AB, BA, AB, BA. FPS here is 1,000 times the interval count divided by elapsed milliseconds. Both sets include every run. No page errors or failed assets were reported.
+### Five pairs, AB, BA, AB, BA, AB
 
-| Elapsed-time check | Before | After |
-| --- | ---: | ---: |
-| Stationary cockpit FPS | 142.23 (92.54–144.04) | 143.99 (91.81–144.03) |
-| Stationary cockpit p95 (ms) | 8.00 (7.50–26.59) | 8.00 (7.80–34.60) |
-| Forward drive FPS | 139.15 (83.97–139.47) | 119.89 (86.68–139.44) |
-| Forward drive p95 (ms) | 7.80 (7.50–35.11) | 13.90 (7.70–34.70) |
-| Exterior FPS | 133.72 (86.57–144.02) | 138.35 (87.57–144.00) |
-| Exterior p95 (ms) | 13.36 (7.10–34.79) | 8.20 (7.80–34.37) |
+A is main at `187ddb5`. B is the shadow port at `388b4f2`. Before and After show medians (minimum–maximum). The final column is the median of the five individual After minus Before differences, calculated before rounding.
+
+| Metric | Before | After | Median paired change |
+| --- | ---: | ---: | ---: |
+| Stationary cockpit FPS | 144.01 (144.00–144.02) | 144.00 (143.95–144.02) | -0.012 |
+| Stationary cockpit p95 (ms) | 7.50 (7.50–7.68) | 7.78 (7.58–7.99) | +0.280 |
+| Forward drive FPS | 139.97 (139.43–140.00) | 140.00 (139.73–140.04) | +0.024 |
+| Forward drive p95 (ms) | 7.61 (7.20–7.90) | 7.70 (7.40–7.80) | +0.050 |
+| Exterior FPS | 144.00 (144.00–144.02) | 144.00 (143.95–144.01) | -0.008 |
+| Exterior p95 (ms) | 7.30 (7.10–7.58) | 7.28 (7.10–7.70) | +0.090 |
+
+### Reverse-order check, BA, AB, BA, AB, BA
+
+This independent series checked whether the p95 increases would repeat. Only the order changed.
+
+| Metric | Before | After | Median paired change |
+| --- | ---: | ---: | ---: |
+| Stationary cockpit FPS | 144.00 (143.99–144.03) | 144.00 (143.96–144.03) | -0.008 |
+| Stationary cockpit p95 (ms) | 7.60 (7.38–7.88) | 7.59 (7.40–7.60) | +0.000 |
+| Forward drive FPS | 139.72 (139.66–140.03) | 140.00 (139.68–140.04) | -0.032 |
+| Forward drive p95 (ms) | 7.76 (7.50–8.05) | 7.66 (7.25–7.70) | -0.100 |
+| Exterior FPS | 144.01 (143.96–144.05) | 144.00 (144.00–144.02) | -0.012 |
+| Exterior p95 (ms) | 7.50 (7.00–7.80) | 7.50 (7.00–7.70) | +0.000 |
+
+### Protocol
+
+- Serve each revision’s unbundled `dist/` on loopback. Use the same Apple M4, Chrome for Testing 151.0.7922.34, ANGLE Metal and Playwright 1.66.1. Run one browser at a time. Boston uses the normal advancing clock, clear weather and a 1280 × 800 viewport.
+- Run `node scripts/benchmark-roam.cjs 'http://127.0.0.1:18453/?weather=clear'` for A and port 18454 for B. A temporary copy added only `elapsedMs: values.reduce((total, ms) => total + ms, 0)` to the returned frame summary. FPS is 1,000 times the interval count divided by the recorded elapsed milliseconds. The benchmark’s p95 calculation is unchanged.
+- Each run starts a fresh headless browser, warms up for 5 s and samples each phase for 3.5 s. The process monitor checked before, between and after runs and once per second during them. All 360 in-run checks saw the benchmark browser and no competing Chrome, Chromium or Playwright process. No page errors or failed assets occurred.
+- One setup run was excluded before the series. The initial monitor counted the test browser’s two detached crash reporters as competing browsers. The corrected monitor excludes those helpers.

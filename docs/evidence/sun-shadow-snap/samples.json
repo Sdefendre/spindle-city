@@ -2162,5 +2162,898 @@
         "failedAssets": 0
       }
     ]
+  },
+  "soloRoam": {
+    "beforeCommit": "187ddb5c9d6832c79608cdf5f2759424a122e639",
+    "afterCommit": "388b4f2798e8790c571a1ed504fd7f7c640c233f",
+    "browser": "Google Chrome for Testing 151.0.7922.34",
+    "platform": "Apple M4, ANGLE Metal, headless",
+    "weather": "clear",
+    "benchmark": "scripts/benchmark-roam.cjs with elapsedMs added to frameSummary",
+    "sampling": "One fresh browser per run. Check for other browser and Playwright processes before, between, every second during, and after runs. Counts exclude the benchmark process tree and detached crash reporters.",
+    "primary": [
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1671.9,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3499.7,
+            "p50Ms": 6.9,
+            "p95Ms": 7.5,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 490,
+            "elapsedMs": 3500,
+            "p50Ms": 6.9,
+            "p95Ms": 7.2,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3499.7000000000007,
+            "p50Ms": 6.9,
+            "p95Ms": 7.3,
+            "longFrameFraction": 0,
+            "minimapPaints": 19
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "before",
+        "pair": 1,
+        "start": "2026-12-29T23:09:37+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1780.4,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3500,
+            "p50Ms": 6.9,
+            "p95Ms": 7.99,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 489,
+            "elapsedMs": 3499.7000000000007,
+            "p50Ms": 6.9,
+            "p95Ms": 7.8,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3499.7999999999993,
+            "p50Ms": 6.9,
+            "p95Ms": 7.7,
+            "longFrameFraction": 0,
+            "minimapPaints": 19
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "after",
+        "pair": 1,
+        "start": "2026-12-29T23:09:57+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1694.6,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3499.6000000000004,
+            "p50Ms": 6.9,
+            "p95Ms": 7.9,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 490,
+            "elapsedMs": 3499.7999999999993,
+            "p50Ms": 6.9,
+            "p95Ms": 7.7,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3500.100000000002,
+            "p50Ms": 6.9,
+            "p95Ms": 7.19,
+            "longFrameFraction": 0,
+            "minimapPaints": 19
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "after",
+        "pair": 2,
+        "start": "2026-12-29T23:10:17+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1722.3,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3499.699999999999,
+            "p50Ms": 6.9,
+            "p95Ms": 7.5,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 490,
+            "elapsedMs": 3500.4000000000015,
+            "p50Ms": 6.9,
+            "p95Ms": 7.5,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3499.4000000000015,
+            "p50Ms": 6.9,
+            "p95Ms": 7.1,
+            "longFrameFraction": 0,
+            "minimapPaints": 19
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "before",
+        "pair": 2,
+        "start": "2026-12-29T23:10:38+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1736.8,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3500,
+            "p50Ms": 6.9,
+            "p95Ms": 7.68,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 488,
+            "elapsedMs": 3500,
+            "p50Ms": 6.9,
+            "p95Ms": 7.9,
+            "longFrameFraction": 0.0041,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3499.899999999998,
+            "p50Ms": 6.9,
+            "p95Ms": 7.58,
+            "longFrameFraction": 0,
+            "minimapPaints": 20
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "before",
+        "pair": 3,
+        "start": "2026-12-29T23:10:58+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1833.1,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3500,
+            "p50Ms": 6.9,
+            "p95Ms": 7.58,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 491,
+            "elapsedMs": 3506.2000000000007,
+            "p50Ms": 6.9,
+            "p95Ms": 7.6,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3500.100000000002,
+            "p50Ms": 6.9,
+            "p95Ms": 7.28,
+            "longFrameFraction": 0,
+            "minimapPaints": 20
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "after",
+        "pair": 3,
+        "start": "2026-12-29T23:11:18+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1677.1,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3501.300000000001,
+            "p50Ms": 6.9,
+            "p95Ms": 7.58,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 490,
+            "elapsedMs": 3500.1000000000004,
+            "p50Ms": 6.9,
+            "p95Ms": 7.4,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3501.1000000000004,
+            "p50Ms": 6.9,
+            "p95Ms": 7.1,
+            "longFrameFraction": 0,
+            "minimapPaints": 19
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "after",
+        "pair": 4,
+        "start": "2026-12-29T23:11:38+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1699.8,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3500.0999999999995,
+            "p50Ms": 6.9,
+            "p95Ms": 7.58,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 490,
+            "elapsedMs": 3500.7000000000007,
+            "p50Ms": 6.9,
+            "p95Ms": 7.61,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3500,
+            "p50Ms": 6.9,
+            "p95Ms": 7.57,
+            "longFrameFraction": 0,
+            "minimapPaints": 19
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "before",
+        "pair": 4,
+        "start": "2026-12-29T23:11:59+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1689.5,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3499.5999999999995,
+            "p50Ms": 6.9,
+            "p95Ms": 7.5,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 490,
+            "elapsedMs": 3500.800000000001,
+            "p50Ms": 6.9,
+            "p95Ms": 7.65,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3500,
+            "p50Ms": 6.9,
+            "p95Ms": 7.1,
+            "longFrameFraction": 0,
+            "minimapPaints": 19
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "before",
+        "pair": 5,
+        "start": "2026-12-29T23:12:19+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1826.1,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3500.199999999999,
+            "p50Ms": 6.9,
+            "p95Ms": 7.78,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 490,
+            "elapsedMs": 3501.3999999999996,
+            "p50Ms": 6.9,
+            "p95Ms": 7.7,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3500,
+            "p50Ms": 6.9,
+            "p95Ms": 7.5,
+            "longFrameFraction": 0,
+            "minimapPaints": 20
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "after",
+        "pair": 5,
+        "start": "2026-12-29T23:12:39+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      }
+    ],
+    "reverse": [
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1681.7,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3500,
+            "p50Ms": 6.9,
+            "p95Ms": 7.6,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 490,
+            "elapsedMs": 3498.8999999999996,
+            "p50Ms": 6.9,
+            "p95Ms": 7.7,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3500,
+            "p50Ms": 6.9,
+            "p95Ms": 7,
+            "longFrameFraction": 0,
+            "minimapPaints": 19
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "after",
+        "pair": 1,
+        "start": "2026-12-29T23:13:25+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1764.4,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3499.8,
+            "p50Ms": 6.9,
+            "p95Ms": 7.7,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 490,
+            "elapsedMs": 3500,
+            "p50Ms": 6.9,
+            "p95Ms": 8.05,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3499.7000000000007,
+            "p50Ms": 6.9,
+            "p95Ms": 7.5,
+            "longFrameFraction": 0,
+            "minimapPaints": 19
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "before",
+        "pair": 1,
+        "start": "2026-12-29T23:13:45+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1720.8,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3499.999999999999,
+            "p50Ms": 6.9,
+            "p95Ms": 7.4,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 489,
+            "elapsedMs": 3500.0999999999985,
+            "p50Ms": 6.9,
+            "p95Ms": 7.8,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 505,
+            "elapsedMs": 3505.800000000001,
+            "p50Ms": 6.9,
+            "p95Ms": 7.5,
+            "longFrameFraction": 0,
+            "minimapPaints": 19
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "before",
+        "pair": 2,
+        "start": "2026-12-29T23:14:05+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1808.1,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3501.000000000001,
+            "p50Ms": 6.9,
+            "p95Ms": 7.48,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 489,
+            "elapsedMs": 3500.8999999999996,
+            "p50Ms": 6.9,
+            "p95Ms": 7.7,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3499.999999999998,
+            "p50Ms": 6.9,
+            "p95Ms": 7.5,
+            "longFrameFraction": 0,
+            "minimapPaints": 19
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "after",
+        "pair": 2,
+        "start": "2026-12-29T23:14:26+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1799.4,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3500.0999999999995,
+            "p50Ms": 6.9,
+            "p95Ms": 7.4,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 490,
+            "elapsedMs": 3507.8999999999996,
+            "p50Ms": 6.9,
+            "p95Ms": 7.25,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3499.9000000000015,
+            "p50Ms": 6.9,
+            "p95Ms": 7.4,
+            "longFrameFraction": 0,
+            "minimapPaints": 20
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "after",
+        "pair": 3,
+        "start": "2026-12-29T23:14:46+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1826.4,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3499.2000000000007,
+            "p50Ms": 6.9,
+            "p95Ms": 7.38,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 489,
+            "elapsedMs": 3499.800000000001,
+            "p50Ms": 6.9,
+            "p95Ms": 7.5,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3499.600000000002,
+            "p50Ms": 6.9,
+            "p95Ms": 7.8,
+            "longFrameFraction": 0,
+            "minimapPaints": 20
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "before",
+        "pair": 3,
+        "start": "2026-12-29T23:15:06+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1735.7,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3500.2999999999993,
+            "p50Ms": 6.9,
+            "p95Ms": 7.6,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 490,
+            "elapsedMs": 3499.199999999999,
+            "p50Ms": 6.9,
+            "p95Ms": 7.5,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3499.7000000000007,
+            "p50Ms": 6.9,
+            "p95Ms": 7.5,
+            "longFrameFraction": 0,
+            "minimapPaints": 19
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "before",
+        "pair": 4,
+        "start": "2026-12-29T23:15:27+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1824.2,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3500.000000000001,
+            "p50Ms": 6.9,
+            "p95Ms": 7.6,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 490,
+            "elapsedMs": 3500,
+            "p50Ms": 6.9,
+            "p95Ms": 7.6,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3499.499999999998,
+            "p50Ms": 6.9,
+            "p95Ms": 7.7,
+            "longFrameFraction": 0,
+            "minimapPaints": 20
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "after",
+        "pair": 4,
+        "start": "2026-12-29T23:15:47+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1802.1,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 503,
+            "elapsedMs": 3492.4000000000005,
+            "p50Ms": 6.9,
+            "p95Ms": 7.59,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 490,
+            "elapsedMs": 3500.0999999999985,
+            "p50Ms": 6.9,
+            "p95Ms": 7.66,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3500,
+            "p50Ms": 6.9,
+            "p95Ms": 7.5,
+            "longFrameFraction": 0,
+            "minimapPaints": 20
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "after",
+        "pair": 5,
+        "start": "2026-12-29T23:16:07+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      },
+      {
+        "city": "boston",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "warmupMs": 5000,
+        "sampleMs": 3500,
+        "startupMs": 1765.1,
+        "phases": {
+          "stationaryCockpit": {
+            "frames": 504,
+            "elapsedMs": 3500,
+            "p50Ms": 6.9,
+            "p95Ms": 7.88,
+            "longFrameFraction": 0,
+            "minimapPaints": 0
+          },
+          "forwardDriving": {
+            "frames": 489,
+            "elapsedMs": 3501.2999999999993,
+            "p50Ms": 6.9,
+            "p95Ms": 7.76,
+            "longFrameFraction": 0.002,
+            "minimapPaints": 0
+          },
+          "exterior": {
+            "frames": 504,
+            "elapsedMs": 3500.8999999999996,
+            "p50Ms": 6.9,
+            "p95Ms": 7,
+            "longFrameFraction": 0,
+            "minimapPaints": 19
+          }
+        },
+        "errors": 0,
+        "failedAssets": 0,
+        "revision": "before",
+        "pair": 5,
+        "start": "2026-12-29T23:16:28+00:00",
+        "processChecks": 18,
+        "checksWithOwnChrome": 18,
+        "externalMatches": 0
+      }
+    ]
   }
 }
