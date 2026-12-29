@@ -55,6 +55,19 @@ function expand(map,starts,coordinates,layers,digits){
  return map;
 }
 
+// Recreate the omitted vertices on the finished paths. Both coordinate
+// streams omit these points, so they never advance the shared cursor.
+function restoreClosedPaths(map,closedPaths){
+ for(const [name,flags] of closedPaths){
+  for(let i=0;i<flags.length;i++){
+   if(flags[i]!=='1')continue;
+   const path=map[name][i].p;
+   path.push(path[0].slice());
+  }
+ }
+ return map;
+}
+
 export function compactCityMap(source){
  const match=/^window\.((?:BOSTON|CITY|NEW_BEDFORD)_DATA)=([\s\S]+);\s*$/.exec(source);
  if(!match)throw Error('Expected a generated city map');
@@ -62,7 +75,7 @@ export function compactCityMap(source){
  const map=JSON.parse(json);
  const layers=pathLayers.filter(name=>name!=='upper'||Object.hasOwn(map,name));
  // Feature-to-feature jumps and within-feature steps have different ranges.
- const starts=[],encoded=[];
+ const starts=[],encoded=[],closedPaths=[];
  function write(out,value,prior){
   const scaled=Math.round(value*10);
   if(!Object.is(scaled/10,value)||Math.abs(scaled)>1e7)throw Error('Coordinate outside the map grid');
@@ -76,11 +89,19 @@ export function compactCityMap(source){
  // Group like records by their ordered keys. Keep a separate order column
  // so repeated metadata compresses well without reordering any features.
  for(const name of layers){
-  const ids=new Map(),shapes=[],order=[];
+  const ids=new Map(),shapes=[],order=[],closedRows=[];
   const road=name==='roads';
+  // Boston has only one closed polygon. Keep its existing compact asset.
+  const shortenPolygons=!road&&mapKey!=='BOSTON_DATA';
   for(const record of map[name]){
+   const path=record.p,first=path[0],last=path.at(-1);
+   const closed=shortenPolygons&&path.length>1&&first?.length===2&&last?.length===2&&
+    Object.is(first[0],last[0])&&Object.is(first[1],last[1]);
+   const count=closed?path.length-1:path.length;
+   if(shortenPolygons)closedRows.push(closed?'1':'0');
    let dx=0,dy=0;
-   for(const [i,point] of record.p.entries()){
+   for(let i=0;i<count;i++){
+    const point=path[i];
     if(point.length!==2)throw Error('Expected a 2D map path');
     const priorX=x,priorY=y,out=i?encoded:starts;
     // Road points often follow the preceding step. Store its signed error.
@@ -89,7 +110,7 @@ export function compactCityMap(source){
     y=write(out,point[1],y+(predict?dy:0));
     if(road){dx=x-priorX;dy=y-priorY;}
    }
-   record.p=record.p.length;
+   record.p=count;
    const keys=Object.keys(record),key=JSON.stringify(keys);
    if(!ids.has(key)){
     ids.set(key,shapes.length);
@@ -99,6 +120,7 @@ export function compactCityMap(source){
    order.push(id);
    for(const [k,values] of shapes[id])values.push(record[k]);
   }
+  if(closedRows.includes('1'))closedPaths.push([name,closedRows.join('')]);
   map[name]=[order,shapes];
  }
  if(map.trees)map.trees=map.trees.map(point=>{
@@ -107,5 +129,7 @@ export function compactCityMap(source){
   return point[2];
  });
  const args=[map,starts.join(''),encoded.join(''),layers,digits].map(v=>JSON.stringify(v)).join(',');
- return 'window.'+mapKey+'=('+expand.toString()+')('+args+');\n';
+ const expanded='('+expand.toString()+')('+args+')';
+ const decoded=closedPaths.length?'('+restoreClosedPaths.toString()+')('+expanded+','+JSON.stringify(closedPaths)+')':expanded;
+ return 'window.'+mapKey+'='+decoded+';\n';
 }
