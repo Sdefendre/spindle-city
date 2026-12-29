@@ -86,6 +86,37 @@ test('short recordings and early sound on any channel preserve the full clip',as
  }
 });
 
+test('automatic hellos shorten the guarded pause and keep mouth timing on the same audio',async t=>{
+ const {voice,engine,sources,requests}=setup(t);
+ const left=new Float32Array(450);
+ left.fill(.25,350,400);
+ const beforeQuick=new Float32Array(450),beforeNormal=new Float32Array(450);
+ beforeQuick[260]=.001;
+ beforeNormal[198]=.001;
+ const cases=[
+  ['hello',recordedBuffer(left),.3],
+  ['hello',recordedBuffer(left,beforeQuick),.2],
+  ['hello',recordedBuffer(left,beforeNormal),0],
+  ['hello',recordedBuffer(new Float32Array(300)),.2],
+  ['hello',recordedBuffer(new Float32Array(200)),0],
+  ['greeting',recordedBuffer(left),.2],
+  ['food',recordedBuffer(left),.2],
+ ];
+ for(const [i,[key,buffer,offset]] of cases.entries()){
+  engine.dialogue.context.decodeAudioData=async()=>buffer;
+  const phrase=voice.speak({i:0},'Hello',key);
+  requests[i].finish();
+  await phrase;
+  assert.equal(sources[i].offset,offset,key);
+  assert.equal(sources[i].buffer,buffer);
+  if(i===0){
+   assert.equal(voice.mouth,0);
+   engine.dialogue.context.currentTime+=.08;
+   assert.ok(voice.mouth>.9);
+  }
+ }
+});
+
 test('generated answers use the same cast and discard stale worker results',async t=>{
  const {voice,sources}=setup(t),old=globalThis.Worker;
  let worker;
