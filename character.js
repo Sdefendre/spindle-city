@@ -1,6 +1,27 @@
 import * as T from './vendor/three.module.js';
 import {roadOverlay} from './wet-reflections.js';
 const cache={};
+
+// Procedural avatars share these shapes. Placement and animation belong to each mesh.
+const capsuleGeometries=new Map(),cylinderGeometries=new Map();
+function sharedCapsuleGeometry(radius,height,radialSegments){
+ const key=`${radius},${height},${radialSegments}`;
+ let geometry=capsuleGeometries.get(key);
+ if(!geometry){
+  geometry=new T.CapsuleGeometry(radius,height,6,radialSegments);
+  capsuleGeometries.set(key,geometry);
+ }
+ return geometry;
+}
+function sharedCylinderGeometry(radiusTop,radiusBottom,height,radialSegments){
+ const key=`${radiusTop},${radiusBottom},${height},${radialSegments}`;
+ let geometry=cylinderGeometries.get(key);
+ if(!geometry){
+  geometry=new T.CylinderGeometry(radiusTop,radiusBottom,height,radialSegments);
+  cylinderGeometries.set(key,geometry);
+ }
+ return geometry;
+}
 function resources(){if(cache.ready)return cache;cache.ready=true;
 const cloth=document.createElement('canvas');cloth.width=cloth.height=256;let c=cloth.getContext('2d');c.fillStyle='#aaa';c.fillRect(0,0,256,256);for(let i=0;i<256;i+=2){c.fillStyle=i%4?'#b6b6b6':'#969696';c.fillRect(i,0,1,256);c.fillStyle='#8888';c.fillRect(0,i,256,1)}let bump=new T.CanvasTexture(cloth);bump.wrapS=bump.wrapT=T.RepeatWrapping;bump.repeat.set(3,3);
 const skinCanvas=document.createElement('canvas');skinCanvas.width=skinCanvas.height=128;const sc=skinCanvas.getContext('2d');sc.fillStyle='#a86a42';sc.fillRect(0,0,128,128);for(let i=0;i<340;i++){const v=(i*97)%128,w=(i*53)%128;sc.fillStyle=i%3?'rgba(76,38,20,.07)':'rgba(255,202,154,.055)';sc.fillRect(v,w,1+(i%3),1)}let skinBump=new T.CanvasTexture(skinCanvas);skinBump.wrapS=skinBump.wrapT=T.RepeatWrapping;skinBump.repeat.set(2,2);
@@ -16,12 +37,12 @@ function add(geo,mat,x,y,z,parent=body){let m=new T.Mesh(geo,mat);m.position.set
 // Each mesh scales the shared unit sphere in its own transform.
 const sphere=detail?(r.detailSphere??=new T.SphereGeometry(1,24,16)):(r.sphere??=new T.SphereGeometry(1,12,8));
 function ellipsoid(rx,ry,rz,mat,x,y,z,parent=body){let m=add(sphere,mat,x,y,z,parent);m.scale.set(rx,ry,rz);return m}
-function capsule(radius,len,mat,x,y,z,parent=body){return add(new T.CapsuleGeometry(radius,len,6,detail?16:8),mat,x,y,z,parent)}
-function tapered(a,b,len,mat,x,y,z,parent=body){return add(new T.CylinderGeometry(a,b,len,detail?12:8),mat,x,y,z,parent)}
-function bar(a,b,width,mat,parent=body){let p=new T.Vector3(...a),q=new T.Vector3(...b),d=q.clone().sub(p);let m=add(new T.CylinderGeometry(width,width,d.length(),8),mat,0,0,0,parent);m.position.copy(p.add(q).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return m}
+function capsule(radius,len,mat,x,y,z,parent=body){return add(sharedCapsuleGeometry(radius,len,detail?16:8),mat,x,y,z,parent)}
+function tapered(a,b,len,mat,x,y,z,parent=body){return add(sharedCylinderGeometry(a,b,len,detail?12:8),mat,x,y,z,parent)}
+function bar(a,b,width,mat,parent=body){let p=new T.Vector3(...a),q=new T.Vector3(...b),d=q.clone().sub(p);let m=add(sharedCylinderGeometry(width,width,d.length(),8),mat,0,0,0,parent);m.position.copy(p.add(q).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return m}
 // Tailored torso: waist, chest and sloped shoulders, rather than a cylinder.
 const profile=[[.87,.19],[.95,.22],[1.08,.25],[1.25,.285],[1.37,.30],[1.43,.255],[1.47,.16]];let torso=add(new T.LatheGeometry(profile.map(([y,x])=>new T.Vector2(x,y)),detail?40:24),jacket,0,0,0);torso.scale.z=.67;
-let hips=add(new T.CylinderGeometry(.21,.205,.18,24),pants,0,.86,0);hips.scale.z=.70;ellipsoid(.16,.29,.035,shirt,0,1.19,.164);
+let hips=add(sharedCylinderGeometry(.21,.205,.18,24),pants,0,.86,0);hips.scale.z=.70;ellipsoid(.16,.29,.035,shirt,0,1.19,.164);
 // Lower jacket overlap and rear yoke hide mechanical-looking hip and shoulder gaps.
 ellipsoid(.235,.075,.145,jacket,0,.92,-.015);
 for(let side of [-1,1]){bar([side*.105,.94,.171],[side*.14,1.38,.171],.016,r.seam);let collar=add(new T.BoxGeometry(.10,.15,.018),jacket,side*.11,1.42,.157);collar.rotation.z=side*.45;if(detail){let pocket=add(new T.BoxGeometry(.12,.15,.018),jacket,side*.18,1.07,.153);pocket.rotation.z=-side*.12;bar([side*.12,1.15,.174],[side*.23,1.12,.16],.004,r.seam);bar([side*.20,.96,-.12],[side*.24,1.33,-.15],.003,r.seam)}}
