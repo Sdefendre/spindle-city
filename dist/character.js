@@ -13,7 +13,9 @@ const option=(name,fallback)=>variant?.[name]??fallback;
 const tint=(base,color)=>{if(!color)return base;const material=base.clone();material.color.set(color);return material};
 const jacket=tint(r.tan,option('jacket',null)),pants=tint(r.tan,option('pants',null)),shirt=tint(r.white,option('shirt',null)),shoes=tint(r.white,option('shoes',null)),sole=tint(r.sole,option('sole',null)),skin=tint(r.skin,option('skin',null)),hair=tint(r.hair,option('hair',null)),beard=tint(r.beard,option('beard',null)),accent=tint(r.gold,option('accent',null));
 function add(geo,mat,x,y,z,parent=body){let m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
-function ellipsoid(rx,ry,rz,mat,x,y,z,parent=body){let m=add(new T.SphereGeometry(1,detail?24:12,detail?16:8),mat,x,y,z,parent);m.scale.set(rx,ry,rz);return m}
+// Each mesh scales the shared unit sphere in its own transform.
+const sphere=detail?(r.detailSphere??=new T.SphereGeometry(1,24,16)):(r.sphere??=new T.SphereGeometry(1,12,8));
+function ellipsoid(rx,ry,rz,mat,x,y,z,parent=body){let m=add(sphere,mat,x,y,z,parent);m.scale.set(rx,ry,rz);return m}
 function capsule(radius,len,mat,x,y,z,parent=body){return add(new T.CapsuleGeometry(radius,len,6,detail?16:8),mat,x,y,z,parent)}
 function tapered(a,b,len,mat,x,y,z,parent=body){return add(new T.CylinderGeometry(a,b,len,detail?12:8),mat,x,y,z,parent)}
 function bar(a,b,width,mat,parent=body){let p=new T.Vector3(...a),q=new T.Vector3(...b),d=q.clone().sub(p);let m=add(new T.CylinderGeometry(width,width,d.length(),8),mat,0,0,0,parent);m.position.copy(p.add(q).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return m}
