@@ -102,7 +102,7 @@ const crowd=createPedestrians(scene,Geo,rand);crowd.update(0,0,player);
 function warmTexture(map,cutout){if(!started&&(isMobile||(cutout&&renderer.shadowMap.enabled)))renderer.initTexture(map)}
 const updateWalkers=walkerPool(scene,isMobile,warmTexture,config.id);
 const pedestrianPhysics=createPedestrianPhysics(scene,Geo,{mobile:isMobile});
-const wallDistance=createWallProbe(city.wallMeshes),target=new Vector3(),desired=new Vector3(),direction=new Vector3();
+const wallDistance=createWallProbe(city.wallMeshes,{baked:true}),target=new Vector3(),desired=new Vector3(),direction=new Vector3();
 function save(){try{localStorage.setItem(KEY,JSON.stringify({found:[...found]}))}catch{}}
 function refresh(){const n=found.size,total=places.length;$('count').textContent=n+' / '+total;$('progressBar').style.width=n/Math.max(1,total)*100+'%';renderDiscoveries($('placeList'),config,places,found)}refresh();
 function toast(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),4500)}

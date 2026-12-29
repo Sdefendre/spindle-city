@@ -90,15 +90,65 @@ function kickSpring(s,spec,severity,dir){
  s.v=clamp(s.v+peak*dir,-cap,cap);
 }
 
-// Architecture is static. Reuse the last obstruction only while both ends
-// of the chase ray are unchanged; moving or orbiting still probes every frame.
-export function createWallProbe(walls){
+const WALL_CELL=64,WALL_PAD=.001;
+function wallCells(left,top,right,bottom){
+ const cells=[left,top,right,bottom].map(value=>Math.floor(value/WALL_CELL));
+ if(!cells.every(Number.isSafeInteger))return null;
+ const [x0,z0,x1,z1]=cells;
+ return (x1-x0+1)*(z1-z0+1)<=256?cells:null;
+}
+
+// Baked architecture already has world-space bounding spheres. Index their
+// padded XZ projections, including any overhang across the source tile.
+function indexBakedWalls(walls){
+ const grid=new Map(),fallback=[];
+ for(const [i,wall] of walls.entries()){
+  const sphere=wall.geometry?.boundingSphere;
+  const bounds=sphere&&sphere.radius>=0?wallCells(
+   sphere.center.x-sphere.radius-WALL_PAD,sphere.center.z-sphere.radius-WALL_PAD,
+   sphere.center.x+sphere.radius+WALL_PAD,sphere.center.z+sphere.radius+WALL_PAD
+  ):null;
+  if(!bounds){fallback.push(i);continue}
+  const [x0,z0,x1,z1]=bounds;
+  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
+   const key=x+','+z;
+   const cell=grid.get(key);
+   if(cell)cell.push(i);
+   else grid.set(key,[i]);
+  }
+ }
+ const ids=new Set(),selected=[];
+ return ({origin,direction},length)=>{
+  const directionLength=direction.lengthSq();
+  if(!Number.isFinite(length)||length<0||!Number.isFinite(origin.y)||
+   !(Math.abs(directionLength-1)<1e-6))return walls;
+  const reach=length/Math.sqrt(directionLength);
+  const x=origin.x+direction.x*reach,z=origin.z+direction.z*reach;
+  const bounds=wallCells(Math.min(origin.x,x),Math.min(origin.z,z),Math.max(origin.x,x),Math.max(origin.z,z));
+  if(!bounds)return walls;
+  const [x0,z0,x1,z1]=bounds;
+  ids.clear();
+  for(const id of fallback)ids.add(id);
+  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
+   const cell=grid.get(x+','+z);
+   if(cell)for(const id of cell)ids.add(id);
+  }
+  selected.length=0;
+  for(const id of [...ids].sort((a,b)=>a-b))selected.push(walls[id]);
+  return selected;
+ };
+}
+
+// Reuse the last obstruction while the segment is unchanged. Only callers
+// with static, world-space geometry opt into the spatial filter.
+export function createWallProbe(walls,{baked=false}={}){
  const ray=new T.Raycaster(),hits=[];
+ const nearby=baked?indexBakedWalls(walls):null;
  let distance=Infinity,probed=false;
  return (origin,direction,length)=>{
   if(probed&&ray.far===length&&ray.ray.origin.equals(origin)&&ray.ray.direction.equals(direction))return distance;
   ray.set(origin,direction);ray.far=length;probed=true;
-  hits.length=0;ray.intersectObjects(walls,false,hits);
+  hits.length=0;ray.intersectObjects(nearby?nearby(ray.ray,length):walls,false,hits);
   distance=hits[0]?.distance??Infinity;
   return distance;
  };

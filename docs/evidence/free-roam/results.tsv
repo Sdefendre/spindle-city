@@ -83,3 +83,4 @@ compact-new-bedford-map	cab041f	New Bedford cold controls at 1.5 Mbps ms	5219–
 first-repeat-game-cache	cab041f	Boston first repeat controls after HTTP cache clear with 1.5 Mbps JS transfer ms	2599,2599	506,504	keep	cache-only shell copy prevents one network bundle request; ordinary first repeat samples overlapped
 authored-voice-onset	80cdf2a	Boston desktop Talk prompt to Avery signal above 0.01 ms	366–367	165–166	keep	cold typed reply 361–362 to 152–160 ms; all 432 recorded prefixes below guard at 44.1 and 48 kHz
 three-startup-imports	2135bbc	Pages game bundle gzip bytes	373828	343919	keep	Boston cold controls at 1.5 Mbps desktop 4097–4559 to 3911–3928 ms; touch 4023–4108 to 3845–3869 ms
+camera-wall-cells	406c638	Boston CPU ms per 2020 camera rays	307.8–313.5	258.1–258.3	keep	1680632 to 17958 mesh raycast calls; 7432 exact results across three cities

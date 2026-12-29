@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DirectionalLight,PerspectiveCamera,Scene,Vector3,Object3D} from '../dist/vendor/three.module.js';
+import {BoxGeometry,DirectionalLight,Mesh,MeshBasicMaterial,Object3D,PerspectiveCamera,Scene,Vector3} from '../dist/vendor/three.module.js';
 import {makePresentation} from '../dist/presentation.js';
 import {createDriveFeel,bindView,createWallProbe} from '../dist/drive-feel.js';
 import {loadSettings,renderOptions} from '../dist/settings-core.js';
@@ -15,6 +15,47 @@ test('static camera wall probe reuses only an identical segment, including misse
  assert.equal(distance(origin,dir,6),4);assert.equal(queries,2);
  origin.x=1;distance(origin,dir,6);assert.equal(queries,3);
  dir.set(1,0,0);distance(origin,dir,6);assert.equal(queries,4);
+});
+
+test('baked camera bounds preserve the nearest hit, overhangs and exact segment endpoints',()=>{
+ const material=new MeshBasicMaterial();
+ const wall=(x,y,z)=>{
+  const geometry=new BoxGeometry(8,6,2).translate(x,y,z);
+  geometry.computeBoundingSphere();
+  const mesh=new Mesh(geometry,material);
+  mesh.matrixAutoUpdate=false;
+  return mesh;
+ };
+ const near=wall(63,2,0),far=wall(63,2,90),negative=wall(-64,2,0),roof=wall(63,15,-15);
+ const walls=[far,near,negative,roof];
+ const full=createWallProbe(walls),indexed=createWallProbe(walls,{baked:true});
+ let visits=0;
+ far.raycast=function(...args){visits++;return Mesh.prototype.raycast.apply(this,args)};
+ assert.equal(indexed(new Vector3(65,2,-5),new Vector3(0,0,1),4),4);
+ assert.equal(visits,0,'a remote batch does not receive the short ray');
+ for(const [x,y,z,dx,dy,dz,length] of [
+  [65,2,-5,0,0,1,3.999],[65,2,-5,0,0,1,4],
+  [65,2,-5,0,0,1,130],[-63,2,-5,0,0,1,8],
+  [62,2,-17,3,0,17,20],[63,2,-15,0,1,0,10],
+  [63,12,-5,0,0,1,8],[65,2,-5,0,0,1,Infinity],
+ ]){
+  const start=new Vector3(x,y,z),direction=new Vector3(dx,dy,dz).normalize();
+  assert.equal(indexed(start,direction,length),full(start,direction,length));
+ }
+ const start=new Vector3(65,2,-5);
+ for(const [direction,length] of [[new Vector3(0,0,2),8],[new Vector3(1,0,1).normalize(),2048]]){
+  assert.equal(indexed(start,direction,length),full(start,direction,length));
+ }
+});
+
+test('baked camera bounds keep custom rays without a geometry sphere',()=>{
+ const wall=new Object3D();let queries=0;
+ wall.raycast=(ray,hits)=>{queries++;hits.push({distance:3})};
+ const indexed=createWallProbe([wall],{baked:true});
+ const start=new Vector3(),direction=new Vector3(0,0,1);
+ assert.equal(indexed(start,direction,7),3);
+ assert.equal(indexed(start,direction,7),3);
+ assert.equal(queries,1);
 });
 
 test('tier changes update the same camera and bypass all post draws on mobile and off',t=>{
