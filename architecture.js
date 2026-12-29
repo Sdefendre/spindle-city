@@ -4,13 +4,28 @@ import {shopMaterial,fasciaPanel} from './shopfronts.js';
 import * as T from './vendor/three.module.js';
 const S=1/1.5;
 
-function batchNormals(positions){
+function sphereAt(positions,x,y,z){
+ let radiusSq=0;
+ for(let i=0;i<positions.length;i+=3){
+  const dx=x-positions[i],dy=y-positions[i+1],dz=z-positions[i+2];
+  radiusSq=Math.max(radiusSq,dx*dx+dy*dy+dz*dz);
+ }
+ return new T.Sphere(new T.Vector3(x,y,z),Math.sqrt(radiusSq));
+}
+
+// Gather the bounds while the same packed positions are in use for normals.
+function finishBatch(geometry,positions){
  const normals=new Float32Array(positions.length);
  const round=Math.fround;
+ let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
  for(let i=0;i<positions.length;i+=9){
+  const px=positions[i],py=positions[i+1],pz=positions[i+2];
   const bx=positions[i+3],by=positions[i+4],bz=positions[i+5];
-  const cx=positions[i+6]-bx,cy=positions[i+7]-by,cz=positions[i+8]-bz;
-  const ax=positions[i]-bx,ay=positions[i+1]-by,az=positions[i+2]-bz;
+  const qx=positions[i+6],qy=positions[i+7],qz=positions[i+8];
+  minX=Math.min(minX,px,bx,qx);minY=Math.min(minY,py,by,qy);minZ=Math.min(minZ,pz,bz,qz);
+  maxX=Math.max(maxX,px,bx,qx);maxY=Math.max(maxY,py,by,qy);maxZ=Math.max(maxZ,pz,bz,qz);
+  const cx=qx-bx,cy=qy-by,cz=qz-bz;
+  const ax=px-bx,ay=py-by,az=pz-bz;
   // Round the cross product as Three does when storing it before normalization.
   const x=round(cy*az-cz*ay),y=round(cz*ax-cx*az),z=round(cx*ay-cy*ax);
   const scale=1/(Math.sqrt(x*x+y*y+z*z)||1);
@@ -18,7 +33,8 @@ function batchNormals(positions){
   normals[i+1]=normals[i+4]=normals[i+7]=y*scale;
   normals[i+2]=normals[i+5]=normals[i+8]=z*scale;
  }
- return new T.BufferAttribute(normals,3);
+ geometry.setAttribute('normal',new T.BufferAttribute(normals,3));
+ geometry.boundingSphere=sphereAt(positions,(minX+maxX)*.5,(minY+maxY)*.5,(minZ+maxZ)*.5);
 }
 
 function makeRoofTexture(renderer){
@@ -611,8 +627,7 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
   g.setAttribute('position',position);
   g.setAttribute('uv',new T.Float32BufferAttribute(out.uv,2));
   g.setAttribute('color',new T.Float32BufferAttribute(out.c,3));
-  g.setAttribute('normal',batchNormals(position.array));
-  g.computeBoundingSphere();
+  finishBatch(g,position.array);
   let m=new T.Mesh(g,mat[out.type]);
   // The batch vertices are already in world coordinates.
   m.matrixAutoUpdate=false;
