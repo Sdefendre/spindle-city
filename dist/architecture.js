@@ -107,12 +107,14 @@ function makeSidingTexture(renderer){
 }
 
 export function addArchitecture(scene,renderer,geo=window.Geo,sites=null,tex=surfaceTextures(renderer)){
- const Geo=geo;
- const brick=tex('brick-color.jpg'),normal=tex('brick-normal.jpg',false),concrete=tex('concrete-color.jpg'),sidewalkNorm=tex('sidewalk-normal.jpg',false);
+ const Geo=geo,openCity=Boolean(Geo.data.upper);
+ // OpenCities batches use their own façades, plus the shared stone, glass and roof.
+ const brick=openCity?null:tex('brick-color.jpg'),normal=openCity?null:tex('brick-normal.jpg',false);
+ const concrete=tex('concrete-color.jpg'),sidewalkNorm=tex('sidewalk-normal.jpg',false);
  const stores=tex('storefronts.jpg');
  const roofTex=makeRoofTexture(renderer);
- const graniteTex=makeGraniteTexture(renderer);
- const sidingTex=makeSidingTexture(renderer);
+ const graniteTex=openCity?null:makeGraniteTexture(renderer);
+ const sidingTex=openCity?null:makeSidingTexture(renderer);
 
  // World-space architectural weathering: kills brick/siding repetition, adds sidewalk-level
  // splash/grime darkening and subtle masonry roughness variation.
@@ -222,14 +224,14 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  }
 
  const mat={
-  brick:addWeathering(new T.MeshStandardMaterial({map:brick,normalMap:normal,normalScale:new T.Vector2(.65,.65),color:'#dfd7cf',vertexColors:true,roughness:.92,side:T.DoubleSide}),.26,.18,false),
-  granite:addWeathering(new T.MeshStandardMaterial({map:graniteTex,bumpMap:graniteTex,bumpScale:.08,color:'#eae6dc',vertexColors:true,roughness:.91,side:T.DoubleSide}),.26,.16,false),
+  brick:openCity?null:addWeathering(new T.MeshStandardMaterial({map:brick,normalMap:normal,normalScale:new T.Vector2(.65,.65),color:'#dfd7cf',vertexColors:true,roughness:.92,side:T.DoubleSide}),.26,.18,false),
+  granite:openCity?null:addWeathering(new T.MeshStandardMaterial({map:graniteTex,bumpMap:graniteTex,bumpScale:.08,color:'#eae6dc',vertexColors:true,roughness:.91,side:T.DoubleSide}),.26,.16,false),
   stone:addWeathering(new T.MeshStandardMaterial({map:concrete,normalMap:sidewalkNorm,normalScale:new T.Vector2(.28,.28),color:'#ebe8e1',vertexColors:true,roughness:.91,side:T.DoubleSide}),.22,.15,true),
-  trim:addWeathering(new T.MeshStandardMaterial({map:concrete,bumpMap:concrete,bumpScale:.032,color:'#eceae3',vertexColors:true,roughness:.87,side:T.DoubleSide}),.16,.11,true),
+  trim:openCity?null:addWeathering(new T.MeshStandardMaterial({map:concrete,bumpMap:concrete,bumpScale:.032,color:'#eceae3',vertexColors:true,roughness:.87,side:T.DoubleSide}),.16,.11,true),
   glass:makeGlassMaterial(),
-  lettering:shopMaterial(),
+  lettering:openCity?null:shopMaterial(),
   roof:addWeathering(new T.MeshStandardMaterial({map:roofTex,bumpMap:roofTex,bumpScale:.06,color:'#d8d8d4',vertexColors:true,roughness:.93,side:T.DoubleSide}),.08,.18,false),
-  siding:addWeathering(new T.MeshStandardMaterial({map:sidingTex,bumpMap:sidingTex,bumpScale:.035,vertexColors:true,color:'#ecebe6',roughness:.84,side:T.DoubleSide}),.20,.14,false),
+  siding:openCity?null:addWeathering(new T.MeshStandardMaterial({map:sidingTex,bumpMap:sidingTex,bumpScale:.035,vertexColors:true,color:'#ecebe6',roughness:.84,side:T.DoubleSide}),.20,.14,false),
  };
 
  const batches=new Map(),wallMeshes=[],special=[];let count=0;
@@ -331,7 +333,7 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  const edgeYaw=e=>Math.atan2(-e.dz,e.dx);
  const isFallRiver=window.activeCity?.id!=='new-bedford';
 
- if(Geo.data.upper){
+ if(openCity){
   addOpenCity(Geo.data,{mat,b,edges,pt,tri,quad,wall,cap,landmarkBox,landmarkColumn,planeWindow});
   count=Geo.buildings.length;
  }else for(let index=0;index<Geo.buildings.length;index++){
