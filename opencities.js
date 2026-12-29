@@ -67,7 +67,7 @@ function stateHouse(x,z,{landmarkBox,landmarkColumn,tri,stone}){
 
 // Build in the same spatial batches as the rest of the city. Raised sections
 // contribute to the silhouette but are absent from the ground collision grid.
-export function addOpenCity(data,{mat,b,edges,pt,tri,quad,wall,cap,landmarkBox,landmarkColumn,planeWindow}){
+export function addOpenCity(data,{mat,b,edges,pt,tri,quad,wall,cap,writeTriangle,landmarkBox,landmarkColumn,planeWindow}){
  mat.masonry=facade(false,mat.glass);mat.tower=facade(true,mat.glass);
  const color=value=>new T.Color(value);
  const tint=['#bb7661','#d8bdb0','#ce9c89','#e0c8ab','#d5c7bb','#b37f6e'].map(color);
@@ -143,14 +143,15 @@ export function addOpenCity(data,{mat,b,edges,pt,tri,quad,wall,cap,landmarkBox,l
    if(storefront){
     wall(stone,e,0,bottom,trim);
     const bays=Math.max(1,Math.round(e.len/4.8));
+    const windows=b(key,'glass');
     for(let i=0;i<bays;i++){
      const a=e.len*i/bays+.25,z=e.len*(i+1)/bays-.25;
-     const v=[pt(e,a,.32,.09),pt(e,z,.32,.09),pt(e,z,3.1,.09),pt(e,a,3.1,.09)];
+     const lowerStart=pt(e,a,.32,.09),lowerEnd=pt(e,z,.32,.09);
+     const upperEnd=pt(e,z,3.1,.09),upperStart=pt(e,a,3.1,.09);
      const u0=(index+i)%2+.01,v0=(index%4<2?0:1)+.01;
-     const uv=[[-u0,-v0],[-u0-.98,-v0],[-u0-.98,-v0-.98],[-u0,-v0-.98]];
-     const windows=b(key,'glass');
-     tri(windows,v[0],v[1],v[2],glass,uv.slice(0,3));
-     tri(windows,v[0],v[2],v[3],glass,[uv[0],uv[2],uv[3]]);
+     const u1=-u0-.98,v1=-v0-.98;
+     writeTriangle(windows,lowerStart,lowerEnd,upperEnd,glass,-u0,-v0,u1,-v0,u1,v1);
+     writeTriangle(windows,lowerStart,upperEnd,upperStart,glass,-u0,-v0,u1,v1,-u0,v1);
     }
     if(index%3===0)quad(stone,pt(e,0,3.4,.1),pt(e,e.len,3.4,.1),pt(e,e.len,2.9,1),pt(e,0,2.9,1),slate);
    }

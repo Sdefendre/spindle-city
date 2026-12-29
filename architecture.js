@@ -334,7 +334,7 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  const isFallRiver=window.activeCity?.id!=='new-bedford';
 
  if(openCity){
-  addOpenCity(Geo.data,{mat,b,edges,pt,tri,quad,wall,cap,landmarkBox,landmarkColumn,planeWindow});
+  addOpenCity(Geo.data,{mat,b,edges,pt,tri,quad,wall,cap,writeTriangle,landmarkBox,landmarkColumn,planeWindow});
   count=Geo.buildings.length;
  }else for(let index=0;index<Geo.buildings.length;index++){
   const src=Geo.buildings[index];if(src.type==='ship'||src.box.r<0||src.box.b<0||src.box.x>Geo.W||src.box.y>Geo.H)continue;
