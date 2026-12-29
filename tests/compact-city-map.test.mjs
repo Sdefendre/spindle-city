@@ -81,6 +81,27 @@ test('interleaved map shapes preserve field order, empty layers and scaled trees
  assert.throws(pack,/grid/);
 });
 
+test('omitted closing points retain order and independent vertices across coordinate streams',()=>{
+ const map={
+  roads:[{p:[[4.5,3],[4.1,3.2],[4.5,3]]}],
+  buildings:[
+   {p:[[-.1,7.2],[3.3,7.2],[3.3,7.2],[-.1,7.2],[-.1,7.2]],detail:true},
+   {p:[]},
+   {p:[[4,2],[1.5,2],[3.7,2.5]]},
+  ],
+  upper:[{p:[[6.3,1.1],[6.3,1.1]]}],
+  areas:[{p:[[.3,.7],[1.1,4],[.3,.7]]}],water:[{p:[[0,4]]}],trees:[[1.1,4,2.27],[.9,4.5,1.4]],
+ };
+ const pack=()=>compactCityMap('window.CITY_DATA='+JSON.stringify(map)+';');
+ const window={};
+ runInNewContext(pack(),{window},{timeout:5000});
+ assert.equal(JSON.stringify(window.CITY_DATA),JSON.stringify(map));
+ const ring=window.CITY_DATA.buildings[0].p;
+ assert.notStrictEqual(ring[0],ring.at(-1));
+ map.areas[0].p[2].push(4);
+ assert.throws(pack,/2D map path/);
+});
+
 test('early city preparation and local boot reuse the selected map and geography',async()=>{
  const requests=[],indexed=[];
  const globals={createGeography:data=>{indexed.push(data);return {data}}};
