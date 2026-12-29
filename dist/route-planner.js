@@ -2,9 +2,33 @@
 // Distances use the same map coordinates as Geo and preserve OSM one-way tags.
 const graphs=new WeakMap(),pointKey=p=>`${Math.round(p[0]*10)},${Math.round(p[1]*10)}`;
 function roadDirections(r){return r.oneway==='-1'?[false,true]:r.oneway==='yes'||r.oneway==='1'||r.oneway==='true'?[true,false]:[true,true]}
-export function roadGraph(Geo){if(graphs.has(Geo))return graphs.get(Geo);const graph=new Map();
- const vertex=p=>{const key=pointKey(p);if(!graph.has(key))graph.set(key,{key,index:graph.size,x:p[0],y:p[1],edges:[]});return graph.get(key)};
- for(const road of Geo.roads){if(!road.drive||road.p.length<2)continue;const [forward,back]=roadDirections(road);for(let i=1;i<road.p.length;i++){const a=vertex(road.p[i-1]),b=vertex(road.p[i]),distance=Math.hypot(a.x-b.x,a.y-b.y);if(!distance)continue;if(forward)a.edges.push({from:a,to:b,cost:distance,road});if(back)b.edges.push({from:b,to:a,cost:distance,road})}}graphs.set(Geo,graph);return graph}
+export function roadGraph(Geo){
+ if(graphs.has(Geo))return graphs.get(Geo);
+ const graph=new Map();
+ const vertex=p=>{
+  const key=pointKey(p),existing=graph.get(key);
+  if(existing)return existing;
+  const node={key,index:graph.size,x:p[0],y:p[1],edges:[]};
+  graph.set(key,node);
+  return node;
+ };
+ for(const road of Geo.roads){
+  const points=road.p;
+  if(!road.drive||points.length<2)continue;
+  const [forward,back]=roadDirections(road);
+  let from=vertex(points[0]);
+  for(let i=1;i<points.length;i++){
+   const to=vertex(points[i]),cost=Math.hypot(from.x-to.x,from.y-to.y);
+   if(cost){
+    if(forward)from.edges.push({from,to,cost,road});
+    if(back)to.edges.push({from:to,to:from,cost,road});
+   }
+   from=to;
+  }
+ }
+ graphs.set(Geo,graph);
+ return graph;
+}
 
 // Only inspect segments on candidate paths. Most city edges are never traversed
 // during a trip, and checking every building and water crossing up front is costly.
