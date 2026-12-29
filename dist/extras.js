@@ -11,9 +11,11 @@ import {solarCycle} from './sky.js';
 import {planRoadRoute} from './route-planner.js';
 import {setText} from './hud.js';
 import {navOverlays} from './driving-view.js';
+import {BufferGeometry,Color,CylinderGeometry,DoubleSide,Float32BufferAttribute,Group,MaxEquation,
+ Mesh,MeshBasicMaterial,RingGeometry,ShaderMaterial,SpotLight,Vector3} from './vendor/three.module.js';
 
 export function initExtras(g){
- const {Geo,scene,sun,T,toast,S,places}=g,$=id=>document.getElementById(id);
+ const {Geo,scene,sun,toast,S,places}=g,$=id=>document.getElementById(id);
  const KEY='spindle-clock-v1:'+g.config.id,LEGACY_KEY='spindle-extras-v1:'+g.config.id;
  // Default to crisp afternoon New England coastal sunlight (15:15) for sculpted shadows & bright granite.
  let st={hour:15.25};
@@ -41,20 +43,20 @@ export function initExtras(g){
  // ---- Upgrade Taunton River / Mount Hope Bay water mesh with animated coastal water shader
  const waterUniforms={
   uTime:{value:0},uRain:{value:0},
-  uSunDir:{value:new T.Vector3(-0.5,0.6,-0.6).normalize()},
-  uSunColor:{value:new T.Color('#fff2d6')},
-  uSkyColor:{value:new T.Color('#8ab8df')},
-  uHorizonColor:{value:new T.Color('#d2e1ec')},
-  uFogColor:{value:new T.Color('#b8cad8')},
+  uSunDir:{value:new Vector3(-0.5,0.6,-0.6).normalize()},
+  uSunColor:{value:new Color('#fff2d6')},
+  uSkyColor:{value:new Color('#8ab8df')},
+  uHorizonColor:{value:new Color('#d2e1ec')},
+  uFogColor:{value:new Color('#b8cad8')},
   uFogNear:{value:220},
   uFogFar:{value:980},
   uDay:{value:1},
  };
 
  function upgradeCoastalWater(){
-  const waterMat=new T.ShaderMaterial({
+  const waterMat=new ShaderMaterial({
    uniforms:waterUniforms,
-   side:T.DoubleSide,
+   side:DoubleSide,
    transparent:false,
    depthWrite:true,
    vertexShader:`
@@ -171,27 +173,27 @@ export function initExtras(g){
  const hemiLights=scene.children.filter(o=>o.isHemisphereLight);
  const ambLights=scene.children.filter(o=>o.isAmbientLight).map(o=>({o,base:o.intensity}));
  const base={
-  mist:new T.Color('#99a9b6'),
-  moon:new T.Color('#93b7ef'),
-  daySun:new T.Color('#fff5e4'),
-  goldenSun:new T.Color('#ffa052'),
-  daySky:new T.Color('#b6d8f8'),
-  goldenSky:new T.Color('#ecc298'),
-  nightSky:new T.Color('#50638c'),
-  dayGround:new T.Color('#6a6357'),
-  nightGround:new T.Color('#101520'),
-  dayFog:new T.Color('#b9cde0'),
-  goldenFog:new T.Color('#d8bea4'),
-  nightFog:new T.Color('#202f4a'),
-  dayHorizon:new T.Color('#dce8f2'),
-  goldenHorizon:new T.Color('#f0c8a0'),
+  mist:new Color('#99a9b6'),
+  moon:new Color('#93b7ef'),
+  daySun:new Color('#fff5e4'),
+  goldenSun:new Color('#ffa052'),
+  daySky:new Color('#b6d8f8'),
+  goldenSky:new Color('#ecc298'),
+  nightSky:new Color('#50638c'),
+  dayGround:new Color('#6a6357'),
+  nightGround:new Color('#101520'),
+  dayFog:new Color('#b9cde0'),
+  goldenFog:new Color('#d8bea4'),
+  nightFog:new Color('#202f4a'),
+  dayHorizon:new Color('#dce8f2'),
+  goldenHorizon:new Color('#f0c8a0'),
  };
- const solar={},tmpSunDir=new T.Vector3();
- const tmpHorizon=new T.Color();
- const tmpSkyRefl=new T.Color();
+ const solar={},tmpSunDir=new Vector3();
+ const tmpHorizon=new Color();
+ const tmpSkyRefl=new Color();
 
  // Soft-feathered automotive headlight beam at night
- const lamp=new T.SpotLight('#fff2d8',0,56,.46,.68,1.75);lamp.castShadow=false;scene.add(lamp,lamp.target);
+ const lamp=new SpotLight('#fff2d8',0,56,.46,.68,1.75);lamp.castShadow=false;scene.add(lamp,lamp.target);
 
  const override=new URLSearchParams(location.search).get('weather'),rain=makeRain(scene);
  const umbrellas=makeUmbrellas(scene,g.city.camera,g.crowd.pedestrians);
@@ -289,14 +291,14 @@ export function initExtras(g){
 
  // ---- GPS: one free-roam target, one road route, and one optional waypoint
  let target=null,route=null,routeTimer=0,gpsIndex=-1,waypoint=null;
- const ribbon=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({color:'#c4f678',opacity:.6,...roadOverlay,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
+ const ribbon=new Mesh(new BufferGeometry(),new MeshBasicMaterial({color:'#c4f678',opacity:.6,...roadOverlay,side:DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
  ribbon.frustumCulled=false;ribbon.renderOrder=2;scene.add(ribbon);
  function drawRoute(){
   const pts=route?route.points:[],pos=[];
   for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,nx=-dy/len*.7,ny=dx/len*.7;
    const q=[[a.x+nx,a.y+ny],[a.x-nx,a.y-ny],[b.x+nx,b.y+ny],[b.x-nx,b.y-ny]].map(p=>[p[0]*S,.17+gy(p[0]*S,p[1]*S),p[1]*S]);
    pos.push(...q[0],...q[1],...q[2],...q[1],...q[3],...q[2])}
-  ribbon.geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));ribbon.visible=pos.length>0;
+  ribbon.geometry.setAttribute('position',new Float32BufferAttribute(pos,3));ribbon.visible=pos.length>0;
  }
  function setTarget(point,label){
   const clear=$('waypointClear');if(clear)clear.hidden=!waypoint;
@@ -308,12 +310,12 @@ export function initExtras(g){
   route=planRoadRoute(Geo,g.player,target);drawRoute();
  }
 
- const pin=new T.Group();
+ const pin=new Group();
  // Keep the waypoint legible. MAX replaces wet samples with positive
  // marker alpha without lowering dry samples at multisampled edges.
- const marker={...roadOverlay,blendEquationAlpha:T.MaxEquation,side:T.DoubleSide,fog:false};
- const pinMat=new T.MeshBasicMaterial({color:'#b58cff',opacity:.48,...marker});
- const pinShaft=new T.Mesh(new T.CylinderGeometry(.48,.48,24,16,1,true),pinMat),pinRing=new T.Mesh(new T.RingGeometry(.7,1.12,24),new T.MeshBasicMaterial({color:'#e5d6ff',opacity:.8,...marker}));
+ const marker={...roadOverlay,blendEquationAlpha:MaxEquation,side:DoubleSide,fog:false};
+ const pinMat=new MeshBasicMaterial({color:'#b58cff',opacity:.48,...marker});
+ const pinShaft=new Mesh(new CylinderGeometry(.48,.48,24,16,1,true),pinMat),pinRing=new Mesh(new RingGeometry(.7,1.12,24),new MeshBasicMaterial({color:'#e5d6ff',opacity:.8,...marker}));
  pinShaft.position.y=12;pinRing.rotation.x=-Math.PI/2;pinRing.position.y=.18;pin.add(pinShaft,pinRing);pin.visible=false;pin.renderOrder=3;scene.add(pin);
  function snapWaypoint(p){
   const road=Geo.nearestRoad(p.x,p.y,true);

@@ -82,3 +82,4 @@ compact-fall-river-map	cab041f	Fall River cold controls at 1.5 Mbps ms	6562–65
 compact-new-bedford-map	cab041f	New Bedford cold controls at 1.5 Mbps ms	5219–5230	4027–4029	keep	433627 to 219752 gzip bytes with identical decoded data; audible hello 5955–5980 to 4782–4805 ms
 first-repeat-game-cache	cab041f	Boston first repeat controls after HTTP cache clear with 1.5 Mbps JS transfer ms	2599,2599	506,504	keep	cache-only shell copy prevents one network bundle request; ordinary first repeat samples overlapped
 authored-voice-onset	80cdf2a	Boston desktop Talk prompt to Avery signal above 0.01 ms	366–367	165–166	keep	cold typed reply 361–362 to 152–160 ms; all 432 recorded prefixes below guard at 44.1 and 48 kHz
+three-startup-imports	2135bbc	Pages game bundle gzip bytes	373828	343919	keep	Boston cold controls at 1.5 Mbps desktop 4097–4559 to 3911–3928 ms; touch 4023–4108 to 3845–3869 ms
