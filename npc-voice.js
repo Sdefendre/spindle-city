@@ -17,17 +17,24 @@ function fetchClip(id,key,priority,signal){
  return fetch(url,{priority,signal}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
 }
 
-function authoredOffset(buffer){
- // The recorded lines have a quiet lead-in. Keep the remaining pause and
- // leave a replacement clip alone if any channel has early audible content.
- const seconds=.2,quietPeak=.00056;
- const length=Math.ceil(seconds*buffer.sampleRate);
- if(buffer.length<=length)return 0;
+function authoredOffset(buffer,approach){
+ // Automatic hellos can use a shorter pause. Retain the normal pause for
+ // other lines and guard the entire skipped prefix on every channel.
+ const quietPeak=.00056,normal=.2,quick=.3;
+ const standard=Math.ceil(normal*buffer.sampleRate),extended=Math.ceil(quick*buffer.sampleRate);
+ if(buffer.length<=standard)return 0;
+ let quiet=approach&&buffer.length>extended?extended:standard;
  for(let channel=0;channel<buffer.numberOfChannels;channel++){
   const samples=buffer.getChannelData(channel);
-  for(let i=0;i<length;i++)if(Math.abs(samples[i])>=quietPeak)return 0;
+  for(let i=0;i<quiet;i++){
+   if(Math.abs(samples[i])>=quietPeak){
+    if(i<standard)return 0;
+    quiet=i;
+    break;
+   }
+  }
  }
- return seconds;
+ return approach&&quiet>=extended?quick:normal;
 }
 
 // Short authored lines are pre-rendered by Kokoro. Only custom answers need
@@ -56,13 +63,13 @@ export function makeVoice(engine){
    playing.stop();playing.disconnect();playing=null;
   }
  }
- function play(id,buffer,authored=false){
+ function play(id,buffer,key){
   const bus=engine.dialogue;
   if(turn!==id||!bus||engine.muted||!engine.mix.master)return;
   const source=bus.context.createBufferSource();
   source.buffer=buffer;source.connect(bus);
   source.onended=()=>{source.disconnect();if(playing===source)playing=null};
-  const offset=authored?authoredOffset(buffer):0;
+  const offset=key?authoredOffset(buffer,key==='hello'):0;
   lineStart=bus.context.currentTime-offset;
   source.start(0,offset);playing=source;
  }
@@ -131,7 +138,7 @@ export function makeVoice(engine){
    if(!bytes)bytes=await fetchClip(person.i,key,'high',signal);
    if(!bytes||signal.aborted)return;
    const buffer=await bus.context.decodeAudioData(bytes);
-   play(id,buffer,true);
+   play(id,buffer,key);
   }catch{/* A missing recording or canceled turn still has captions. */}
   finally{if(turn===id)request=null}
  }
