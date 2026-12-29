@@ -90,51 +90,36 @@ function kickSpring(s,spec,severity,dir){
  s.v=clamp(s.v+peak*dir,-cap,cap);
 }
 
-const WALL_CELL=64,WALL_PAD=.001;
-function wallCells(left,top,right,bottom){
- const cells=[left,top,right,bottom].map(value=>Math.floor(value/WALL_CELL));
- if(!cells.every(Number.isSafeInteger))return null;
- const [x0,z0,x1,z1]=cells;
- return (x1-x0+1)*(z1-z0+1)<=256?cells:null;
-}
+const WALL_PAD=.001;
 
-// Baked architecture already has world-space bounding spheres. Index their
-// padded XZ projections, including any overhang across the source tile.
-function indexBakedWalls(walls){
- const grid=new Map(),fallback=[];
- for(const [i,wall] of walls.entries()){
-  const sphere=wall.geometry?.boundingSphere;
-  const bounds=sphere&&sphere.radius>=0?wallCells(
-   sphere.center.x-sphere.radius-WALL_PAD,sphere.center.z-sphere.radius-WALL_PAD,
-   sphere.center.x+sphere.radius+WALL_PAD,sphere.center.z+sphere.radius+WALL_PAD
-  ):null;
-  if(!bounds){fallback.push(i);continue}
-  const [x0,z0,x1,z1]=bounds;
-  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
-   const key=x+','+z;
-   const cell=grid.get(key);
-   if(cell)cell.push(i);
-   else grid.set(key,[i]);
-  }
+// Baked architecture has world-space bounding spheres. Project those bounds
+// onto XZ so the exact raycaster only sees batches along the camera segment.
+function filterBakedWalls(walls){
+ const bounds=new Float64Array(walls.length*4),selected=[];
+ for(let i=0,j=0;i<walls.length;i++,j+=4){
+  const sphere=walls[i].geometry?.boundingSphere;
+  const x=sphere?.center?.x,z=sphere?.center?.z,radius=sphere?.radius;
+  const bounded=Number.isFinite(x)&&Number.isFinite(z)&&Number.isFinite(radius)&&radius>=0;
+  const margin=bounded?radius+WALL_PAD:Infinity;
+  bounds[j]=(bounded?x:0)-margin;
+  bounds[j+1]=(bounded?z:0)-margin;
+  bounds[j+2]=(bounded?x:0)+margin;
+  bounds[j+3]=(bounded?z:0)+margin;
  }
- const ids=new Set(),selected=[];
  return ({origin,direction},length)=>{
   const directionLength=direction.lengthSq();
   if(!Number.isFinite(length)||length<0||!Number.isFinite(origin.y)||
    !(Math.abs(directionLength-1)<1e-6))return walls;
   const reach=length/Math.sqrt(directionLength);
   const x=origin.x+direction.x*reach,z=origin.z+direction.z*reach;
-  const bounds=wallCells(Math.min(origin.x,x),Math.min(origin.z,z),Math.max(origin.x,x),Math.max(origin.z,z));
-  if(!bounds)return walls;
-  const [x0,z0,x1,z1]=bounds;
-  ids.clear();
-  for(const id of fallback)ids.add(id);
-  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
-   const cell=grid.get(x+','+z);
-   if(cell)for(const id of cell)ids.add(id);
-  }
+  if(!Number.isFinite(x)||!Number.isFinite(z))return walls;
+  const left=Math.min(origin.x,x),right=Math.max(origin.x,x);
+  const top=Math.min(origin.z,z),bottom=Math.max(origin.z,z);
   selected.length=0;
-  for(const id of [...ids].sort((a,b)=>a-b))selected.push(walls[id]);
+  for(let i=0,j=0;i<walls.length;i++,j+=4){
+   if(right<bounds[j]||bottom<bounds[j+1]||left>bounds[j+2]||top>bounds[j+3])continue;
+   selected.push(walls[i]);
+  }
   return selected;
  };
 }
@@ -143,7 +128,7 @@ function indexBakedWalls(walls){
 // with static, world-space geometry opt into the spatial filter.
 export function createWallProbe(walls,{baked=false}={}){
  const ray=new T.Raycaster(),hits=[];
- const nearby=baked?indexBakedWalls(walls):null;
+ const nearby=baked?filterBakedWalls(walls):null;
  let distance=Infinity,probed=false;
  return (origin,direction,length)=>{
   if(probed&&ray.far===length&&ray.ray.origin.equals(origin)&&ray.ray.direction.equals(direction))return distance;
