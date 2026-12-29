@@ -318,11 +318,13 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  }
 
  function cap(out,p,y,color){
-  let ps=p.map(v=>new T.Vector2(...v));
-  for(let f of T.ShapeUtils.triangulateShape(ps,[])){
-   const pts=f.map(i=>[ps[i].x,y,ps[i].y]);
-   const uv=f.map(i=>[ps[i].x/6,ps[i].y/6]);
-   tri(out,pts[0],pts[1],pts[2],color,uv);
+  const points=p.map(point=>new T.Vector2(...point));
+  const {r,g,b:blue}=color;
+  for(const face of T.ShapeUtils.triangulateShape(points,[])){
+   const a=points[face[0]],b=points[face[1]],c=points[face[2]];
+   out.p.push(a.x,y,a.y,b.x,y,b.y,c.x,y,c.y);
+   out.c.push(r,g,blue,r,g,blue,r,g,blue);
+   out.uv.push(a.x/6,a.y/6,b.x/6,b.y/6,c.x/6,c.y/6);
   }
  }
 
