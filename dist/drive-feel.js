@@ -92,13 +92,40 @@ function kickSpring(s,spec,severity,dir){
 
 // Architecture is static. Reuse the last obstruction only while both ends
 // of the chase ray are unchanged; moving or orbiting still probes every frame.
-export function createWallProbe(walls){
- const ray=new T.Raycaster(),hits=[];
+export function createWallProbe(walls,{staticParent}={}){
+ const ray=new T.Raycaster(),hits=[],nearby=[];
+ const identity=new T.Matrix4();
+ const boxes=staticParent&&walls.every(wall=>wall.parent===staticParent&&
+  wall.matrixAutoUpdate===false&&wall.matrix.equals(identity)&&wall.geometry?.boundingBox)
+  ?walls.map(wall=>wall.geometry.boundingBox):null;
  let distance=Infinity,probed=false;
  return (origin,direction,length)=>{
-  if(probed&&ray.far===length&&ray.ray.origin.equals(origin)&&ray.ray.direction.equals(direction))return distance;
-  ray.set(origin,direction);ray.far=length;probed=true;
-  hits.length=0;ray.intersectObjects(walls,false,hits);
+  const worldSpace=boxes&&staticParent.matrixWorld.equals(identity);
+  const cacheable=!boxes||worldSpace;
+  if(cacheable&&probed&&ray.far===length&&ray.ray.origin.equals(origin)&&ray.ray.direction.equals(direction))return distance;
+  ray.set(origin,direction);ray.far=length;probed=cacheable;
+  let candidates=walls;
+  if(worldSpace&&length>=0&&Number.isFinite(length)){
+   const unit=direction.length();
+   const endX=origin.x+direction.x*(length/unit),endY=origin.y+direction.y*(length/unit),
+    endZ=origin.z+direction.z*(length/unit);
+   const extent=Math.max(Math.abs(origin.x),Math.abs(origin.y),Math.abs(origin.z),
+    Math.abs(endX),Math.abs(endY),Math.abs(endZ));
+   if(Math.abs(unit-1)<=1e-7&&Number.isFinite(extent)){
+    // Three normalizes the local ray. Pad the finite segment for rounding at contacting faces.
+    const pad=1e-6+32*Number.EPSILON*extent;
+    const x0=Math.min(origin.x,endX)-pad,x1=Math.max(origin.x,endX)+pad;
+    const y0=Math.min(origin.y,endY)-pad,y1=Math.max(origin.y,endY)+pad;
+    const z0=Math.min(origin.z,endZ)-pad,z1=Math.max(origin.z,endZ)+pad;
+    nearby.length=0;
+    for(let i=0;i<boxes.length;i++){
+     const {min,max}=boxes[i];
+     if(max.x>=x0&&min.x<=x1&&max.z>=z0&&min.z<=z1&&max.y>=y0&&min.y<=y1)nearby.push(walls[i]);
+    }
+    candidates=nearby;
+   }
+  }
+  hits.length=0;ray.intersectObjects(candidates,false,hits);
   distance=hits[0]?.distance??Infinity;
   return distance;
  };

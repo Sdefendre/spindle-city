@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DirectionalLight,PerspectiveCamera,Scene,Vector3,Object3D} from '../dist/vendor/three.module.js';
+import {BoxGeometry,DirectionalLight,Mesh,PerspectiveCamera,Scene,Vector3,Object3D} from '../dist/vendor/three.module.js';
 import {makePresentation} from '../dist/presentation.js';
 import {createDriveFeel,bindView,createWallProbe} from '../dist/drive-feel.js';
 import {loadSettings,renderOptions} from '../dist/settings-core.js';
@@ -15,6 +15,37 @@ test('static camera wall probe reuses only an identical segment, including misse
  assert.equal(distance(origin,dir,6),4);assert.equal(queries,2);
  origin.x=1;distance(origin,dir,6);assert.equal(queries,3);
  dir.set(1,0,0);distance(origin,dir,6);assert.equal(queries,4);
+});
+
+test('static wall bounds preserve ray hits at the segment end and after a parent moves',()=>{
+ const parent=new Object3D(),geometry=new BoxGeometry(2,2,2);
+ geometry.computeBoundingBox();
+ const near=new Mesh(geometry),distant=new Mesh(geometry);
+ for(const [wall,z] of [[near,5],[distant,15]]){
+  // Bake the position into each geometry, as the architecture builder does.
+  wall.geometry=geometry.clone().translate(0,0,z);
+  wall.matrixAutoUpdate=false;
+  parent.add(wall);
+ }
+ parent.updateMatrixWorld(true);
+ const origin=new Vector3(1,0,0),direction=new Vector3(0,0,1);
+ const walls=[distant,near],probe=createWallProbe(walls);
+ const distance=createWallProbe(walls,{staticParent:parent});
+ const raycast=distant.raycast;
+ let distantQueries=0;
+ distant.raycast=function(...args){distantQueries++;return raycast.apply(this,args)};
+ assert.equal(distance(origin,direction,3.99),Infinity);
+ assert.equal(distance(origin,direction,4),4);
+ assert.equal(distantQueries,0);
+ assert.equal(distance(origin,direction,14),probe(origin,direction,14));
+ origin.x=3;
+ assert.equal(distance(origin,direction,4),Infinity);
+ parent.position.x=3;
+ parent.updateMatrixWorld();
+ assert.equal(distance(origin,direction,4),4);
+ parent.position.x=0;
+ parent.updateMatrixWorld();
+ assert.equal(distance(origin,direction,4),Infinity);
 });
 
 test('tier changes update the same camera and bypass all post draws on mobile and off',t=>{
