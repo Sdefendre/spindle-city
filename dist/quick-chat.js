@@ -17,8 +17,11 @@ const examples={
  joke:['tell me a joke','say something funny','make me laugh','got a joke'],
 };
 const common=new Set('a about an and are can do for how i is it me of please the this to what where who you your'.split(' '));
+function questionWords(text){
+ return String(text).toLowerCase().replace(/[’']s\b/g,' is').replace(/[’']m\b/g,' am').match(/[a-z0-9]+/g)||[];
+}
 function features(text){
- const words=String(text).toLowerCase().replace(/[’']s\b/g,' is').replace(/[’']m\b/g,' am').match(/[a-z0-9]+/g)||[];
+ const words=questionWords(text);
  if(words.length>2&&['hello','hi','hey'].includes(words[0]))words.shift();
  const v=new Map();
  for(const word of words){
@@ -30,7 +33,7 @@ function features(text){
  for(let i=1;i<words.length;i++)v.set(words[i-1]+' '+words[i],.42);
  return v;
 }
-const samples=Object.entries(examples).flatMap(([key,phrases])=>phrases.map(p=>({key,v:features(p)})));
+const samples=Object.entries(examples).flatMap(([key,phrases])=>phrases.map(phrase=>({key,phrase,v:features(phrase)})));
 const counts=new Map();
 for(const {v} of samples)for(const term of v.keys())counts.set(term,(counts.get(term)||0)+1);
 function normalize(v){
@@ -43,9 +46,9 @@ function normalize(v){
  return v;
 }
 for(const {v} of samples)normalize(v);
-function classify(question){
+function classify(question,minScore){
  const query=normalize(features(question));
- let best=.34,intent='unsure';
+ let best=minScore,intent='unsure';
  for(const {key,v} of samples){
   let score=0;
   for(const [term,n] of v)score+=n*(query.get(term)||0);
@@ -55,8 +58,12 @@ function classify(question){
 }
 
 // Use the same authored line as the MP3, including the city-specific names.
-export function quickReply({story,local},question,history=[]){
- let key=classify(question);
+export function quickReply({story,local},question,history=[],preview=false){
+ let key=classify(question,preview ? .54 : .34);
+ if(preview){
+  const prefix=questionWords(question).join(' ');
+  if(key==='unsure'||samples.some(sample=>sample.key!==key&&sample.phrase.startsWith(prefix)))return {key:null,text:''};
+ }
  const line=k=>story.extras[k]??story.topics[k]??story[k];
  if(history.slice(-3).some(t=>t.role==='assistant'&&t.content===line(key))){
   key=key==='unsure'?'hobby':'unsure';

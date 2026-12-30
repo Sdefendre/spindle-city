@@ -298,6 +298,47 @@ test('alternate locals load only the selected audible line',async t=>{
  assert.equal(sources.length,2);
 });
 
+test('one completed typed reply can be reused after the greeting request finishes',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const {voice,requests,sources}=setup(t);
+ const greeting=voice.speak({i:1},'Good day','greeting');
+ voice.prepareReply(1,'food');
+ t.mock.timers.tick(150);
+ assert.equal(requests.length,1);
+ requests[0].finish();await greeting;
+ assert.equal(requests.length,2);
+ assert.match(requests[1].url.href,/01\/food.mp3$/);
+ assert.equal(requests[1].priority,'low');
+ voice.prepareReply(1,'food');
+ assert.equal(requests.length,2);
+ requests[1].finish();await new Promise(setImmediate);
+ voice.stop({keepReply:true});
+ await voice.speak({i:1},'Coffee','food');
+ assert.equal(requests.length,2);
+ assert.equal(sources.length,2);
+});
+
+test('changed typing cancels its hint and submitting a pending hint keeps the high priority path',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const {voice,requests,sources}=setup(t);
+ voice.prepareReply(1,'name-boston');
+ t.mock.timers.tick(150);
+ voice.prepareReply(1,'food');
+ assert.equal(requests[0].signal.aborted,true);
+ t.mock.timers.tick(150);
+ const answer=voice.speak({i:1},'Coffee','food');
+ assert.equal(requests[1].signal.aborted,true);
+ assert.equal(requests[2].priority,'high');
+ assert.equal(requests[2].url.href,requests[1].url.href);
+ requests[0].finish();requests[1].finish();requests[2].finish();
+ await answer;
+ assert.equal(sources.length,1);
+ voice.prepareReply(1,'drive');
+ voice.stop();
+ t.mock.timers.tick(150);
+ assert.equal(requests.length,3);
+});
+
 test('opening and leaving a conversation cancels unspoken alternate lines',async t=>{
  for(const key of ['greeting','returnHello'])await t.test(key,async sub=>{
   const {voice,requests,sources}=setup(sub);

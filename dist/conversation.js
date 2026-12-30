@@ -66,23 +66,32 @@ export function initConversation({config,places,player,voice,onOpen,onClose,onLi
   if(!dialog.open)return;
   token++;clearTimeout(timer);dialog.close();onClose();local=null;history=[];
  }
+ const clipKey=key=>key==='name'?'name-'+cityKey(config):key;
+ input.oninput=()=>{
+  if(!local)return;
+  const key=getStatus().canEnable&&input.value.trim()
+   ?quickReply(story,input.value,history,true).key:null;
+  voice.prepareReply(local.i,key&&key!=='unsure'?clipKey(key):null);
+ };
  form.onsubmit=async e=>{
   e.preventDefault();
   const question=input.value.trim();if(!question||waiting)return;
-  const mine=++token;voice.stop();
+  const mine=++token,useAI=getStatus().ready&&voice.readyForChat;
+  voice.stop({keepReply:!useAI});
   input.value='';
   let line;
   // Keep spoken quick replies available throughout a download or if a
   // browser can't run the optional large models.
-  if(getStatus().ready&&voice.readyForChat){
+  if(useAI){
    waiting=true;refresh();
    try{line=await ask(local,question,history)}catch{/* use quick reply */}
    if(mine!==token)return;
   }
   const reply=line?{text:line}:quickReply(story,question,history);
-  const key=reply.key==='name'?'name-'+cityKey(config):reply.key;
+  const key=clipKey(reply.key);
   history.push({role:'user',content:question});
   say(reply.text,key);
+  voice.prepareReply(local.i,null);
   waiting=false;refresh();input.focus();
  };
  enable.onclick=async()=>{const loading=enableAI();voice.enable();refresh();await loading;refresh()};
