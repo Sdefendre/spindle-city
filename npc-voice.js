@@ -18,14 +18,13 @@ function fetchClip(id,key,priority,signal){
 }
 
 function authoredOffset(buffer,approach){
- // Check the skipped prefix on every channel. Keep the existing automatic
- // hello pause. For other recordings, retain 25 ms before the first signal
- // whenever skipping more than the normal pause.
+ // Check every channel and retain 25 ms of lead-in for additional skips.
+ // Keep the existing automatic hello offset when it already qualified.
  const quietPeak=.00056,normal=.2,quick=.3,rate=buffer.sampleRate;
- const standard=Math.ceil(normal*rate),extended=Math.ceil(quick*rate);
+ const standard=Math.ceil(normal*rate),previousCap=Math.ceil(quick*rate);
  if(buffer.length<=standard)return 0;
- const leadIn=Math.ceil(.025*rate);
- let quiet=buffer.length>extended?Math.min(buffer.length,extended+(approach?0:leadIn)):standard;
+ const cap=Math.floor(.5*rate),leadIn=Math.ceil(.025*rate);
+ let quiet=buffer.length>previousCap?Math.min(buffer.length,cap+leadIn):standard;
  for(let channel=0;channel<buffer.numberOfChannels;channel++){
   const samples=buffer.getChannelData(channel);
   for(let i=0;i<quiet;i++){
@@ -36,8 +35,8 @@ function authoredOffset(buffer,approach){
    }
   }
  }
- if(approach)return quiet>=extended?quick:normal;
- return Math.max(normal,Math.min(quick,(quiet-leadIn)/rate));
+ const minimum=approach&&quiet>=previousCap?quick:normal;
+ return Math.max(minimum,Math.min(cap,quiet-leadIn)/rate);
 }
 
 // Short authored lines are pre-rendered by Kokoro. Only custom answers need
