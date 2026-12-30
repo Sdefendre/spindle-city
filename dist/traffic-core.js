@@ -12,14 +12,14 @@ export const stopOffset=5.2*1.5+1.45,exitOffset=5;
 // Map units, not metres. Arms point out of the junction, including on one-way streets.
 export function network(Geo){
  if(cache.has(Geo))return cache.get(Geo);
- const edges=[],junctions=[],crossings=new Map(),arms=new Map();
+ const graph=roadGraph(Geo),edges=[],junctions=[],crossings=new Map(),arms=new Map();
  const add=(a,b,road,incoming)=>{
   if(!arms.has(a))arms.set(a,new Map());
   const list=arms.get(a);
   if(!list.has(b))list.set(b,{road,angle:Math.atan2(b.x-a.x,b.y-a.y)});
   if(incoming)list.get(b).incoming=incoming;
  };
- for(const a of roadGraph(Geo).values())for(const e of a.edges){
+ for(const a of graph.values())for(const e of a.edges){
   if(/motorway|service/.test(e.road.type))continue;
   e.dx=(e.to.x-a.x)/e.cost;e.dy=(e.to.y-a.y)/e.cost;edges.push(e);
   add(a,e.to,e.road);add(e.to,a,e.road,e);
@@ -61,16 +61,32 @@ export function network(Geo){
    if(arm.incoming)arm.incoming.axis=arm.axis;
   }
  }
- // Propagate one-way sinks back through shape points once per map. Keep
- // the graph intact for player routes, crossings and legal U-turns.
- let changed;
- do{
-  changed=false;
-  for(const e of edges)if(!e.deadEnd&&!e.to.edges.some(usable)){
-   e.deadEnd=true;changed=true;
-  }
- }while(changed);
+ pruneSinks(edges,graph.size);
  const result={edges:edges.filter(usable),junctions,crossings};cache.set(Geo,result);return result;
+}
+
+// Walk backward from sinks through ambient traffic edges. Keep the shared
+// graph intact for player routes, signals and legal U-turns.
+function pruneSinks(edges,nodeCount){
+ const firstIncoming=new Int32Array(nodeCount).fill(-1),nextIncoming=new Int32Array(edges.length);
+ const exits=new Uint32Array(nodeCount),sinks=[];
+ for(let i=0;i<edges.length;i++){
+  const edge=edges[i];
+  if(!usable(edge))continue;
+  const from=edge.from.index,to=edge.to.index;
+  exits[from]++;
+  nextIncoming[i]=firstIncoming[to];
+  firstIncoming[to]=i;
+ }
+ for(let i=0;i<nodeCount;i++)if(!exits[i]&&firstIncoming[i]!==-1)sinks.push(i);
+ while(sinks.length){
+  const sink=sinks.pop();
+  for(let i=firstIncoming[sink];i!==-1;i=nextIncoming[i]){
+   const edge=edges[i],from=edge.from.index;
+   edge.deadEnd=true;
+   if(--exits[from]===0)sinks.push(from);
+  }
+ }
 }
 
 export function chooseExit(edge,roll){

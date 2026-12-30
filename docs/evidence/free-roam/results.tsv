@@ -97,3 +97,4 @@ roof-cap-writes	c02fa6c	median Boston architecture build CPU ms	96.10 desktop, 9
 automatic-hello-onset	154805b	Avery fresh desktop Talk prompt to first audible sample ms	166–167	65–66	keep	11 of 24 make the 300 ms quiet guard at 44.1 and 48 kHz; identical playback suffixes and files; typed replies use the same offset
 boston-road-ids	187ddb5	Boston map gzip bytes and median controls-ready ms at 1.5 Mbps	242617 bytes; 3880 desktop, 3794 touch	237253 bytes; 3845 desktop, 3764 touch	keep	2858 exact road IDs; game and other maps byte-identical; Storrow and raw fallback verified
 hidden-walker-matrices	a49f508	Median ms for 600 frozen Boston scene matrix passes	74.15 desktop, 72.05 touch	45.40 desktop, 43.30 touch	keep	16 hidden walker branches; matching visible matrices and world pixels
+traffic-sink-queue	37dd6a1	Median Chrome Boston traffic prune and filter ms	8.05	0.70	keep	Exact traffic graph and spawn order across Boston, Fall River and New Bedford
