@@ -18,14 +18,18 @@ function setup(t){
  // Model states match npc-brain: idle, downloading, then idle again on failure.
  const model={text:'Quick chat ready',canEnable:true};
  let finish,downloads=0;
- const voice={muted:false,canEnableSpeech:true,readyForChat:true,status:()=>'',stop(){},enable(){this.canEnableSpeech=false}};
+ const hints=[],lines=[];
+ const voice={muted:false,canEnableSpeech:true,readyForChat:true,status:()=>'',stop(){},enable(){this.canEnableSpeech=false},
+  prepareReply(id,key){hints.push([id,key])}};
  const chat=initConversation({config:{id:'boston',name:'Boston'},places:[],player:{x:0,y:0},voice,
-  onOpen(){},onClose(){},onLine(){},ask(){},getStatus:()=>model,
+  onOpen(){},onClose(){},onLine(person,text,key){lines.push(key)},ask(){},getStatus:()=>model,
   enableAI(){downloads++;model.canEnable=false;return new Promise(resolve=>finish=()=>{model.canEnable=true;resolve()})}});
  t.after(()=>{chat.close();if(previous)globalThis.document=previous;else delete globalThis.document});
  chat.open({id:1});
  const press=name=>chat.pad({pressed:{[name]:true}});
- return {chat,press,choices:parts['.choices'].children,enable:parts['.enable'],walk:parts['.walk'],
+ return {chat,press,choices:parts['.choices'].children,enable:parts['.enable'],walk:parts['.walk'],hints,lines,
+  type(value){parts.input.value=value;parts.input.oninput()},
+  submit(){return parts.form.onsubmit({preventDefault(){}})},
   get focused(){return focused},get downloads(){return downloads},fail:()=>finish()};
 }
 
@@ -39,6 +43,16 @@ test('a second confirm after enabling AI does not walk away from the resident',t
  assert.equal(s.chat.active,true);
  assert.equal(s.focused,s.choices[0]);
  assert.equal(s.downloads,1);
+});
+
+test('typing previews a single unambiguous quick reply and submission stays authoritative',async t=>{
+ const s=setup(t);
+ s.type('Where should I');
+ s.type('Where can I find coffee?');
+ assert.deepEqual(s.hints,[[1,null],[1,'food']]);
+ await s.submit();
+ assert.deepEqual(s.lines,['greeting','food']);
+ assert.deepEqual(s.hints.at(-1),[1,null]);
 });
 
 test('walk away stays selected when a failed download restores the AI button',async t=>{

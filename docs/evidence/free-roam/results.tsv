@@ -104,3 +104,4 @@ static-architecture-matrices	0f0ad43	Median Boston High cockpit whole-scene matr
 camera-wall-bounds	55a4f5f	Median Boston High CPU microseconds per obstruction ray	223.2 desktop, 225.7 touch	160.3 desktop, 161.6 touch	keep	8331 exact browser ray results including camera contacts recorded during play
 footprint-corners	8ad1a8e	Boston, Fall River and New Bedford map gzip bytes	237253, 282884, 200721	234115, 272960, 193890	keep	Lossless coordinate predictor with separate fourth-corner stream and exact raw fallback
 authored-offset	33bfc38	Samira typed food reply to first observed audio ms desktop, touch	180.5, 181	56.5, 64.5	keep	134 earlier clips out of 432; exact retained PCM at 44.1 and 48 kHz; legacy starts preserved
+reply-prefetch	f36f01b	Samira paced typed food reply at 1.5 Mbps ms desktop, touch	263, 264.5	64.5, 57	keep	One completed matching clip reused; canceled hints fall back to high priority

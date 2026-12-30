@@ -43,7 +43,7 @@ function authoredOffset(buffer,approach){
 // the speech worker. Reuse the game's unlocked audio context on touch devices.
 export function makeVoice(engine){
  let worker,loading=false,ready=false,failed=false,percent=0,deadline;
- let turn=0,lineStart=0,playing=null,request=null,reply=null,first=opening,alternate;
+ let turn=0,lineStart=0,playing=null,request=null,reply=null,first=opening,alternate,replyHint;
  opening=null;
  function prepareHello(id){
   if(first?.id===id||alternate?.id===id)return;
@@ -54,9 +54,30 @@ export function makeVoice(engine){
    hint.bytes=bytes;hint.controller=null;
   });
  }
- function stop(){
+ function clearReplyHint(){
+  if(!replyHint)return;
+  clearTimeout(replyHint.timer);
+  replyHint.controller?.abort();
+  replyHint=null;
+ }
+ function warmReply(){
+  const hint=replyHint;
+  // Let the opening line finish downloading before warming a typed reply.
+  if(!hint||hint.timer||hint.controller||request||engine.muted||!engine.mix.master)return;
+  hint.controller=new AbortController();
+  fetchClip(hint.id,hint.key,'low',hint.controller.signal).then(bytes=>{hint.bytes=bytes});
+ }
+ function prepareReply(id,key){
+  if(replyHint?.id===id&&replyHint.key===key)return;
+  clearReplyHint();
+  if(!key||engine.muted||!engine.mix.master||!engine.dialogue||(first?.id===id&&first.clips.has(key)))return;
+  const hint=replyHint={id,key,bytes:null,timer:null,controller:null};
+  hint.timer=setTimeout(()=>{hint.timer=null;warmReply()},150);
+ }
+ function stop({keepReply=false}={}){
   turn++;
   request?.abort();request=null;reply=null;
+  if(!keepReply)clearReplyHint();
   // Active speech takes priority over a speculative download. Completed
   // approach hellos can still be reused without going back to the network.
   if(alternate?.controller){alternate.controller.abort();alternate=null}
@@ -89,6 +110,7 @@ export function makeVoice(engine){
  }
  function enable(){
   if(worker||engine.muted||!engine.mix.master)return;
+  clearReplyHint();
   failed=false;loading=true;percent=0;
   try{
    worker=new Worker(new URL('./npc-speech-worker.js',import.meta.url),{type:'module'});
@@ -113,6 +135,7 @@ export function makeVoice(engine){
   }catch{fail()}
  }
  async function speak(person,text,key){
+  const warmed=replyHint?.id===person.i&&replyHint.key===key?replyHint.bytes:null;
   stop();
   const id=turn,bus=engine.dialogue;
   if(!bus||engine.muted||!engine.mix.master||!text)return;
@@ -127,7 +150,7 @@ export function makeVoice(engine){
   request=new AbortController();
   try{
    const signal=request.signal;
-   let bytes;
+   let bytes=warmed?.slice(0);
    // The opening resident already has a warm reply bank. Elsewhere, request
    // only the spoken line so unused topics cannot contend with the greeting.
    // decodeAudioData detaches its input, so copy clips held in memory.
@@ -142,14 +165,14 @@ export function makeVoice(engine){
    const buffer=await bus.context.decodeAudioData(bytes);
    play(id,buffer,key);
   }catch{/* A missing recording or canceled turn still has captions. */}
-  finally{if(turn===id)request=null}
+  finally{if(turn===id){request=null;warmReply()}}
  }
  function status(){
   if(loading)return 'Voice · '+percent+'%';
   if(failed)return 'AI voice unavailable';
   return reply?'Voicing reply…':'';
  }
- return {speak,stop,prepareHello,enable,status,destroy(){stop();reset()},get speaking(){return !!playing},
+ return {speak,stop,prepareHello,prepareReply,enable,status,destroy(){stop();reset()},get speaking(){return !!playing},
   get muted(){return engine.muted||!engine.mix.master},
   get canEnableSpeech(){return !worker&&!this.muted},
   get readyForChat(){return !loading||this.muted},
