@@ -104,15 +104,16 @@ test('interleaved map shapes preserve field order, empty layers and scaled trees
  assert.throws(pack,/grid/);
 });
 
-test('omitted closing points retain order and independent vertices across coordinate streams',()=>{
+test('closing points and predicted fourth corners preserve exact coordinate streams',()=>{
  const map={
   roads:[{p:[[4.5,3],[4.1,3.2],[4.5,3]]}],
   buildings:[
    {p:[[-.1,7.2],[3.3,7.2],[3.3,7.2],[-.1,7.2],[-.1,7.2]],detail:true},
+   {p:[[12.3,-1.2],[18.4,-2.6],[19.1,4.4],[11.5,3.1]],detail:false},
    {p:[]},
    {p:[[4,2],[1.5,2],[3.7,2.5]]},
   ],
-  upper:[{p:[[6.3,1.1],[6.3,1.1]]}],
+  upper:[{p:[[6.3,1.1],[6.3,1.1]]},{p:[[.1,1.3],[3.2,1.4],[3.3,6],[.4,6.1]]}],
   areas:[{p:[[.3,.7],[1.1,4],[.3,.7]]}],water:[{p:[[0,4]]}],trees:[[1.1,4,2.27],[.9,4.5,1.4]],
  };
  const pack=()=>compactCityMap('window.CITY_DATA='+JSON.stringify(map)+';');

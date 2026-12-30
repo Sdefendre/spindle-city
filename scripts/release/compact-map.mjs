@@ -11,7 +11,7 @@ function writeDelta(out,diff){
 }
 
 // This self-contained decoder is embedded in the generated classic script.
-function expand(map,starts,coordinates,layers,digits){
+function expand(map,starts,coordinates,fourthCorners,layers,digits){
  const codes=new Uint8Array(128).fill(255);
  for(let i=0;i<digits.length;i++)codes[digits.charCodeAt(i)]=i;
  function stream(text){
@@ -30,23 +30,25 @@ function expand(map,starts,coordinates,layers,digits){
    get done(){return cursor===text.length},
   };
  }
- const first=stream(starts),next=stream(coordinates);
+ const first=stream(starts),next=stream(coordinates),corners=stream(fourthCorners);
  let x=0,y=0;
  for(const name of layers){
-  const road=name==='roads';
+  const road=name==='roads',footprint=name==='buildings'||name==='upper';
   const [order,shapes]=map[name];
   const rows=shapes.map(()=>0);
   map[name]=order.map(id=>{
    const record={},row=rows[id]++;
    for(const [key,values] of shapes[id])record[key]=values[row];
    const path=new Array(record.p);
+   const quad=footprint&&path.length===4;
    let dx=0,dy=0;
    for(let i=0;i<path.length;i++){
-    const priorX=x,priorY=y,reader=i?next:first;
-    const predict=road&&i>1;
-    x+=(predict?dx:0)+reader.delta();
-    y+=(predict?dy:0)+reader.delta();
-    if(road){dx=x-priorX;dy=y-priorY;}
+    const corner=quad&&i===3,priorX=x,priorY=y;
+    const reader=corner?corners:i?next:first;
+    const step=corner?-1:road&&i>1?1:0;
+    x+=step*dx+reader.delta();
+    y+=step*dy+reader.delta();
+    if(road||(quad&&i===1)){dx=x-priorX;dy=y-priorY;}
     path[i]=[x/10,y/10];
    }
    record.p=path;
@@ -57,7 +59,7 @@ function expand(map,starts,coordinates,layers,digits){
   x+=next.delta();y+=next.delta();
   return [x/10,y/10,size];
  });
- if(!first.done||!next.done)throw Error('Unused map coordinates');
+ if(!first.done||!next.done||!corners.done)throw Error('Unused map coordinates');
  return map;
 }
 
@@ -121,7 +123,7 @@ export function compactCityMap(source){
  const roadIds=mapKey==='BOSTON_DATA'?encodeRoadIds(map.roads):null;
  const layers=pathLayers.filter(name=>name!=='upper'||Object.hasOwn(map,name));
  // Feature-to-feature jumps and within-feature steps have different ranges.
- const starts=[],encoded=[],closedPaths=[];
+ const starts=[],encoded=[],fourthCorners=[],closedPaths=[];
  function write(out,value,prior){
   const scaled=Math.round(value*10);
   if(!Object.is(scaled/10,value)||Math.abs(scaled)>1e7)throw Error('Coordinate outside the map grid');
@@ -133,7 +135,7 @@ export function compactCityMap(source){
  // so repeated metadata compresses well without reordering any features.
  for(const name of layers){
   const ids=new Map(),shapes=[],order=[],closedRows=[];
-  const road=name==='roads';
+  const road=name==='roads',footprint=name==='buildings'||name==='upper';
   // Boston has only one closed polygon. Keep its existing compact asset.
   const shortenPolygons=!road&&mapKey!=='BOSTON_DATA';
   for(const record of map[name]){
@@ -141,17 +143,21 @@ export function compactCityMap(source){
    const closed=shortenPolygons&&path.length>1&&first?.length===2&&last?.length===2&&
     Object.is(first[0],last[0])&&Object.is(first[1],last[1]);
    const count=closed?path.length-1:path.length;
+   const quad=footprint&&count===4;
    if(shortenPolygons)closedRows.push(closed?'1':'0');
    let dx=0,dy=0;
    for(let i=0;i<count;i++){
     const point=path[i];
     if(point.length!==2)throw Error('Expected a 2D map path');
-    const priorX=x,priorY=y,out=i?encoded:starts;
-    // Road points often follow the preceding step. Store its signed error.
-    const predict=road&&i>1;
-    x=write(out,point[0],x+(predict?dx:0));
-    y=write(out,point[1],y+(predict?dy:0));
-    if(road){dx=x-priorX;dy=y-priorY;}
+    const corner=quad&&i===3,priorX=x,priorY=y;
+    // A four-corner footprint often has parallel opposite sides. Encode the
+    // error of reversing the first edge in its own stream.
+    const out=corner?fourthCorners:i?encoded:starts;
+    // Road points often follow the preceding step.
+    const step=corner?-1:road&&i>1?1:0;
+    x=write(out,point[0],x+step*dx);
+    y=write(out,point[1],y+step*dy);
+    if(road||(quad&&i===1)){dx=x-priorX;dy=y-priorY;}
    }
    record.p=count;
    const keys=Object.keys(record),key=JSON.stringify(keys);
@@ -171,7 +177,7 @@ export function compactCityMap(source){
   x=write(encoded,point[0],x);y=write(encoded,point[1],y);
   return point[2];
  });
- const args=[map,starts.join(''),encoded.join(''),layers,digits].map(v=>JSON.stringify(v)).join(',');
+ const args=[map,starts.join(''),encoded.join(''),fourthCorners.join(''),layers,digits].map(v=>JSON.stringify(v)).join(',');
  const expanded='('+expand.toString()+')('+args+')';
  let decoded=closedPaths.length?'('+restoreClosedPaths.toString()+')('+expanded+','+JSON.stringify(closedPaths)+')':expanded;
  if(roadIds){
