@@ -1,5 +1,6 @@
 import {network,walkReaction,curbWait,aspect,density,nearestFirst} from './traffic-core.js';
 import {makeCharacter} from './character.js';
+import {Group} from './vendor/three.module.js';
 
 // Kept intentionally lightweight: detailed NPCs can later replace individual
 // `person.c` entries through replaceCharacter() without changing routing.
@@ -507,7 +508,16 @@ function selectRoutes(Geo,random,candidates){
 
 function boxDistanceSquared(box,x,y){const dx=x<box.x?box.x-x:x>box.r?x-box.r:0,dy=y<box.y?box.y-y:y>box.b?y-box.b:0;return dx*dx+dy*dy}
 
-function defaultFactory(scene,person){return makeCharacter(scene,{detail:false,variant:person.variant})}
+// Skip hidden walkers on ordinary scene passes. Keep forced refreshes and explicit world queries.
+function updateWalkerMatrixWorld(force){
+ if(force||this.visible!==false)Group.prototype.updateMatrixWorld.call(this,force);
+}
+
+function defaultFactory(scene,person){
+ const character=makeCharacter(scene,{detail:false,variant:person.variant});
+ character.root.updateMatrixWorld=updateWalkerMatrixWorld;
+ return character;
+}
 
 function dampAngle(current,target,maxDelta){
  const diff=Math.atan2(Math.sin(target-current),Math.cos(target-current));
