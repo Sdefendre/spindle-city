@@ -24804,10 +24804,11 @@ class SkinnedMesh extends Mesh {
 		this.boundingBox.makeEmpty();
 
 		const positionAttribute = geometry.getAttribute( 'position' );
+		const getVertexPosition = this.#boundsVertexReader();
 
 		for ( let i = 0; i < positionAttribute.count; i ++ ) {
 
-			this.getVertexPosition( i, _vertex );
+			getVertexPosition( i, _vertex );
 			this.boundingBox.expandByPoint( _vertex );
 
 		}
@@ -24833,10 +24834,11 @@ class SkinnedMesh extends Mesh {
 		this.boundingSphere.makeEmpty();
 
 		const positionAttribute = geometry.getAttribute( 'position' );
+		const getVertexPosition = this.#boundsVertexReader();
 
 		for ( let i = 0; i < positionAttribute.count; i ++ ) {
 
-			this.getVertexPosition( i, _vertex );
+			getVertexPosition( i, _vertex );
 			this.boundingSphere.expandByPoint( _vertex );
 
 		}
@@ -24902,6 +24904,29 @@ class SkinnedMesh extends Mesh {
 		this.applyBoneTransform( index, target );
 
 		return target;
+
+	}
+
+	#boundsVertexReader() {
+
+		if ( this.getVertexPosition !== _skinnedVertexPosition ||
+			this.applyBoneTransform !== _skinnedBoneTransform ||
+			Mesh.prototype.getVertexPosition !== _meshVertexPosition ) {
+
+			return ( index, target ) => this.getVertexPosition( index, target );
+
+		}
+
+		// Spindle City: a synchronous bounds scan samples a single pose. Keep
+		// full-precision joint matrices and discard them at the end of the scan.
+		const jointMatrices = [];
+
+		return ( index, target ) => {
+
+			super.getVertexPosition( index, target );
+			this.#applyBoneTransform( index, target, jointMatrices );
+
+		};
 
 	}
 
@@ -25003,6 +25028,12 @@ class SkinnedMesh extends Mesh {
 	 */
 	applyBoneTransform( index, target ) {
 
+		return this.#applyBoneTransform( index, target );
+
+	}
+
+	#applyBoneTransform( index, target, jointMatrices ) {
+
 		const skeleton = this.skeleton;
 		const geometry = this.geometry;
 
@@ -25021,9 +25052,16 @@ class SkinnedMesh extends Mesh {
 
 				const boneIndex = _skinIndex.getComponent( i );
 
-				_matrix4.multiplyMatrices( skeleton.bones[ boneIndex ].matrixWorld, skeleton.boneInverses[ boneIndex ] );
+				let matrix = jointMatrices?.[ boneIndex ];
 
-				target.addScaledVector( _vector3.copy( _basePosition ).applyMatrix4( _matrix4 ), weight );
+				if ( matrix === undefined ) {
+
+					matrix = jointMatrices ? ( jointMatrices[ boneIndex ] = new Matrix4() ) : _matrix4;
+					matrix.multiplyMatrices( skeleton.bones[ boneIndex ].matrixWorld, skeleton.boneInverses[ boneIndex ] );
+
+				}
+
+				target.addScaledVector( _vector3.copy( _basePosition ).applyMatrix4( matrix ), weight );
 
 			}
 
@@ -25034,6 +25072,10 @@ class SkinnedMesh extends Mesh {
 	}
 
 }
+
+const _meshVertexPosition = Mesh.prototype.getVertexPosition;
+const _skinnedVertexPosition = SkinnedMesh.prototype.getVertexPosition;
+const _skinnedBoneTransform = SkinnedMesh.prototype.applyBoneTransform;
 
 /**
  * A bone which is part of a {@link Skeleton}. The skeleton in turn is used by
