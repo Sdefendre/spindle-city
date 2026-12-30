@@ -99,3 +99,4 @@ boston-road-ids	187ddb5	Boston map gzip bytes and median controls-ready ms at 1.
 hidden-walker-matrices	a49f508	Median ms for 600 frozen Boston scene matrix passes	74.15 desktop, 72.05 touch	45.40 desktop, 43.30 touch	keep	16 hidden walker branches; matching visible matrices and world pixels
 traffic-sink-queue	37dd6a1	Median Chrome Boston traffic prune and filter ms	8.05	0.70	keep	Exact traffic graph and spawn order across Boston, Fall River and New Bedford
 triangle-colors	5cbdba7	Median Chrome whole architecture build ms	92.05 desktop, 92.45 touch	83.70 desktop, 85.00 touch	keep	3,539,872 fewer Boston intermediate slots and identical attributes across 3,689 batches
+authored-reply-preroll	b4b7cf0	Avery coffee submit to first observed audio ms	164.0 desktop, 165.0 touch	72.5 desktop, 65.0 touch	keep	408 shorter recorded conversation lead-ins; 24 approach greetings and all 432 MP3s match; exact audible suffix

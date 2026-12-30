@@ -65,7 +65,7 @@ test('authored audio skips the quiet prefix and advances the mouth clock with th
  engine.dialogue.context.decodeAudioData=async()=>buffer;
  const phrase=voice.speak({i:1},'Good day','greeting');
  requests[0].finish();await phrase;
- assert.equal(sources[0].offset,.2);
+ assert.equal(sources[0].offset,.217);
  assert.equal(sources[0].buffer,buffer);
  assert.equal(voice.mouth,0);
  engine.dialogue.context.currentTime+=.08;
@@ -99,8 +99,6 @@ test('automatic hellos shorten the guarded pause and keep mouth timing on the sa
   ['hello',recordedBuffer(left,beforeNormal),0],
   ['hello',recordedBuffer(new Float32Array(300)),.2],
   ['hello',recordedBuffer(new Float32Array(200)),0],
-  ['greeting',recordedBuffer(left),.2],
-  ['food',recordedBuffer(left),.2],
  ];
  for(const [i,[key,buffer,offset]] of cases.entries()){
   engine.dialogue.context.decodeAudioData=async()=>buffer;
@@ -117,6 +115,52 @@ test('automatic hellos shorten the guarded pause and keep mouth timing on the sa
  }
 });
 
+test('authored replies retain the lead-in on every channel and stay within the cap',async t=>{
+ const {voice,engine,sources,requests}=setup(t);
+ const cases=[
+  [450,[199],0],
+  [450,[200],.2],
+  [450,[225,324],.2],
+  [450,[300,242],.217],
+  [450,[324],.299],
+  [450,[325],.3],
+  [450,[],.3],
+  [300,[],.2],
+  [311,[],.286],
+ ];
+ for(const [i,[length,peaks,offset]] of cases.entries()){
+  const channels=peaks.map((at,channel)=>{
+   const samples=new Float32Array(length);
+   samples[at]=channel===0?.001:-.001;
+   return samples;
+  });
+  const buffer=recordedBuffer(...(channels.length?channels:[new Float32Array(length)]));
+  engine.dialogue.context.decodeAudioData=async()=>buffer;
+  const answer=voice.speak({i:0},'Coffee','food');
+  requests[i].finish();
+  await answer;
+  assert.equal(sources[i].offset,offset,JSON.stringify({length,peaks}));
+  assert.equal(sources[i].buffer,buffer);
+ }
+});
+
+test('an authored reply that finishes decoding after the turn ends stays silent',async t=>{
+ const {voice,engine,sources,requests}=setup(t);
+ const entered=Promise.withResolvers(),decoded=Promise.withResolvers();
+ engine.dialogue.context.decodeAudioData=()=>{
+  entered.resolve();
+  return decoded.promise;
+ };
+ const answer=voice.speak({i:0},'Coffee','food');
+ requests[0].finish();
+ await entered.promise;
+ voice.stop();
+ const samples=new Float32Array(450);
+ samples[300]=.25;
+ decoded.resolve(recordedBuffer(samples));
+ await answer;
+ assert.equal(sources.length,0);
+});
 test('generated answers use the same cast and discard stale worker results',async t=>{
  const {voice,sources}=setup(t),old=globalThis.Worker;
  let worker;
