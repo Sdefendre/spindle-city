@@ -42,3 +42,53 @@ test('prepared licensed NPC keeps its authored PBR material and facing offset',(
  assert.ok(material.roughness<=.52);
  assert.ok(material.envMapIntensity>0);
 });
+
+test('skinned bounds follow the exact morphed pose on each scan',()=>{
+ const geometry=new T.BufferGeometry();
+ geometry.setAttribute('position',new T.Float32BufferAttribute([-.4,0,0,.4,1,0,0,2,-.3],3));
+ geometry.setAttribute('skinIndex',new T.Uint16BufferAttribute([0,1,0,0,0,1,0,0,1,0,0,0],4));
+ geometry.setAttribute('skinWeight',new T.Float32BufferAttribute([1,0,0,0,.4,.6,0,0,1,0,0,0],4));
+ geometry.morphAttributes.position=[new T.Float32BufferAttribute([0,.1,0,0,0,.3,.2,0,0],3)];
+ geometry.morphTargetsRelative=true;
+ const mesh=new T.SkinnedMesh(geometry);
+ const hip=new T.Bone(),shoulder=new T.Bone();
+ shoulder.position.set(.2,1.1,-.1);
+ hip.add(shoulder);
+ mesh.add(hip);
+ mesh.bind(new T.Skeleton([hip,shoulder]));
+ mesh.morphTargetInfluences[0]=.27;
+
+ const reference=new T.Vector3();
+ const bounds=()=>{
+  mesh.updateMatrixWorld(true);
+  const box=new T.Box3(),sphere=new T.Sphere();
+  for(let index=0;index<3;index++){
+   mesh.getVertexPosition(index,reference);
+   box.expandByPoint(reference);
+   sphere.expandByPoint(reference);
+  }
+  mesh.computeBoundingBox();
+  mesh.computeBoundingSphere();
+  assert.deepEqual(mesh.boundingBox,box);
+  assert.deepEqual(mesh.boundingSphere,sphere);
+ };
+ bounds();
+ const initial=mesh.boundingBox.clone();
+ shoulder.rotation.z=.73;
+ bounds();
+ assert.notDeepEqual(mesh.boundingBox,initial);
+
+ for(const [owner,key] of [
+  [mesh,'applyBoneTransform'],
+  [T.SkinnedMesh.prototype,'applyBoneTransform'],
+  [T.SkinnedMesh.prototype,'getVertexPosition'],
+  [T.Mesh.prototype,'getVertexPosition'],
+ ]){
+  const original=owner[key],own=Object.hasOwn(owner,key);
+  owner[key]=function(index,target){
+   return original.call(this,index,target).addScalar(index*.05);
+  };
+  try{bounds()}
+  finally{if(own)owner[key]=original;else delete owner[key]}
+ }
+});
