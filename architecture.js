@@ -14,7 +14,7 @@ function sphereAt(positions,x,y,z){
 }
 
 // Expand the flat triangle colors alongside normals and position bounds.
-function finishBatch(geometry,positions,triangleColors){
+function finishBatch(geometry,positions,triangleColors,collidable){
  const normals=new Float32Array(positions.length),colors=new Float32Array(positions.length);
  const round=Math.fround;
  let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
@@ -39,6 +39,7 @@ function finishBatch(geometry,positions,triangleColors){
  }
  geometry.setAttribute('color',new T.BufferAttribute(colors,3));
  geometry.setAttribute('normal',new T.BufferAttribute(normals,3));
+ if(collidable)geometry.boundingBox=new T.Box3(new T.Vector3(minX,minY,minZ),new T.Vector3(maxX,maxY,maxZ));
  geometry.boundingSphere=sphereAt(positions,(minX+maxX)*.5,(minY+maxY)*.5,(minZ+maxZ)*.5);
 }
 
@@ -645,7 +646,8 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
   const position=new T.Float32BufferAttribute(out.p,3);
   g.setAttribute('position',position);
   g.setAttribute('uv',new T.Float32BufferAttribute(out.uv,2));
-  finishBatch(g,position.array,out.triangleColors);
+  const collidable=out.type!=='glass'&&out.type!=='lettering';
+  finishBatch(g,position.array,out.triangleColors,collidable);
   let m=new T.Mesh(g,mat[out.type]);
   // The batch vertices are already in world coordinates.
   m.matrixAutoUpdate=false;
@@ -653,7 +655,7 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
   m.castShadow=['brick','granite','stone','siding','roof','masonry','tower'].includes(out.type);
   m.receiveShadow=true;
   root.add(m);
-  if(out.type!=='glass'&&out.type!=='lettering')wallMeshes.push(m);
+  if(collidable)wallMeshes.push(m);
  }
 
  const addInst=(items,m)=>{
