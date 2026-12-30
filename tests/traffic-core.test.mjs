@@ -1,6 +1,7 @@
 import test from 'node:test';
 import {startLane,createFleet,junctionRoom} from '../dist/lanes.js';
 import {createSignals} from '../dist/signals.js';
+import {roadGraph} from '../dist/route-planner.js';
 import {addStreetDetail} from '../dist/street-detail.js';
 import {Scene,MeshStandardMaterial} from '../dist/vendor/three.module.js';
 import {finish} from '../dist/garage.js';
@@ -98,6 +99,25 @@ test('ambient cars neither spawn on nor turn into a one-way dead end',()=>{
  fleet({x:0,y:0},'mobile',0);
  assert.ok(cars.length>0);
  assert.ok(cars.every(c=>c.path.every(e=>e.to.x<=0)));
+});
+test('traffic prunes parallel one-way dead ends and preserves the player road graph',()=>{
+ const map={roads:[
+  street('Inbound',[[0,0],[40,0],[80,0]],'yes'),
+  street('One-way A',[[80,0],[120,0]],'yes'),
+  street('One-way B',[[120,0],[80,0]],'-1'),
+  {...street('Service continuation',[[120,0],[160,0]],'yes'),type:'service'},
+  street('Detour',[[40,0],[40,40]],'yes'),
+  street('Loop',[[40,40],[80,40],[80,80],[40,40]],'yes'),
+ ]};
+ const graph=roadGraph(map),edges=[...graph.values()].flatMap(node=>node.edges);
+ const pruned=network(map);
+ assert.deepEqual(pruned.edges.map(e=>e.road.name),['Inbound','Detour','Loop','Loop','Loop']);
+ assert.deepEqual(edges.filter(e=>e.deadEnd).map(e=>e.road.name),['Inbound','One-way A','One-way B']);
+ assert.deepEqual([...graph.values()].flatMap(node=>node.edges),edges);
+ const service=edges.find(e=>e.road.type==='service');
+ assert.equal(service.dx,undefined);
+ assert.equal(service.deadEnd,undefined);
+ assert.equal(network(map),pruned);
 });
 test('perpendicular approaches never share green, with amber and clearance',()=>{
  const states=new Set();for(let i=0;i<260;i++){
