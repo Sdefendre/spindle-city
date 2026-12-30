@@ -13,12 +13,16 @@ function sphereAt(positions,x,y,z){
  return new T.Sphere(new T.Vector3(x,y,z),Math.sqrt(radiusSq));
 }
 
-// Gather the bounds while the same packed positions are in use for normals.
-function finishBatch(geometry,positions){
- const normals=new Float32Array(positions.length);
+// Expand the flat triangle colors alongside normals and position bounds.
+function finishBatch(geometry,positions,triangleColors){
+ const normals=new Float32Array(positions.length),colors=new Float32Array(positions.length);
  const round=Math.fround;
  let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
- for(let i=0;i<positions.length;i+=9){
+ for(let i=0,face=0;i<positions.length;i+=9,face++){
+  const {r,g,b}=triangleColors[face];
+  colors[i]=colors[i+3]=colors[i+6]=r;
+  colors[i+1]=colors[i+4]=colors[i+7]=g;
+  colors[i+2]=colors[i+5]=colors[i+8]=b;
   const px=positions[i],py=positions[i+1],pz=positions[i+2];
   const bx=positions[i+3],by=positions[i+4],bz=positions[i+5];
   const qx=positions[i+6],qy=positions[i+7],qz=positions[i+8];
@@ -33,6 +37,7 @@ function finishBatch(geometry,positions){
   normals[i+1]=normals[i+4]=normals[i+7]=y*scale;
   normals[i+2]=normals[i+5]=normals[i+8]=z*scale;
  }
+ geometry.setAttribute('color',new T.BufferAttribute(colors,3));
  geometry.setAttribute('normal',new T.BufferAttribute(normals,3));
  geometry.boundingSphere=sphereAt(positions,(minX+maxX)*.5,(minY+maxY)*.5,(minZ+maxZ)*.5);
 }
@@ -238,12 +243,12 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
  const roofHvac=[],roofSkylight=[],roofPenthouse=[],smokestacks=[],stackCaps=[];
  let propSeed=9109;const pRnd=()=>{propSeed=(propSeed*1664525+1013904223)>>>0;return propSeed/4294967296};
 
- function b(key,type){let k=key+'|'+type;if(!batches.has(k))batches.set(k,{p:[],uv:[],c:[],type});return batches.get(k)}
- // Append each attribute in vertex order without temporary UV tuples.
+ function b(key,type){let k=key+'|'+type;if(!batches.has(k))batches.set(k,{p:[],uv:[],triangleColors:[],type});return batches.get(k)}
+ // Keep each flat color in triangle order. The builder never mutates it.
+ // Vertex positions and UVs are still written in draw order.
  function writeTriangle(out,a,b,c,color,u0,v0,u1,v1,u2,v2){
-  const {r,g,b:blue}=color;
   out.p.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);
-  out.c.push(r,g,blue,r,g,blue,r,g,blue);
+  out.triangleColors.push(color);
   out.uv.push(u0,v0,u1,v1,u2,v2);
  }
  const triangleUV=[[0,0],[1,0],[0,1]];
@@ -319,11 +324,10 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
 
  function cap(out,p,y,color){
   const points=p.map(point=>new T.Vector2(...point));
-  const {r,g,b:blue}=color;
   for(const face of T.ShapeUtils.triangulateShape(points,[])){
    const a=points[face[0]],b=points[face[1]],c=points[face[2]];
    out.p.push(a.x,y,a.y,b.x,y,b.y,c.x,y,c.y);
-   out.c.push(r,g,blue,r,g,blue,r,g,blue);
+   out.triangleColors.push(color);
    out.uv.push(a.x/6,a.y/6,b.x/6,b.y/6,c.x/6,c.y/6);
   }
  }
@@ -630,8 +634,7 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
   const position=new T.Float32BufferAttribute(out.p,3);
   g.setAttribute('position',position);
   g.setAttribute('uv',new T.Float32BufferAttribute(out.uv,2));
-  g.setAttribute('color',new T.Float32BufferAttribute(out.c,3));
-  finishBatch(g,position.array);
+  finishBatch(g,position.array,out.triangleColors);
   let m=new T.Mesh(g,mat[out.type]);
   // The batch vertices are already in world coordinates.
   m.matrixAutoUpdate=false;
