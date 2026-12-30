@@ -18,12 +18,14 @@ function fetchClip(id,key,priority,signal){
 }
 
 function authoredOffset(buffer,approach){
- // Automatic hellos can use a shorter pause. Retain the normal pause for
- // other lines and guard the entire skipped prefix on every channel.
- const quietPeak=.00056,normal=.2,quick=.3;
- const standard=Math.ceil(normal*buffer.sampleRate),extended=Math.ceil(quick*buffer.sampleRate);
+ // Check the skipped prefix on every channel. Keep the existing automatic
+ // hello pause. For other recordings, retain 25 ms before the first signal
+ // whenever skipping more than the normal pause.
+ const quietPeak=.00056,normal=.2,quick=.3,rate=buffer.sampleRate;
+ const standard=Math.ceil(normal*rate),extended=Math.ceil(quick*rate);
  if(buffer.length<=standard)return 0;
- let quiet=approach&&buffer.length>extended?extended:standard;
+ const leadIn=Math.ceil(.025*rate);
+ let quiet=buffer.length>extended?Math.min(buffer.length,extended+(approach?0:leadIn)):standard;
  for(let channel=0;channel<buffer.numberOfChannels;channel++){
   const samples=buffer.getChannelData(channel);
   for(let i=0;i<quiet;i++){
@@ -34,7 +36,8 @@ function authoredOffset(buffer,approach){
    }
   }
  }
- return approach&&quiet>=extended?quick:normal;
+ if(approach)return quiet>=extended?quick:normal;
+ return Math.max(normal,Math.min(quick,(quiet-leadIn)/rate));
 }
 
 // Short authored lines are pre-rendered by Kokoro. Only custom answers need
