@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Object3D,Scene,Texture,Vector3} from '../dist/vendor/three.module.js';
+import {Box3,Object3D,Scene,Texture,Vector3} from '../dist/vendor/three.module.js';
 import {addArchitecture} from '../dist/architecture.js';
 
 test('static architecture updates on the first and forced passes alongside moving objects',t=>{
@@ -26,6 +26,10 @@ test('static architecture updates on the first and forced passes alongside movin
  assert.equal(root.constructor,Object3D);
  assert.equal(root.parent,scene);
  assert.ok(wallMeshes.length>0&&wallMeshes.every(mesh=>mesh.parent===root));
+ for(const wall of wallMeshes){
+  const expected=new Box3().setFromBufferAttribute(wall.geometry.attributes.position);
+  assert.ok(wall.geometry.boundingBox.equals(expected));
+ }
  const mesh=wallMeshes[0],update=mesh.updateMatrixWorld;
  const passes=[];
  mesh.updateMatrixWorld=function(force){passes.push(force);update.call(this,force)};
