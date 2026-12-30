@@ -91,12 +91,15 @@ test('automatic hellos shorten the guarded pause and keep mouth timing on the sa
  const left=new Float32Array(450);
  left.fill(.25,350,400);
  const beforeQuick=new Float32Array(450),beforeNormal=new Float32Array(450);
+ const legacyLead=new Float32Array(450);
  beforeQuick[260]=.001;
  beforeNormal[198]=.001;
+ legacyLead[312]=.001;
  const cases=[
-  ['hello',recordedBuffer(left),.3],
-  ['hello',recordedBuffer(left,beforeQuick),.2],
+  ['hello',recordedBuffer(left),.325],
+  ['hello',recordedBuffer(left,beforeQuick),.235],
   ['hello',recordedBuffer(left,beforeNormal),0],
+  ['hello',recordedBuffer(left,legacyLead),.3],
   ['hello',recordedBuffer(new Float32Array(300)),.2],
   ['hello',recordedBuffer(new Float32Array(200)),0],
  ];
@@ -109,7 +112,7 @@ test('automatic hellos shorten the guarded pause and keep mouth timing on the sa
   assert.equal(sources[i].buffer,buffer);
   if(i===0){
    assert.equal(voice.mouth,0);
-   engine.dialogue.context.currentTime+=.08;
+   engine.dialogue.context.currentTime+=.05;
    assert.ok(voice.mouth>.9);
   }
  }
@@ -124,7 +127,7 @@ test('authored replies retain the lead-in on every channel and stay within the c
   [450,[300,242],.217],
   [450,[324],.299],
   [450,[325],.3],
-  [450,[],.3],
+  [450,[],.425],
   [300,[],.2],
   [311,[],.286],
  ];
@@ -141,6 +144,23 @@ test('authored replies retain the lead-in on every channel and stay within the c
   await answer;
   assert.equal(sources[i].offset,offset,JSON.stringify({length,peaks}));
   assert.equal(sources[i].buffer,buffer);
+ }
+});
+
+test('the extended authored offset keeps a whole-frame lead before either channel sounds',async t=>{
+ const {voice,engine,sources,requests}=setup(t);
+ for(const rate of [44100,48000]){
+  const cap=Math.floor(.5*rate),lead=Math.ceil(.025*rate);
+  for(const delta of [-1,0]){
+   const left=new Float32Array(rate),right=new Float32Array(rate);
+   right[cap+lead+delta]=-.001;
+   const buffer={...recordedBuffer(left,right),sampleRate:rate,duration:1};
+   engine.dialogue.context.decodeAudioData=async()=>buffer;
+   const answer=voice.speak({i:0},'Coffee','food');
+   requests.at(-1).finish();await answer;
+   assert.equal(sources.at(-1).offset,(cap+delta)/rate);
+   assert.equal(sources.at(-1).buffer,buffer);
+  }
  }
 });
 
