@@ -44,7 +44,7 @@ const savedCity=(()=>{try{return localStorage.getItem(window.CITY_SELECTION_KEY)
 window.activeCity=cityById(requestedCity)||cityById(savedCity)||window.CITY_CONFIGS.fallRiver;
 window.activeCityId=window.activeCity.id;
 
-window.activeCity.compactMap={"boston":"boston-map-2a8f94dbd5fc4409.js","fall-river":"fall-river-map-4c1b10d6cd743f2f.js","new-bedford":"new-bedford-map-a8da846516637559.js"}[window.activeCity.id];
+window.activeCity.compactMap={"boston":"boston-map-a3c0ac0fae9fecd5.js","fall-river":"fall-river-map-4c1b10d6cd743f2f.js","new-bedford":"new-bedford-map-a8da846516637559.js"}[window.activeCity.id];
 'use strict';
 // A geography instance is deliberately data-driven so a city change can reload
 // a different real-map extract without pretending the two municipalities join.
