@@ -112,6 +112,17 @@ function makeSidingTexture(renderer){
 }
 
 export function addArchitecture(scene,renderer,geo=window.Geo,sites=null,tex=surfaceTextures(renderer)){
+ // These meshes are installed synchronously and never move relative to the city.
+ // A plain Object3D keeps their traversal and renderer group order unchanged.
+ const root=new T.Object3D();
+ root.name='Static architecture';
+ root.matrixAutoUpdate=false;
+ root.matrixWorldNeedsUpdate=true;
+ root.updateMatrixWorld=function(force){
+  if(force||this.matrixWorldNeedsUpdate)T.Object3D.prototype.updateMatrixWorld.call(this,force);
+ };
+ scene.add(root);
+
  const Geo=geo,openCity=Boolean(Geo.data.upper);
  // OpenCities batches use their own façades, plus the shared stone, glass and roof.
  const brick=openCity?null:tex('brick-color.jpg'),normal=openCity?null:tex('brick-normal.jpg',false);
@@ -332,10 +343,10 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
   }
  }
 
- function textSign(text,x,y,z,angle,w=7){let ca=document.createElement('canvas');ca.width=1024;ca.height=128;let c=ca.getContext('2d');c.fillStyle='#1f352e';c.fillRect(0,0,1024,128);c.strokeStyle='#cfc49b';c.lineWidth=6;c.strokeRect(8,8,1008,112);c.fillStyle='#efe8cf';c.font='600 54px Georgia';c.textAlign='center';c.fillText(text,512,83,960);let tex=new T.CanvasTexture(ca);tex.colorSpace=T.SRGBColorSpace;let m=new T.Mesh(new T.PlaneGeometry(w,w/8),new T.MeshStandardMaterial({map:tex,roughness:.68,side:T.DoubleSide}));m.position.set(x,y,z);m.rotation.y=angle;scene.add(m);return m}
- function landmarkBox(w,h,d,color,x,y,z,yaw=0){let m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color,roughness:.74,metalness:color==='#30413f'?.32:0}));m.position.set(x,y,z);m.rotation.y=yaw;m.castShadow=m.receiveShadow=true;scene.add(m);return m}
- function landmarkRoof(r,h,color,x,y,z,yaw=0){let m=new T.Mesh(new T.ConeGeometry(r,h,4),new T.MeshStandardMaterial({color,roughness:.82}));m.position.set(x,y,z);m.rotation.y=yaw+Math.PI/4;m.castShadow=m.receiveShadow=true;scene.add(m);return m}
- function landmarkColumn(radius,height,color,x,y,z){let m=new T.Mesh(new T.CylinderGeometry(radius*.82,radius,height,12),new T.MeshStandardMaterial({color,roughness:.8}));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;scene.add(m);return m}
+ function textSign(text,x,y,z,angle,w=7){let ca=document.createElement('canvas');ca.width=1024;ca.height=128;let c=ca.getContext('2d');c.fillStyle='#1f352e';c.fillRect(0,0,1024,128);c.strokeStyle='#cfc49b';c.lineWidth=6;c.strokeRect(8,8,1008,112);c.fillStyle='#efe8cf';c.font='600 54px Georgia';c.textAlign='center';c.fillText(text,512,83,960);let tex=new T.CanvasTexture(ca);tex.colorSpace=T.SRGBColorSpace;let m=new T.Mesh(new T.PlaneGeometry(w,w/8),new T.MeshStandardMaterial({map:tex,roughness:.68,side:T.DoubleSide}));m.position.set(x,y,z);m.rotation.y=angle;root.add(m);return m}
+ function landmarkBox(w,h,d,color,x,y,z,yaw=0){let m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color,roughness:.74,metalness:color==='#30413f'?.32:0}));m.position.set(x,y,z);m.rotation.y=yaw;m.castShadow=m.receiveShadow=true;root.add(m);return m}
+ function landmarkRoof(r,h,color,x,y,z,yaw=0){let m=new T.Mesh(new T.ConeGeometry(r,h,4),new T.MeshStandardMaterial({color,roughness:.82}));m.position.set(x,y,z);m.rotation.y=yaw+Math.PI/4;m.castShadow=m.receiveShadow=true;root.add(m);return m}
+ function landmarkColumn(radius,height,color,x,y,z){let m=new T.Mesh(new T.CylinderGeometry(radius*.82,radius,height,12),new T.MeshStandardMaterial({color,roughness:.8}));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;root.add(m);return m}
  const edgeYaw=e=>Math.atan2(-e.dz,e.dx);
  const isFallRiver=window.activeCity?.id!=='new-bedford';
 
@@ -641,7 +652,7 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
   m.matrixWorldNeedsUpdate=true;
   m.castShadow=['brick','granite','stone','siding','roof','masonry','tower'].includes(out.type);
   m.receiveShadow=true;
-  scene.add(m);
+  root.add(m);
   if(out.type!=='glass'&&out.type!=='lettering')wallMeshes.push(m);
  }
 
@@ -650,7 +661,7 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
   const mesh=new T.InstancedMesh(new T.BoxGeometry(1,1,1),m,items.length);
   const o=new T.Object3D();
   for(let i=0;i<items.length;i++){const q=items[i];o.position.set(q.x,q.y,q.z);o.rotation.set(0,q.a||0,0);o.scale.set(q.w,q.h,q.d);o.updateMatrix();mesh.setMatrixAt(i,o.matrix)}
-  mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
+  mesh.castShadow=true;mesh.receiveShadow=true;root.add(mesh);
  };
  addInst(roofHvac,new T.MeshStandardMaterial({color:'#9ba2a8',roughness:.58,metalness:.45}));
  addInst(roofPenthouse,new T.MeshStandardMaterial({color:'#7d807e',roughness:.88}));
@@ -663,7 +674,7 @@ float gNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix
   for(let i=0;i<smokestacks.length;i++){const s=smokestacks[i];o.position.set(s.x,s.y,s.z);o.rotation.set(0,0,0);o.scale.set(s.rBot,s.h,s.rBot);o.updateMatrix();sMesh.setMatrixAt(i,o.matrix)}
   for(let i=0;i<stackCaps.length;i++){const c=stackCaps[i];o.position.set(c.x,c.y,c.z);o.rotation.set(0,0,0);o.scale.set(c.r,1.1,c.r);o.updateMatrix();cMesh.setMatrixAt(i,o.matrix)}
   sMesh.castShadow=sMesh.receiveShadow=true;cMesh.castShadow=true;
-  scene.add(sMesh,cMesh);
+  root.add(sMesh,cMesh);
  }
 
  return{wallMeshes,buildingCount:count,special,materials:mat};
