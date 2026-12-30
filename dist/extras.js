@@ -8,6 +8,7 @@ import {weatherAt,stepWeather,visibility,makeRain} from './weather.js';
 import {roadOverlay} from './wet-reflections.js';
 import {makeUmbrellas} from './umbrellas.js';
 import {solarCycle} from './sky.js';
+import {makeSunGrid} from './sun-grid.js';
 import {planRoadRoute} from './route-planner.js';
 import {setText} from './hud.js';
 import {navOverlays} from './driving-view.js';
@@ -188,7 +189,7 @@ export function initExtras(g){
   dayHorizon:new Color('#dce8f2'),
   goldenHorizon:new Color('#f0c8a0'),
  };
- const solar={},tmpSunDir=new Vector3();
+ const solar={},tmpSunDir=new Vector3(),placeSun=makeSunGrid(sun);
  const tmpHorizon=new Color();
  const tmpSkyRefl=new Color();
 
@@ -212,12 +213,7 @@ export function initExtras(g){
   tmpSunDir.copy(sky.sunPath.value);
   if(y<0)tmpSunDir.negate();
 
-  // Texel-snapped sun target keeps directional shadows rock-solid while driving
-  const tx=Math.round(sun.target.position.x*4)/4;
-  const ty=sun.target.position.y;
-  const tz=Math.round(sun.target.position.z*4)/4;
-  sun.target.position.set(tx,ty,tz);
-  sun.position.set(tx+tmpSunDir.x*125,ty+tmpSunDir.y*125,tz+tmpSunDir.z*125);
+  placeSun(tmpSunDir);
 
   sun.intensity=intensity*(1-.89*cloud);
   sun.color.copy(base.daySun).lerp(base.goldenSun,low).lerp(base.moon,night);

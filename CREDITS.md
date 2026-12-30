@@ -3,6 +3,38 @@
 Spindle City is MIT-licensed (see [LICENSE](LICENSE)). Third-party assets keep their own licenses, listed
 here and in the license files next to each asset.
 
+## Directional shadow stabilization
+
+[Overclock.js at `e2c84df5`](https://github.com/Cookiebubba/Overclock.js/tree/e2c84df5) by The engine contributors (MIT).
+[`dist/sun-grid.js`](dist/sun-grid.js) adapts `engine/src/render/sun-grid.js` for one
+WebGL shadow map. It follows the player in one-texel steps and keeps the map upright
+through the sun and moon handoff. The [shipped notice](dist/THIRD_PARTY_NOTICES.txt)
+contains the same license.
+
+```text
+MIT License
+
+Copyright (c) 2026 The engine contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Map data
 
 **© OpenStreetMap contributors**, available under the [Open Database License (ODbL) 1.0](https://www.openstreetmap.org/copyright).
