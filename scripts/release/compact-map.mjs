@@ -4,6 +4,12 @@
 const digits='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const pathLayers=['roads','buildings','upper','areas','water'];
 
+function writeDelta(out,diff){
+ let n=diff<0?-2*diff-1:2*diff;
+ while(n>=32){out.push(digits[(n&31)|32]);n>>>=5}
+ out.push(digits[n]);
+}
+
 // This self-contained decoder is embedded in the generated classic script.
 function expand(map,starts,coordinates,layers,digits){
  const codes=new Uint8Array(128).fill(255);
@@ -68,21 +74,58 @@ function restoreClosedPaths(map,closedPaths){
  return map;
 }
 
+function encodeRoadIds(roads){
+ const stream=[],suffixes=[];
+ let prior=0,encoded=false;
+ for(const [i,road] of roads.entries()){
+  const match=typeof road.id==='string'&&/^(0|[1-9]\d*)(-\d+)?$/.exec(road.id);
+  const number=match?Number(match[1]):NaN,diff=number-prior;
+  // Leave unsupported IDs in their original fields and out of the predictor.
+  if(!Number.isSafeInteger(number)||diff< -0x20000000||diff>0x1fffffff){
+   stream.push('.');
+   continue;
+  }
+  writeDelta(stream,diff);
+  prior=number;
+  encoded=true;
+  if(match[2])suffixes.push([i,match[2]]);
+  road.id='';
+ }
+ return encoded?[stream.join(''),suffixes]:null;
+}
+
+function restoreRoadIds(map,stream,suffixes,digits){
+ let prior=0,cursor=0;
+ for(const road of map.roads){
+  if(stream[cursor]==='.'){cursor++;continue}
+  let n=0,shift=0,group;
+  do{
+   group=digits.indexOf(stream[cursor++]);
+   if(group<0||shift>25)throw Error('Invalid map road IDs');
+   n|=(group&31)<<shift;
+   shift+=5;
+  }while(group>=32);
+  prior+=(n>>>1)^-(n&1);
+  road.id=String(prior);
+ }
+ if(cursor!==stream.length)throw Error('Unused map road IDs');
+ for(const [i,suffix] of suffixes)map.roads[i].id+=suffix;
+ return map;
+}
+
 export function compactCityMap(source){
  const match=/^window\.((?:BOSTON|CITY|NEW_BEDFORD)_DATA)=([\s\S]+);\s*$/.exec(source);
  if(!match)throw Error('Expected a generated city map');
  const [,mapKey,json]=match;
  const map=JSON.parse(json);
+ const roadIds=mapKey==='BOSTON_DATA'?encodeRoadIds(map.roads):null;
  const layers=pathLayers.filter(name=>name!=='upper'||Object.hasOwn(map,name));
  // Feature-to-feature jumps and within-feature steps have different ranges.
  const starts=[],encoded=[],closedPaths=[];
  function write(out,value,prior){
   const scaled=Math.round(value*10);
   if(!Object.is(scaled/10,value)||Math.abs(scaled)>1e7)throw Error('Coordinate outside the map grid');
-  const diff=scaled-prior;
-  let n=diff<0?-2*diff-1:2*diff;
-  while(n>=32){out.push(digits[(n&31)|32]);n>>>=5}
-  out.push(digits[n]);
+  writeDelta(out,scaled-prior);
   return scaled;
  }
  let x=0,y=0;
@@ -130,6 +173,10 @@ export function compactCityMap(source){
  });
  const args=[map,starts.join(''),encoded.join(''),layers,digits].map(v=>JSON.stringify(v)).join(',');
  const expanded='('+expand.toString()+')('+args+')';
- const decoded=closedPaths.length?'('+restoreClosedPaths.toString()+')('+expanded+','+JSON.stringify(closedPaths)+')':expanded;
+ let decoded=closedPaths.length?'('+restoreClosedPaths.toString()+')('+expanded+','+JSON.stringify(closedPaths)+')':expanded;
+ if(roadIds){
+  const idArgs=[...roadIds,digits].map(v=>JSON.stringify(v)).join(',');
+  decoded='('+restoreRoadIds.toString()+')('+decoded+','+idArgs+')';
+ }
  return 'window.'+mapKey+'='+decoded+';\n';
 }

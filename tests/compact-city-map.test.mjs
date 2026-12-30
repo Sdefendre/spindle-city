@@ -27,6 +27,29 @@ test('the publisher rejects off-grid points instead of rounding a street',()=>{
  assert.throws(()=>compactCityMap('window.BOSTON_DATA='+JSON.stringify(small)+';'),/grid/);
 });
 
+test('Boston road IDs preserve original order, suffixes, types and literal exceptions',()=>{
+ const roads=[
+  {type:'primary',id:'42',p:[[.1,2]]},
+  {p:[],id:'75-1',type:'trunk'},
+  {id:'075',p:[[1,2]]},
+  {id:'75-02',p:[]},
+  {name:'Unmapped',p:[]},
+  {id:'75-ramp',p:[]},
+  {id:75,p:[]},
+  {id:'9007199254740993',p:[]},
+  {id:'536870986',p:[]},
+  {id:'2147483648',p:[]},
+  {id:'74',p:[]},
+  {id:'',p:[]},
+  {id:null,p:[]},
+  {id:'0',p:[]},
+ ];
+ const map={roads,buildings:[],areas:[],water:[]};
+ const packed=compactCityMap('window.BOSTON_DATA='+JSON.stringify(map)+';');
+ assert.match(packed,/function restoreRoadIds/);
+ assert.equal(decoded(packed),JSON.stringify(map));
+});
+
 const fixture={city:'boston',width:123,height:456,roads:[],buildings:[]};
 const city={id:'boston',name:'Boston',mapKey:'BOSTON_DATA',compactMap:'compact.js',mapAsset:'raw.js'};
 test('preloaded, compact and local maps each initialize only once',async()=>{
