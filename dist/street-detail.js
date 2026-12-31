@@ -5,10 +5,11 @@ const S=1/1.5;
 
 export function addStreetDetail(scene,Geo=window.Geo,aggregate=null){
  const batches=new Map(),colliders=[];
- function addBox(w,h,d,color,x,y,z,angle=0,extra={}){
+ function boxBatch(color,extra){
   const key=color+(extra.emissive||'')+(extra.flat?'|f':'')+(extra.mark?'|m':'')+(extra.plane?'|plane:'+extra.tile:'');
-  if(!batches.has(key)){
-   batches.set(key,{
+  let batch=batches.get(key);
+  if(!batch){
+   batch={
     geometry:extra.plane?new T.PlaneGeometry().rotateX(-Math.PI/2):new T.BoxGeometry(1,1,1),
     material:new T.MeshStandardMaterial({
      color:extra.plane?'#b7b6ad':color,
@@ -22,9 +23,13 @@ export function addStreetDetail(scene,Geo=window.Geo,aggregate=null){
     }),
     flat:!!extra.flat,
     items:[],
-   });
+   };
+   batches.set(key,batch);
   }
-  batches.get(key).items.push({x,y,z,angle,w,h,d});
+  return batch.items;
+ }
+ function addBox(w,h,d,color,x,y,z,angle=0,extra={}){
+  boxBatch(color,extra).push({x,y,z,angle,w,h,d});
  }
 
  const clearOfBuildings=(wx,wz,rad=1.2)=>{
@@ -134,13 +139,18 @@ export function addStreetDetail(scene,Geo=window.Geo,aggregate=null){
  for(const j of network(Geo).junctions){
   const {x,y}=j;
   const paint={flat:true,mark:true,plane:true,tile:`${Math.floor(x*S/320)},${Math.floor(y*S/320)}`};
+  let paintBatch;
   for(const {road:r,angle,incoming} of j.arms){
    const dx=Math.sin(angle),dz=Math.cos(angle),roadHalf=r.width*S/2;
    const cx=x*S+dx*(j.half*S+1),cz=y*S+dz*(j.half*S+1);
    for(let b=-roadHalf+.55;b<roadHalf-.25;b+=1.05){
-    addBox(.5,1,2.4,'#e4e2d8',cx+dz*b,.093,cz-dx*b,angle,paint);
+    (paintBatch??=boxBatch('#e4e2d8',paint)).push({x:cx+dz*b,y:.093,z:cz-dx*b,angle,w:.5,h:1,d:2.4});
    }
-   if(incoming)addBox(roadHalf*.92,1,.42,'#e4e2d8',cx+dx*2.5+dz*roadHalf*.45,.093,cz+dz*2.5-dx*roadHalf*.45,angle,paint);
+   if(incoming){
+    (paintBatch??=boxBatch('#e4e2d8',paint)).push({
+     x:cx+dx*2.5+dz*roadHalf*.45,y:.093,z:cz+dz*2.5-dx*roadHalf*.45,angle,w:roadHalf*.92,h:1,d:.42,
+    });
+   }
    if(!j.signal&&incoming){
     const sx=x*S+dx*(roadHalf+4.2)+dz*(roadHalf+.85),sz=y*S+dz*(roadHalf+4.2)-dx*(roadHalf+.85);
     stopSigns.push({x:sx,z:sz,angle});
