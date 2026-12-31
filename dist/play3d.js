@@ -43,7 +43,10 @@ if(Geo.data.elevation)Geo.elevation=terrainSampler(Geo.data.elevation,Geo.W,Geo.
 else fetch('assets/navigation-elevation.json').then(r=>r.ok?r.json():null).then(grids=>{
  Geo.elevation=terrainSampler(grids?.[config.id],Geo.W,Geo.H);
 }).catch(()=>{Geo.elevation=null});
-try{city=buildCity(canvas,Geo)}catch(e){$('play').disabled=true;$('play').textContent='3D graphics unavailable';$('loadStatus').textContent='This view needs WebGL 2. Open the game in a current browser with hardware acceleration enabled.';throw e}
+try{city=buildCity(canvas,Geo)}catch(error){
+ window.failStartup('The 3D view couldn’t start. Check that WebGL 2 is available, then try again.');
+ throw error;
+}
 // Keep the original Fall River save key so existing discoveries survive; every
 // additional destination gets its own independent local progress record.
 const {renderer,scene,camera,sun}=city,character=makeDetailedCharacter(scene),mini=$('mini').getContext('2d'),S=1/1.5,KEY=discoveryKey(config.id);
@@ -118,7 +121,6 @@ function changeCity(id){
  location.assign(url);
 }
 $('cityButton').onclick=openCities;$('startCityButton').onclick=openCities;$('mapCityButton').onclick=()=>{mapOpen=false;$('mapOverlay').classList.add('hidden');openCities()};$('closeCities').onclick=closeCities;
-$('welcome').textContent=config.welcome;$('introCopy').innerHTML=config.intro+'<br>Walk, look around, and find your next corner.';$('mapTitle').textContent=config.name.toUpperCase()+" / EXPLORER'S MAP";$('clockCity').textContent=config.name.toUpperCase()+' · DAYLIGHT';
 function isBlocked(x,y,radius=.35){let r=radius*1.5;if([[0,0],[r,0],[-r,0],[0,r],[0,-r]].some(([dx,dy])=>Geo.blocked(x+dx,y+dy)))return true;if(playerDriving.world.blocksWalker(x*S,y*S,radius))return true;if(!vehicle)for(const person of crowd.pedestrians){if((person.c.root.visible||person.knocked)&&Math.hypot((x-person.x)*S,(y-person.y)*S)<radius+(person.knocked?.55:.27))return true;}
  const sideLimit=.94+radius*.6,forwardLimit=2.32+radius*.6;
  // The sum of the half extents bounds either axis at every heading.
@@ -387,10 +389,15 @@ let ready=false;function frame(t){
  let dt=last?Math.max(0,Math.min((t-last)/1000,.05)):.016;last=t;pollPad(dt);
  if(conversation.active){audioEngine.setActive(inputFocused&&!document.hidden);showSpeaker(dt);presentation.render(t/1000);requestAnimationFrame(frame);return}
  if(photo.active||help.active){audioEngine.setActive(false);if(photo.active)photo.frame(dt);requestAnimationFrame(frame);return}
- audioEngine.setActive(started&&!paused&&!mapOpen&&inputFocused&&!document.hidden&&$('cityOverlay').classList.contains('hidden'));if(mapOpen&&t-mapDrawTime>150){mapDrawTime=t;drawMap($('bigmap').getContext('2d'),800,650,true)};if(started&&!paused&&!mapOpen&&$('cityOverlay').classList.contains('hidden'))update(dt);else if(!started){character.root.position.set(player.x*S,.08,player.y*S);character.root.rotation.y=player.heading;character.update(t/1000,false,false)}if(!paused){positionCamera(dt);presentation.render(t/1000)}if(!ready){ready=true;$('walkStart').disabled=false;$('play').disabled=false;$('play').innerHTML=`Start driving <span>↗</span>`;settings.intro();if(activeOverlay()===$('start')&&document.body.classList.contains('pad-nav'))focusMenu($('play'));$('game').dataset.ready='true'}requestAnimationFrame(frame)}
-requestAnimationFrame(frame);
+ audioEngine.setActive(started&&!paused&&!mapOpen&&inputFocused&&!document.hidden&&$('cityOverlay').classList.contains('hidden'));if(mapOpen&&t-mapDrawTime>150){mapDrawTime=t;drawMap($('bigmap').getContext('2d'),800,650,true)};if(started&&!paused&&!mapOpen&&$('cityOverlay').classList.contains('hidden'))update(dt);else if(!started){character.root.position.set(player.x*S,.08,player.y*S);character.root.rotation.y=player.heading;character.update(t/1000,false,false)}if(!paused||!ready){positionCamera(dt);presentation.render(t/1000)}if(!ready){ready=true;$('walkStart').disabled=false;$('play').disabled=false;$('play').innerHTML=`Start driving <span>↗</span>`;settings.intro();if(activeOverlay()===$('start')&&document.body.classList.contains('pad-nav'))focusMenu($('play'));$('game').dataset.ready='true'}requestAnimationFrame(frame)}
 const extrasContext={Geo,scene,sun,toast,S,places,config,presentation,lampHeadMat:city.lampHeadMat,player,cars,crowd,city,playerDriving,audio:audioEngine,teleport,closeMap(){if(mapOpen){document.activeElement?.blur();toggleMap()}},settings,get cockpit(){return !!vehicle&&firstPerson&&!lookingBack&&!photo.active},get quality(){return settings.tier},get vehicle(){return vehicle},get autoDriving(){return !!autoRoute},cancelAuto,get started(){return started},get paused(){return paused||photo.active||help.active||conversation.active},get mapOpen(){return mapOpen}};
 extrasContext.garage=createGarage(extrasContext);
 bindEVSelector(cars.find(c=>c.evId),city,settings,toast);
 fleet(player,extrasContext.quality,0);signals(player,0,extrasContext.quality);
 extrasContext.extras=initExtras(extrasContext);
+requestAnimationFrame(t=>{
+ try{frame(t)}catch(error){
+  console.error(error);
+  window.failStartup('The first 3D frame couldn’t render. Try loading the game again.');
+ }
+});

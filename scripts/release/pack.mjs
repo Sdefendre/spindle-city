@@ -35,20 +35,27 @@ for(const [city,asset] of Object.entries(mapAssets)){
 }
 
 let html=await readFile(resolve(source,'index.html'),'utf8');
-const boot='<script type="module" src="entry3d.js"></script>';
+const boot='<script type="module" src="entry3d.js" onerror="failStartup()"></script>';
 if(!html.includes(boot))throw Error('Cannot find the entry module');
 // A cached page may refer to the previous deploy's hash. A load error
 // can still boot from the original source modules retained on Pages.
-html=html.replace('</head>','<link rel="modulepreload" href="'+file+'"></head>')
- .replace(boot,`<script type="module" src="${file}" onerror="import('./entry3d.js')"></script>`);
+html=html.replace(boot,`<script type="module" src="${file}" onerror="import('./entry3d.js').catch(()=>failStartup())"></script>`);
 // Discover the selected map before waiting on stylesheets. The classic
 // cities script only reads the URL and saved city, and needs no body nodes.
 const cities=await readFile(resolve(source,'cities.js'),'utf8');
 const geography=await readFile(resolve(source,'geography.js'),'utf8');
 if(/<\/script/i.test(cities+geography))throw Error('A classic script contains an end tag');
 const tag='<script src="cities.js"></script><script src="geography.js"></script>';
-const styles='<link rel="stylesheet"';
-if(!html.includes(tag)||!html.includes(styles))throw Error('Missing map bootstrap');
+const shellTag='<script src="startup-shell.js"></script>';
+const styleFiles=['style.css','photo.css','hud.css'];
+const styles=styleFiles.map(name=>`<link rel="stylesheet" href="${name}">`).join('');
+if(!html.includes(tag)||!html.includes(styles)||!html.includes(shellTag))throw Error('Missing startup shell');
+const shell=await readFile(resolve(source,'startup-shell.js'),'utf8');
+if(/<\/script/i.test(shell))throw Error('The startup shell contains an end tag');
+// The complete first-screen cascade travels with the shell, preserving the
+// stylesheet order without making first paint wait for three more requests.
+const css=(await Promise.all(styleFiles.map(name=>readFile(resolve(source,name),'utf8')))).join('\n');
+if(/<\/style/i.test(css)||/@(?:import|charset)\b/i.test(css))throw Error('Cannot inline the startup styles');
 // Decode the selected map and index the streets as soon as it arrives.
 // Observe early rejection immediately. The entry module still receives the
 // original rejected promise and shows the same load error as local play.
@@ -60,12 +67,13 @@ const early=await build({
  `},
  platform:'browser',bundle:true,format:'iife',target:'es2022',minify:true,write:false
 });
-const preload=`<script>${cities}
+const preload=`<link rel="modulepreload" href="${file}"><script>${cities}
 window.activeCity.compactMap=${JSON.stringify(compactMaps)}[window.activeCity.id];
 ${geography}
 ${early.outputFiles[0].text}
 </script>`;
-html=html.replace(tag,'').replace(styles,()=>preload+styles);
+html=html.replace(tag,'').replace(styles,()=>preload+'<style>'+css+'</style>')
+ .replace(shellTag,()=>'<script>'+shell+'</script>');
 await writeFile(bundle.path,bundle.contents);
 await writeFile(resolve(dest,'index.html'),html);
 console.log(file,Object.keys(result.metafile.inputs).length,'modules,',bytes,'bytes gzipped');
