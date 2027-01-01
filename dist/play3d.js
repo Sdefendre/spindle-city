@@ -383,21 +383,49 @@ function pollPad(dt){const menu=activeOverlay();if(menu!==padMenu){padMenu=menu;
  if(p.pause){pause();return}if(p.map){toggleMap();return}if(p.view)setView();if(p.back)interact(true);else if(p.confirm)interact();
  if(p.left||p.right)tune(p.right?1:-1);
  const l=padFrame.look;if(l.x||l.y){yaw-=l.x*2.6*dt;pitch=Math.max(-.65,Math.min(.7,pitch+l.y*1.5*dt*settings.lookY));padLookHold=1.5}}
-let ready=false;function frame(t){
+const gl=renderer.getContext();
+let ready=false;
+
+function waitForFirstFrameRestore(){
+ // Three.js restores its GPU state before the next animation frame.
+ canvas.addEventListener('webglcontextrestored',()=>requestAnimationFrame(firstFrame),{once:true});
+ window.offerStartupRetry?.('Restoring the 3D view. You can wait or retry.');
+}
+
+function frame(t){
  const live=!!last&&started&&!document.hidden&&inputFocused&&!photo.active&&!conversation.active&&!help.active&&$('cityOverlay').classList.contains('hidden');
  settings.frame(t-last,live&&!paused&&!mapOpen,live&&(paused||mapOpen));
  let dt=last?Math.max(0,Math.min((t-last)/1000,.05)):.016;last=t;pollPad(dt);
- if(conversation.active){audioEngine.setActive(inputFocused&&!document.hidden);showSpeaker(dt);presentation.render(t/1000);requestAnimationFrame(frame);return}
- if(photo.active||help.active){audioEngine.setActive(false);if(photo.active)photo.frame(dt);requestAnimationFrame(frame);return}
- audioEngine.setActive(started&&!paused&&!mapOpen&&inputFocused&&!document.hidden&&$('cityOverlay').classList.contains('hidden'));if(mapOpen&&t-mapDrawTime>150){mapDrawTime=t;drawMap($('bigmap').getContext('2d'),800,650,true)};if(started&&!paused&&!mapOpen&&$('cityOverlay').classList.contains('hidden'))update(dt);else if(!started){character.root.position.set(player.x*S,.08,player.y*S);character.root.rotation.y=player.heading;character.update(t/1000,false,false)}if(!paused||!ready){positionCamera(dt);presentation.render(t/1000)}if(!ready){ready=true;$('walkStart').disabled=false;$('play').disabled=false;$('play').innerHTML=`Start driving <span>↗</span>`;settings.intro();if(activeOverlay()===$('start')&&document.body.classList.contains('pad-nav'))focusMenu($('play'));$('game').dataset.ready='true'}requestAnimationFrame(frame)}
+ if(conversation.active){audioEngine.setActive(inputFocused&&!document.hidden);showSpeaker(dt);presentation.render(t/1000);requestAnimationFrame(ready?frame:firstFrame);return}
+ if(photo.active||help.active){audioEngine.setActive(false);if(photo.active)photo.frame(dt);requestAnimationFrame(ready?frame:firstFrame);return}
+ audioEngine.setActive(started&&!paused&&!mapOpen&&inputFocused&&!document.hidden&&$('cityOverlay').classList.contains('hidden'));if(mapOpen&&t-mapDrawTime>150){mapDrawTime=t;drawMap($('bigmap').getContext('2d'),800,650,true)};if(started&&!paused&&!mapOpen&&$('cityOverlay').classList.contains('hidden'))update(dt);else if(!started){character.root.position.set(player.x*S,.08,player.y*S);character.root.rotation.y=player.heading;character.update(t/1000,false,false)}
+ if(!paused||!ready){positionCamera(dt);presentation.render(t/1000,ready)}
+ if(!ready){
+  // Rendering can return normally when the canvas loses its context.
+  if(gl.isContextLost()){waitForFirstFrameRestore();return}
+  $('walkStart').disabled=false;
+  $('play').disabled=false;
+  $('play').innerHTML=`Start driving <span>↗</span>`;
+  settings.intro();
+  if(activeOverlay()===$('start')&&document.body.classList.contains('pad-nav'))focusMenu($('play'));
+  canvas.dataset.ready='true';
+  ready=true;
+ }
+ requestAnimationFrame(frame);
+}
 const extrasContext={Geo,scene,sun,toast,S,places,config,presentation,lampHeadMat:city.lampHeadMat,player,cars,crowd,city,playerDriving,audio:audioEngine,teleport,closeMap(){if(mapOpen){document.activeElement?.blur();toggleMap()}},settings,get cockpit(){return !!vehicle&&firstPerson&&!lookingBack&&!photo.active},get quality(){return settings.tier},get vehicle(){return vehicle},get autoDriving(){return !!autoRoute},cancelAuto,get started(){return started},get paused(){return paused||photo.active||help.active||conversation.active},get mapOpen(){return mapOpen}};
 extrasContext.garage=createGarage(extrasContext);
 bindEVSelector(cars.find(c=>c.evId),city,settings,toast);
 fleet(player,extrasContext.quality,0);signals(player,0,extrasContext.quality);
 extrasContext.extras=initExtras(extrasContext);
-requestAnimationFrame(t=>{
- try{frame(t)}catch(error){
+function firstFrame(t){
+ try{
+  if(gl.isContextLost()){waitForFirstFrameRestore();return}
+  frame(t);
+ }catch(error){
+  if(gl.isContextLost()){waitForFirstFrameRestore();return}
   console.error(error);
   window.failStartup('The first 3D frame couldn’t render. Try loading the game again.');
  }
-});
+}
+requestAnimationFrame(firstFrame);

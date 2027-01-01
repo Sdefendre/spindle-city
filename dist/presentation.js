@@ -288,6 +288,19 @@ void main(){
  });
 
  let preset=PRESETS.high,post=false,wet=0,solarExposure=1.06,meter=null;
+ renderer.domElement?.addEventListener('webglcontextlost',()=>{
+  // A readback in flight at the time of loss belongs to the old meter.
+  meter?.dispose();
+  meter=null;
+ });
+ renderer.domElement?.addEventListener('webglcontextrestored',configureMeter);
+ function configureMeter(){
+  if(post&&isHalfFloatOk&&preset!==PRESETS.mobile&&renderer.readRenderTargetPixelsAsync){
+   meter??=makeExposureMeter(renderer,target.texture);
+  }else if(meter){
+   meter.dispose();meter=null;
+  }
+ }
  const passScene=new T.Scene(),passCamera=new T.Camera();
  passScene.add(new T.Mesh(new T.PlaneGeometry(2,2),mat));
  function resize(){
@@ -341,7 +354,7 @@ void main(){
    if(typeof opts.gold==='number')uniforms.gold.value=opts.gold;
    if(typeof opts.dayFactor==='number')uniforms.dayFactor.value=opts.dayFactor;
   },
-  render(time){
+  render(time,meterEnabled=true){
    if(!post){
     renderer.toneMappingExposure=solarExposure;
     renderer.render(scene,camera);
@@ -358,7 +371,9 @@ void main(){
    uniforms.sunDirView.value.copy(sunDirWorld).transformDirection(camera.matrixWorldInverse);
    uniforms.wetStrength.value=isHalfFloatOk&&preset!==PRESETS.mobile?reflectionStrength(wet):0;
    updateLamps();
-   uniforms.exposure.value=solarExposure*(meter?.update(time,uniforms.dayFactor.value)??1);
+   // The first canvas draw uses solar exposure. Readbacks start once play is ready.
+   const exposure=meterEnabled&&meter?meter.update(time,uniforms.dayFactor.value):1;
+   uniforms.exposure.value=solarExposure*exposure;
    renderer.setRenderTarget(null);
    renderer.render(passScene,passCamera);
   },
@@ -385,11 +400,7 @@ void main(){
    if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
    if(post&&!enabled)target.dispose();
    post=enabled;
-   if(post&&isHalfFloatOk&&preset!==PRESETS.mobile&&renderer.readRenderTargetPixelsAsync){
-    meter??=makeExposureMeter(renderer,target.texture);
-   }else if(meter){
-    meter.dispose();meter=null;
-   }
+   configureMeter();
    if(!post)return;
    uniforms.quality.value=preset.ao;
    uniforms.optics.value=preset.optics;

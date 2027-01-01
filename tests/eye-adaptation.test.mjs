@@ -68,3 +68,33 @@ test('one outstanding read at most, no exposure feedback and no lingering gain o
  assert.equal(renderer.toneMappingExposure,1.04);
  assert.equal(reads,2);
 });
+
+test('a restored context can measure exposure while the lost readback is still pending',async t=>{
+ const scene=new Scene(),camera=new PerspectiveCamera(),sun=new DirectionalLight();
+ globalThis.addEventListener=()=>{};
+ t.after(()=>{delete globalThis.addEventListener});
+ const reads=[];
+ const domElement=new EventTarget();
+ const renderer={domElement,shadowMap:{},extensions:{has:()=>true},getPixelRatio:()=>1,
+  getDrawingBufferSize:v=>v.set(800,600),setRenderTarget(){},render(){},
+  readRenderTargetPixelsAsync(){
+   return new Promise((resolve,reject)=>reads.push({resolve,reject}));
+  }};
+ const post=makePresentation(renderer,scene,camera);
+ post.setQuality(renderOptions(loadSettings(null),false,0,1),sun);
+ post.render(0,false);
+ assert.equal(reads.length,0);
+ post.render(.01);
+ assert.equal(reads.length,1);
+
+ domElement.dispatchEvent(new Event('webglcontextlost'));
+ domElement.dispatchEvent(new Event('webglcontextrestored'));
+ post.render(.1);
+ assert.equal(reads.length,2);
+ reads[0].reject(new Error('Lost GPU context'));
+ reads[1].resolve();
+ await Promise.resolve();
+ post.render(.4);
+ assert.equal(reads.length,3);
+ reads[2].resolve();
+});
