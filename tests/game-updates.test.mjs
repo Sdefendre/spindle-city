@@ -6,6 +6,69 @@ import {runInNewContext} from 'node:vm';
 const script=name=>readFileSync(new URL('../dist/'+name,import.meta.url),'utf8');
 const scope='https://game.example/spindle-city/';
 
+function startupShell({legacy=false}={}){
+ const hidden=new Set(['hidden']);
+ const retry={classList:{add:name=>hidden.add(name),remove:name=>hidden.delete(name)}};
+ const nodes={start:{dataset:{}},game:{dataset:{}},loadStatus:{textContent:'Loading the 3D city…'},
+  play:{disabled:true},walkStart:{disabled:true}};
+ if(!legacy)nodes.retryStartup=retry;
+ nodes.loadStatus.after=node=>{nodes[node.id]=node};
+ const window={},timers=new Map();
+ let observer,reloads=0;
+ runInNewContext(script('startup-shell.js'),{
+  window,document:{getElementById:id=>nodes[id],createElement:()=>retry},
+  location:{reload:()=>reloads++},
+  setTimeout:(fn,delay)=>{timers.set(delay,fn);return delay},
+  clearTimeout:id=>timers.delete(id),
+  MutationObserver:class{
+   constructor(fn){this.notify=fn}
+   observe(node){assert.equal(node,nodes.game);observer=this}
+   disconnect(){observer=null}
+  },
+ });
+ return {nodes,window,hidden,timers,retry,
+  get reloads(){return reloads},
+  wait(){const timer=timers.get(12000);timers.delete(12000);timer?.()},
+  ready(){
+   nodes.loadStatus.textContent='Movement controls';
+   nodes.game.dataset.ready='true';
+   observer?.notify();
+  },
+ };
+}
+
+test('the startup retry stays hidden on a fast load and disappears after a late first frame',()=>{
+ const fast=startupShell();
+ fast.ready();
+ assert.equal(fast.timers.size,0);
+ fast.wait();
+ assert.equal(fast.nodes.loadStatus.textContent,'Movement controls');
+ assert.ok(fast.hidden.has('hidden'));
+
+ const slow=startupShell();
+ slow.wait();
+ assert.match(slow.nodes.loadStatus.textContent,/still loading/i);
+ assert.equal(slow.nodes.start.dataset.failed,undefined);
+ assert.ok(slow.nodes.play.disabled&&slow.nodes.walkStart.disabled);
+ assert.ok(!slow.hidden.has('hidden'));
+ assert.equal(slow.reloads,0);
+ slow.retry.onclick();
+ assert.equal(slow.reloads,1);
+ slow.ready();
+ assert.ok(slow.hidden.has('hidden'));
+ assert.equal(slow.nodes.loadStatus.textContent,'Movement controls');
+});
+
+test('an explicit failure keeps its message and retry even on an older shell',()=>{
+ const shell=startupShell({legacy:true});
+ shell.window.failStartup('The city map couldn’t load.');
+ shell.wait();
+ assert.equal(shell.nodes.start.dataset.failed,'true');
+ assert.equal(shell.nodes.loadStatus.textContent,'The city map couldn’t load.');
+ assert.equal(shell.nodes.retryStartup,shell.retry);
+ assert.ok(!shell.hidden.has('hidden'));
+});
+
 function worker({offline=false,cacheOnlyMiss=false,status=200}={}){
  const requests=[],modes=[],cache=new Map(),events={};
  const self={registration:{scope},addEventListener:(name,fn)=>events[name]=fn};

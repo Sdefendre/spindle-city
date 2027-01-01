@@ -2,19 +2,36 @@
  const $=id=>document.getElementById(id),start=$('start'),canvas=$('game'),status=$('loadStatus');
  if(start.dataset.shellReady==='true')return;
  start.dataset.shellReady='true';
- window.failStartup=(message='The game files couldn’t load. Try loading again.')=>{
-  if(canvas.dataset.ready==='true'||start.dataset.failed==='true')return;
-  start.dataset.failed='true';
-  $('play').textContent='Unable to start';
-  $('play').disabled=$('walkStart').disabled=true;
-  status.textContent=message;
-  let retry=$('retryStartup');
+ let retry=$('retryStartup');
+ function showRetry(){
   if(!retry){
    retry=document.createElement('button');retry.id='retryStartup';retry.type='button';
    retry.className='start-city';retry.textContent='Retry loading';status.after(retry);
   }
   retry.onclick=()=>location.reload();
   retry.classList.remove('hidden');
+ }
+ const slowStart=setTimeout(()=>{
+  if(canvas.dataset.ready==='true')return;
+  status.textContent='Still loading the city. You can wait or retry.';
+  showRetry();
+ },12000);
+ const ready=new MutationObserver(()=>{
+  if(canvas.dataset.ready!=='true')return;
+  clearTimeout(slowStart);
+  ready.disconnect();
+  retry?.classList.add('hidden');
+ });
+ ready.observe(canvas,{attributes:true,attributeFilter:['data-ready']});
+ window.failStartup=(message='The game files couldn’t load. Try loading again.')=>{
+  if(canvas.dataset.ready==='true'||start.dataset.failed==='true')return;
+  clearTimeout(slowStart);
+  ready.disconnect();
+  start.dataset.failed='true';
+  $('play').textContent='Unable to start';
+  $('play').disabled=$('walkStart').disabled=true;
+  status.textContent=message;
+  showRetry();
  };
  const city=window.activeCity;
  if(!city)return;
