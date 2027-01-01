@@ -1,4 +1,5 @@
 import {background,prioritize} from './background-assets.js';
+import {unpackPlayer} from './player-pack.js';
 export const playerAsset='assets/models/fall-river-player.glb';
 export const walkerAsset='assets/models/npcs/npc_woman_casual.glb';
 export const workwearAsset='assets/models/npcs/npc_man_workwear.glb';
@@ -6,18 +7,29 @@ export const firstWalker=city=>city==='new-bedford'?'manWorkwear':'womanCasual';
 const pending=new Map();
 const canonical=path=>new URL(path,import.meta.url).href;
 const compact=new Set([walkerAsset,workwearAsset,playerAsset].map(canonical));
+// The packer supplies the content-addressed asset to the Pages bundle.
+const packedPlayer=typeof __SPINDLE_PACKED_PLAYER__==='string'?__SPINDLE_PACKED_PLAYER__:null;
 
 // Decode the precompressed, self-contained GLB only when needed. Some hosts
 // already expand .gz at the HTTP layer, so check the gzip signature first.
-async function transfer(path){
- const file=path.split('/').pop();
- const url=new URL('assets/models/compact/'+file+'.gz',import.meta.url);
+async function compactBytes(url){
  const response=await fetch(url.href,{priority:'high'});
  if(!response.ok)return null;
  const bytes=await response.arrayBuffer(),header=new Uint8Array(bytes);
  if(header[0]!==31||header[1]!==139)return bytes;
  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
  return new Response(stream).arrayBuffer();
+}
+
+async function transfer(path){
+ if(packedPlayer&&path===canonical(playerAsset)){
+  try{
+   const bytes=await compactBytes(new URL(packedPlayer,import.meta.url));
+   if(bytes)return unpackPlayer(new Uint8Array(bytes)).buffer;
+  }catch{/* A retired or invalid packed asset can use the standard GLB archive. */}
+ }
+ const file=path.split('/').pop();
+ return compactBytes(new URL('assets/models/compact/'+file+'.gz',import.meta.url));
 }
 
 export function warmCharacters(city){
