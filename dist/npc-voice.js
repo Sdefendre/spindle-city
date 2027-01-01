@@ -180,6 +180,7 @@ export function makeVoice(engine){
    const signal=request.signal;
    let bytes=warmed?.slice(0);
    let clip;
+   let stalled=false;
    // The opening resident already has a warm reply bank. Elsewhere, request
    // only the spoken line so unused topics cannot contend with the greeting.
    // decodeAudioData detaches its input, so copy clips held in memory.
@@ -192,15 +193,12 @@ export function makeVoice(engine){
    if(signal.aborted)return;
    if(!bytes){
     // An old service worker fetch can keep the HTTP cache entry busy.
-    const stalled=clip?.controller.signal.aborted;
+    stalled=clip?.controller.signal.aborted;
     bytes=await fetchClip(person.i,key,'high',signal,stalled?'no-store':undefined);
-    if(stalled&&bytes&&!signal.aborted){
-     clip.bytes=bytes;
-     bytes=bytes.slice(0);
-    }
    }
    if(!bytes||signal.aborted)return;
-   const buffer=await bus.context.decodeAudioData(bytes);
+   const buffer=await bus.context.decodeAudioData(stalled?bytes.slice(0):bytes);
+   if(stalled&&!signal.aborted)clip.bytes=bytes;
    play(id,buffer,key);
   }catch{/* A missing recording or canceled turn still has captions. */}
   finally{if(turn===id){request=null;warmReply()}}

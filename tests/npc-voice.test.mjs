@@ -35,7 +35,7 @@ function setup(t,city){
  const engine={dialogue:bus,muted:false,mix:{master:.8}};
  const fetch=globalThis.fetch;
  globalThis.fetch=(url,{signal,priority,cache})=>new Promise(resolve=>requests.push({
-  url,signal,priority,cache,finish:()=>resolve({ok:true,arrayBuffer:async()=>[1,2,3]})
+  url,signal,priority,cache,finish:(bytes=[1,2,3])=>resolve({ok:true,arrayBuffer:async()=>bytes})
  }));
  if(city)warmOpening(city);
  const voice=makeVoice(engine);
@@ -271,6 +271,33 @@ test('leaving during an opening wait cancels the turn and keeps the shared clip'
  await voice.speak({i:0},'Hi again','hello');
  assert.equal(requests.length,13);
  assert.equal(sources.length,1);
+});
+
+test('an undecodable retry can be requested again on the next turn',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const {engine,voice,requests,sources}=setup(t,'boston');
+ const decode=engine.dialogue.context.decodeAudioData;
+ engine.dialogue.context.decodeAudioData=async bytes=>{
+  if(!bytes.length)throw Error('Empty recording');
+  return decode(bytes);
+ };
+ const first=voice.speak({i:0},'Hi','hello');
+ t.mock.timers.tick(650);
+ await new Promise(setImmediate);
+ requests[13].finish([]);
+ await first;
+ assert.equal(sources.length,0);
+
+ const next=voice.speak({i:0},'Hi again','hello');
+ await new Promise(setImmediate);
+ assert.equal(requests.length,15);
+ assert.equal(requests[14].cache,'no-store');
+ requests[14].finish();
+ await next;
+ assert.equal(sources.length,1);
+ await voice.speak({i:0},'Hi once more','hello');
+ assert.equal(requests.length,15);
+ assert.equal(sources.length,2);
 });
 
 test('an alternate walker preserves the hint and a late clip stays silent after leaving',async t=>{
