@@ -31,3 +31,21 @@ They reached walking and decoded the first audible greeting on both inputs.
 | Controls ready | 3,846 ms | 3,820 ms | 3,729 ms | 3,747 ms |
 | Walking | 4,279 ms | 4,209 ms | 4,130 ms | 4,117 ms |
 | First audible greeting | 4,808 ms | 4,737 ms | 4,753 ms | 4,651 ms |
+
+The [before recording](before/beacon-street.webm) and
+[after recording](after/beacon-street.webm) show the view from the startup
+screen through arrival on Beacon Street, with the canopy transfer paced
+at the same rate as the canopy benchmark.
+
+The standard warm driving benchmark produced p95 frame times of 16.8,
+16.8, 16.8 and 16.7 ms in ABBA order. With High graphics, shadows and
+post-processing, all 45 detailed traffic cars moved in each rainy night test.
+
+| Rainy night forward drive | Desktop before | Desktop after | Touch before | Touch after |
+| --- | ---: | ---: | ---: | ---: |
+| FPS | 59.3 | 59.2 | 59.9 | 59.9 |
+| p95 frame time | 16.7 ms | 16.7 ms | 16.8 ms | 16.7 ms |
+
+Repeat visits served the compact map from cache. The authored approach
+greeting and typed food reply played on fresh and repeat visits with
+both optional model downloads off.
