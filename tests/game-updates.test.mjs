@@ -69,8 +69,10 @@ test('an explicit failure keeps its message and retry even on an older shell',()
  assert.ok(!shell.hidden.has('hidden'));
 });
 
-function worker({offline=false,cacheOnlyMiss=false,status=200}={}){
+function worker({offline=false,cacheOnlyMiss=false,status=200,reply}={}){
  const requests=[],modes=[],cache=new Map(),events={};
+ const timers=new Map();
+ let now=0;
  const self={registration:{scope},addEventListener:(name,fn)=>events[name]=fn};
  const caches={
   open:async()=>({put:(key,value)=>cache.set(key,value)}),
@@ -82,16 +84,28 @@ function worker({offline=false,cacheOnlyMiss=false,status=200}={}){
   requests.push([url,mode]);
   modes.push(options?.mode);
   if(offline)throw new Error('Offline');
+  if(reply)return reply;
   return {status:cacheOnlyMiss&&mode==='only-if-cached'?504:status,type:'basic',clone:()=>({url})};
  };
- runInNewContext(script('sw.js'),{self,caches,location:new URL(scope),URL,fetch});
- async function load(path,options={}){
+ runInNewContext(script('sw.js'),{self,caches,location:new URL(scope),URL,fetch,
+  setTimeout:(fn,delay)=>{timers.set(fn,now+delay);return fn},
+  clearTimeout:fn=>timers.delete(fn),
+ });
+ function advance(ms){
+  now+=ms;
+  for(const [fn,at] of timers)if(at<=now){timers.delete(fn);fn()}
+ }
+ function dispatch(path,options={}){
   const request={url:new URL(path,scope).href,headers:new Headers(),method:'GET',cache:'default',...options};
   const tasks=[];
   let response;
   events.fetch({request,respondWith:p=>response=p,waitUntil:p=>tasks.push(p)});
-  const result=await response;
-  await Promise.all(tasks);
+  return {response,complete:()=>Promise.all(tasks)};
+ }
+ async function load(path,options){
+  const pending=dispatch(path,options);
+  const result=await pending.response;
+  await pending.complete();
   return result;
  }
  async function message(data){
@@ -99,7 +113,7 @@ function worker({offline=false,cacheOnlyMiss=false,status=200}={}){
   events.message({data,waitUntil:task=>tasks.push(task)});
   await Promise.all(tasks);
  }
- return {load,requests,modes,cache,message};
+ return {load,dispatch,advance,requests,modes,cache,message};
 }
 
 test('ordinary navigation and code requests revalidate the HTTP cache, including non-precached scripts',async()=>{
@@ -138,6 +152,48 @@ test('a temporary server error can use an existing game shell',async()=>{
  const missing=worker({status:404});
  missing.cache.set(scope+'index.html','saved game');
  assert.equal((await missing.load('?city=boston',page)).status,404);
+});
+
+test('slow navigation serves the cached shell before the origin and keeps it after a late deploy response',async()=>{
+ const origin=Promise.withResolvers();
+ const {dispatch,advance,cache,requests}=worker({reply:origin.promise});
+ cache.set(scope+'index.html','known playable shell');
+ const visit=dispatch('?city=boston',{mode:'navigate',cache:'reload'});
+ let settled=false;
+ visit.response.then(()=>{settled=true});
+ advance(749);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(settled,false);
+ advance(1);
+ assert.equal(await visit.response,'known playable shell');
+ assert.deepEqual(requests,[[scope+'?city=boston','reload']]);
+
+ let canceled=false;
+ origin.resolve({type:'basic',status:200,clone:()=>'new shell with different bundle',
+  body:{cancel:()=>{canceled=true}}});
+ await visit.complete();
+ assert.ok(canceled);
+ assert.equal(cache.get(scope+'index.html'),'known playable shell');
+});
+
+test('a slow cache miss and a no-store request both await the original navigation',async()=>{
+ for(const requestCache of ['default','no-store']){
+  const origin=Promise.withResolvers();
+  const {dispatch,advance,cache,requests}=worker({reply:origin.promise});
+  if(requestCache==='no-store')cache.set(scope+'index.html','saved shell');
+  const visit=dispatch('?city=boston',{mode:'navigate',cache:requestCache});
+  let settled=false;
+  visit.response.then(()=>{settled=true});
+  advance(750);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(settled,false);
+  const fresh={type:'basic',status:200,clone:()=>'fresh shell'};
+  origin.resolve(fresh);
+  assert.equal(await visit.response,fresh);
+  await visit.complete();
+  assert.equal(cache.get(scope+'index.html'),'fresh shell');
+  assert.equal(requests.length,1);
+ }
 });
 
 async function game({controlled=true,waiting=false,compactMap,bundle}={}){
