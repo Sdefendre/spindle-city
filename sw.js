@@ -1,6 +1,6 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270101-cache-player-rig';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270101-retain-player-rig';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
@@ -9,6 +9,10 @@ const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 const SHELL=['./index.html','./style.css','./app.js','./photo.css','./hud.css','./manifest.webmanifest','./umbrellas.js'];
 const CODE=/\.(?:m?js|css|html|webmanifest)$/i,ASSET=/\.(?:png|jpe?g|webp|gif|svg|ico|glb|gz|gltf|bin|ktx2|json|m4a|mp3|ogg|wav|woff2?)$/i;
 const MAX_ASSETS=48,MAX_BYTES=4*1024*1024;
+// Pages sets this to the one packed rig named by its bundle.
+const PLAYER_ARCHIVE="spindle-player-265ba8481f184f13.glb.gz";
+const RETAINED_PLAYER=PLAYER_ARCHIVE&&new URL(PLAYER_ARCHIVE,SCOPE).href;
+let assetTrim=Promise.resolve();
 // Never store errors, partial (206), opaque or redirected responses (e.g. a hosting sign-in redirect).
 const storable=response=>response&&response.status===200&&response.type==='basic'&&!response.redirected;
 
@@ -36,11 +40,27 @@ async function cacheStartupFile(name){
 }
 
 async function putShell(key,response){try{const cache=await caches.open(SHELL_CACHE);await cache.put(key,response)}catch{}}
+function trimAssets(cache){
+ // Slow response bodies can finish independently. Trim each completed
+ // write against the latest keys, even when several writes finish together.
+ const trim=assetTrim.then(async()=>{
+  const keys=await cache.keys();
+  let excess=keys.length-MAX_ASSETS;
+  if(excess<=0)return;
+  for(const key of keys){
+   if(key.url===RETAINED_PLAYER)continue;
+   await cache.delete(key);
+   if(--excess===0)break;
+  }
+ });
+ assetTrim=trim.catch(()=>{});
+ return trim;
+}
 async function putAsset(request,response){try{
  const declared=Number(response.headers.get('content-length'));if(declared>MAX_BYTES)return;
  if(!declared){const blob=await response.clone().blob();if(blob.size>MAX_BYTES)return}
  const cache=await caches.open(ASSET_CACHE);await cache.put(request,response);
- const keys=await cache.keys();for(let i=0;i<keys.length-MAX_ASSETS;i++)await cache.delete(keys[i]);
+ await trimAssets(cache);
 }catch{}}
 // Versioned Cache Storage does not invalidate the browser's HTTP cache. Revalidate
 // even within the host's max-age so unchanged scripts can still use a 304.
