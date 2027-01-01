@@ -32,11 +32,33 @@ export function buildCity(canvas,geo=window.Geo){
  // A restrained ripple texture for the river and harbor; pavement is never used for water.
  const waterCanvas=document.createElement('canvas');waterCanvas.width=waterCanvas.height=256;const waterContext=waterCanvas.getContext('2d');waterContext.fillStyle='#d3e2e1';waterContext.fillRect(0,0,256,256);let waterSeed=901;for(let i=0;i<420;i++){waterSeed=(waterSeed*1664525+1013904223)>>>0;const x=waterSeed>>>24;waterSeed=(waterSeed*1664525+1013904223)>>>0;const y=waterSeed>>>24;waterContext.fillStyle=i%3?'rgba(89,129,137,.08)':'rgba(255,255,255,.18)';waterContext.fillRect(x,y,5+(waterSeed%20),1)}const waterTexture=new T.CanvasTexture(waterCanvas);waterTexture.colorSpace=T.SRGBColorSpace;waterTexture.wrapS=waterTexture.wrapT=T.RepeatWrapping;waterTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
  const sky=makeSky(scene);scene.environmentIntensity=.84;
- sceneryReady.then(()=>new HDRLoader().load('assets/materials/daylight.hdr',hdr=>{
+ const gl=renderer.getContext();
+ let environment=null;
+ function filterEnvironment(){
+  const hdr=sky.panorama.value;
+  if(!hdr||gl.isContextLost())return;
   const pmrem=new T.PMREMGenerator(renderer);
+  try{
+   const filtered=pmrem.fromEquirectangular(hdr);
+   if(gl.isContextLost()){filtered.dispose();return}
+   environment=filtered;
+   scene.environment=filtered.texture;
+  }finally{pmrem.dispose()}
+ }
+ // The panorama survives in CPU memory. Rebuild its filtered GPU texture after restore.
+ canvas.addEventListener('webglcontextlost',()=>{
+  environment?.dispose();
+  environment=null;
+  scene.environment=null;
+ });
+ canvas.addEventListener('webglcontextrestored',()=>{
+  renderer.setRenderTarget(null);
+  filterEnvironment();
+ });
+ sceneryReady.then(()=>new HDRLoader().load('assets/materials/daylight.hdr',hdr=>{
   hdr.mapping=T.EquirectangularReflectionMapping;
-  scene.environment=pmrem.fromEquirectangular(hdr).texture;
-  sky.panorama.value=hdr;pmrem.dispose();
+  sky.panorama.value=hdr;
+  filterEnvironment();
  }));
  // The surface materials take a single color and sample their images in
  // world space. Store only positions until assigning the final UVs.
