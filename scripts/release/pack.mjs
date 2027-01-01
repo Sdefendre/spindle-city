@@ -1,17 +1,32 @@
 // Optional Pages optimization. Local development still serves dist/ directly.
 // Output is a staging directory that already contains a copy of dist/.
 import {compactCityMap} from './compact-map.mjs';
+import {packPlayer} from '../../dist/player-pack.js';
 import {createHash} from 'node:crypto';
 import {build} from 'esbuild';
 import {readFile,writeFile} from 'node:fs/promises';
-import {gzipSync} from 'node:zlib';
+import {gunzipSync,gzipSync} from 'node:zlib';
 import {resolve,basename} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const source=fileURLToPath(new URL('../../dist/',import.meta.url));
 const dest=resolve(process.argv[2]||'');
 if(!process.argv[2]||dest===resolve(source))throw Error('Pass the staging directory, separate from dist/');
+let player,optimizedPlayer;
+try{
+ player=await readFile(resolve(source,'assets/models/compact/fall-river-player.glb.gz'));
+ optimizedPlayer=gzipSync(packPlayer(gunzipSync(player)),{level:9});
+}catch(error){
+ console.warn('Using the standard player archive:',error.message);
+}
+let packedPlayer=null;
+if(optimizedPlayer&&optimizedPlayer.length<player.length){
+ packedPlayer='spindle-player-'+createHash('sha256').update(optimizedPlayer).digest('hex').slice(0,16)+'.glb.gz';
+ await writeFile(resolve(dest,packedPlayer),optimizedPlayer);
+ console.log(packedPlayer,optimizedPlayer.length,'bytes gzipped');
+}
 const result=await build({
  entryPoints:[resolve(source,'entry3d.js')],bundle:true,platform:'browser',format:'esm',
+ define:{__SPINDLE_PACKED_PLAYER__:JSON.stringify(packedPlayer)},
  target:'es2022',outdir:dest,entryNames:'game-[hash]',minify:true,legalComments:'eof',
  external:['./vendor/wllama/index.min.js'],metafile:true,write:false
 });
