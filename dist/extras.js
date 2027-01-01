@@ -341,13 +341,13 @@ export function initExtras(g){
  }
  // Run just before each rendered frame, after the game has positioned the sun and camera.
  const render=g.presentation.render.bind(g.presentation);let last=performance.now();
- g.presentation.render=time=>{
+ g.presentation.render=(time,meterEnabled)=>{
   const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
   waterUniforms.uTime.value=time;
   try{if(g.started&&!g.paused&&!g.mapOpen)tick(dt);else applySky()}catch(e){console.error('extras',e)}
   try{
    umbrellas.update(weather.rain,g.quality);
-   render(time);
+   render(time,meterEnabled);
   }finally{umbrellas.restoreArms()}
  };
  applySky();
