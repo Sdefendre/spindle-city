@@ -287,13 +287,15 @@ uv venv --python 3.11 ~/.local/share/spindle-bpy
 uv pip install --python ~/.local/share/spindle-bpy/bin/python bpy==4.5.18 numpy==1.26.4
 ~/.local/share/spindle-bpy/bin/python scripts/bake-storefronts.py
 ~/.local/share/spindle-bpy/bin/python scripts/bake-canopy.py
+cwebp -lossless -exact -m 6 -metadata all dist/assets/materials/maple.png -o dist/assets/materials/maple.webp
 for model in y three x truck; do
   ~/.local/share/spindle-bpy/bin/python scripts/build-ev.py outputs/ev-originals "$model"
 done
 ```
 
-The first two scripts use Cycles for storefront and foliage textures. For
-vehicles, supply the credited source GLBs named by their Sketchfab UID in
+The first two scripts use Cycles for storefront and foliage textures. The
+`cwebp` encoder from libwebp updates the canopy texture the game loads.
+For vehicles, supply the credited source GLBs named by their Sketchfab UID in
 the originals folder. The converter exports scaled, simplified meshes to
 `dist/assets/models/ev/`. You can drive while the selected exterior streams in. The loaded mesh replaces a temporary body without moving the car.
 See [vehicle sources and changes](dist/assets/models/ev/CREDITS.txt).
