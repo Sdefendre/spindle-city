@@ -34,8 +34,8 @@ function setup(t,city){
  }};
  const engine={dialogue:bus,muted:false,mix:{master:.8}};
  const fetch=globalThis.fetch;
- globalThis.fetch=(url,{signal,priority})=>new Promise(resolve=>requests.push({
-  url,signal,priority,finish:()=>resolve({ok:true,arrayBuffer:async()=>[1,2,3]})
+ globalThis.fetch=(url,{signal,priority,cache})=>new Promise(resolve=>requests.push({
+  url,signal,priority,cache,finish:(bytes=[1,2,3])=>resolve({ok:true,arrayBuffer:async()=>bytes})
  }));
  if(city)warmOpening(city);
  const voice=makeVoice(engine);
@@ -227,6 +227,77 @@ test('early opening clips match each spawn and are reused without refetching',as
    assert.equal(requests.length,13);
   });
  }
+});
+
+test('a stalled opening recording hands off to a single demand request',async t=>{
+ for(const key of ['hello','greeting','food'])await t.test(key,async sub=>{
+  sub.mock.timers.enable({apis:['setTimeout']});
+  const {voice,requests,sources}=setup(sub,'boston');
+  const warmed=requests.find(request=>request.url.pathname.endsWith('/00/'+key+'.mp3'));
+  const line=voice.speak({i:0},'Avery speaks.',key);
+  sub.mock.timers.tick(649);
+  assert.equal(requests.length,13);
+  assert.equal(warmed.signal.aborted,false);
+  sub.mock.timers.tick(1);
+  await new Promise(setImmediate);
+  assert.equal(warmed.signal.aborted,true);
+  assert.equal(requests.length,14);
+  assert.equal(requests[13].url.href,warmed.url.href);
+  assert.equal(requests[13].priority,'high');
+   assert.equal(requests[13].cache,'no-store');
+  assert.equal(sources.length,0);
+  requests[13].finish();
+  await line;
+  assert.equal(sources.length,1);
+   warmed.finish();
+   await new Promise(setImmediate);
+   await voice.speak({i:0},'Avery repeats the line.',key);
+   assert.equal(requests.length,14);
+   assert.equal(sources.length,2);
+ });
+});
+
+test('leaving during an opening wait cancels the turn and keeps the shared clip',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const {voice,requests,sources}=setup(t,'boston');
+ const line=voice.speak({i:0},'Hi','hello');
+ voice.stop();
+ await line;
+ t.mock.timers.tick(650);
+ assert.equal(requests.length,13);
+ assert.equal(requests[0].signal.aborted,false);
+ assert.equal(sources.length,0);
+ requests[0].finish();
+ await voice.speak({i:0},'Hi again','hello');
+ assert.equal(requests.length,13);
+ assert.equal(sources.length,1);
+});
+
+test('an undecodable retry can be requested again on the next turn',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const {engine,voice,requests,sources}=setup(t,'boston');
+ const decode=engine.dialogue.context.decodeAudioData;
+ engine.dialogue.context.decodeAudioData=async bytes=>{
+  if(!bytes.length)throw Error('Empty recording');
+  return decode(bytes);
+ };
+ const first=voice.speak({i:0},'Hi','hello');
+ t.mock.timers.tick(650);
+ await new Promise(setImmediate);
+ requests[13].finish([]);
+ await first;
+ assert.equal(sources.length,0);
+
+ const next=voice.speak({i:0},'Hi again','hello');
+ await new Promise(setImmediate);
+ assert.equal(requests.length,15);
+ assert.equal(requests[14].cache,'no-store');
+ requests[14].finish();
+ await next;
+ assert.equal(sources.length,1);
+ await voice.speak({i:0},'Hi once more','hello');
+ assert.equal(requests.length,15);
+ assert.equal(sources.length,2);
 });
 
 test('an alternate walker preserves the hint and a late clip stays silent after leaving',async t=>{

@@ -4,17 +4,45 @@ import {actor,clipPath} from './voice-cast.js';
 // A hint for the usual starting sidewalk. walkStart confirms the actual
 // speaker on each device, which can differ with crowd size or obstructions.
 let opening;
+const OPENING_GRACE_MS=650;
 export function warmOpening(city){
  const id={boston:0,'fall-river':1,'new-bedford':2}[city];
  if(Number.isInteger(id)){
   const place=city.replace('-','');
   const keys=['hello','greeting','neighborhood',place,'drive','name-'+place,'food','mood','hobby','joke','bye','thanks','unsure'];
-  opening={id,clips:new Map(keys.map(key=>[key,fetchClip(id,key,'high')]))};
+  opening={id,clips:new Map(keys.map(key=>[key,openingClip(id,key)]))};
  }
 }
-function fetchClip(id,key,priority,signal){
+function fetchClip(id,key,priority,signal,cache){
  const url=new URL(clipPath(id,key),import.meta.url);
- return fetch(url,{priority,signal}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+ return fetch(url,{priority,signal,cache}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+}
+function openingClip(id,key){
+ const controller=new AbortController(),clip={controller};
+ clip.pending=fetchClip(id,key,'high',controller.signal).then(bytes=>{
+  clip.pending=null;
+  if(!controller.signal.aborted)clip.bytes=bytes;
+  return clip.bytes;
+ });
+ return clip;
+}
+function readOpening(clip,signal){
+ if(!clip.pending)return clip.bytes;
+ let timer,cancel;
+ const wait=new Promise(resolve=>{
+  cancel=()=>resolve(null);
+  signal.addEventListener('abort',cancel,{once:true});
+  timer=setTimeout(()=>{
+   // Let the active turn retry just this clip if the opening request stalls.
+   clip.pending=null;
+   clip.controller.abort();
+   resolve(null);
+  },OPENING_GRACE_MS);
+ });
+ return Promise.race([clip.pending,wait]).finally(()=>{
+  clearTimeout(timer);
+  signal.removeEventListener('abort',cancel);
+ });
 }
 
 function authoredOffset(buffer,approach){
@@ -151,18 +179,26 @@ export function makeVoice(engine){
   try{
    const signal=request.signal;
    let bytes=warmed?.slice(0);
+   let clip;
+   let stalled=false;
    // The opening resident already has a warm reply bank. Elsewhere, request
    // only the spoken line so unused topics cannot contend with the greeting.
    // decodeAudioData detaches its input, so copy clips held in memory.
    if(first?.id===person.i&&first.clips.has(key)){
-    bytes=(await first.clips.get(key))?.slice(0);
+    clip=first.clips.get(key);
+    bytes=(await readOpening(clip,signal))?.slice(0);
    }else if(key==='hello'&&alternate?.id===person.i){
     bytes=alternate.bytes?.slice(0);
    }
    if(signal.aborted)return;
-   if(!bytes)bytes=await fetchClip(person.i,key,'high',signal);
+   if(!bytes){
+    // An old service worker fetch can keep the HTTP cache entry busy.
+    stalled=clip?.controller.signal.aborted;
+    bytes=await fetchClip(person.i,key,'high',signal,stalled?'no-store':undefined);
+   }
    if(!bytes||signal.aborted)return;
-   const buffer=await bus.context.decodeAudioData(bytes);
+   const buffer=await bus.context.decodeAudioData(stalled?bytes.slice(0):bytes);
+   if(stalled&&!signal.aborted)clip.bytes=bytes;
    play(id,buffer,key);
   }catch{/* A missing recording or canceled turn still has captions. */}
   finally{if(turn===id){request=null;warmReply()}}
