@@ -27,9 +27,11 @@ function blocks(points){
 export function streetTrees(instance,trees,loader){
  const bark=new T.MeshStandardMaterial({color:'#584639',roughness:.96});
  const leaves=new T.Texture();
- sceneryReady.then(()=>loader.load('assets/materials/maple.png',image=>{
+ const upload=image=>{
   leaves.image=image;leaves.needsUpdate=true;
- }));
+ };
+ sceneryReady.then(()=>loader.load('assets/materials/maple.webp',upload,undefined,
+  ()=>loader.load('assets/materials/maple.png',upload)));
  leaves.colorSpace=T.SRGBColorSpace;
  const crown=new T.MeshStandardMaterial({map:leaves,alphaTest:.42,side:T.DoubleSide,roughness:1});
  const wood=new T.CylinderGeometry(.105,.185,2.5,8),cards=canopyGeometry();

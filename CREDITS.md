@@ -136,6 +136,9 @@ The traction motor, regenerative braking and reverse warning loops were generate
 ### City materials and electric vehicles
 
 The storefront atlas and maple canopy were baked in Blender 4.5 LTS.
+The game serves the canopy as lossless WebP, with the baked PNG as a fallback.
+To encode it from `dist/assets/materials`, run
+`cwebp -lossless -exact -m 6 -metadata all maple.png -o maple.webp`.
 Storefront names are fictional.
 
 The four vehicle GLBs are adaptations of community models by 763468712,
