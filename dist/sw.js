@@ -1,6 +1,6 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20261230-street-paint-batches';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20261231-smooth-start';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
@@ -58,12 +58,16 @@ async function immutable(event,request){
  return response;
 }
 async function networkFirst(event,request,key){
+ const readCached=()=>caches.match(key,{cacheName:SHELL_CACHE,ignoreSearch:true});
  try{
   const response=await revalidate(request);
+  if(request.mode==='navigate'&&response.status>=500&&response.status<600){
+   return (await readCached().catch(()=>null))??response;
+  }
   if(storable(response))event.waitUntil(putShell(key,response.clone()));
   return response;
  }catch(error){
-  const cached=await caches.match(key,{cacheName:SHELL_CACHE,ignoreSearch:true});
+  const cached=await readCached();
   if(cached)return cached;
   throw error;
  }

@@ -6,7 +6,7 @@ import {runInNewContext} from 'node:vm';
 const script=name=>readFileSync(new URL('../dist/'+name,import.meta.url),'utf8');
 const scope='https://game.example/spindle-city/';
 
-function worker({offline=false,cacheOnlyMiss=false}={}){
+function worker({offline=false,cacheOnlyMiss=false,status=200}={}){
  const requests=[],modes=[],cache=new Map(),events={};
  const self={registration:{scope},addEventListener:(name,fn)=>events[name]=fn};
  const caches={
@@ -19,7 +19,7 @@ function worker({offline=false,cacheOnlyMiss=false}={}){
   requests.push([url,mode]);
   modes.push(options?.mode);
   if(offline)throw new Error('Offline');
-  return {status:cacheOnlyMiss&&mode==='only-if-cached'?504:200,type:'basic',clone:()=>({url})};
+  return {status:cacheOnlyMiss&&mode==='only-if-cached'?504:status,type:'basic',clone:()=>({url})};
  };
  runInNewContext(script('sw.js'),{self,caches,location:new URL(scope),URL,fetch});
  async function load(path,options={}){
@@ -61,6 +61,20 @@ test('offline fallback serves cached pages and code, and leaves range and out-of
  await load('../outside.js');
  await load('https://other.example/app.js');
  assert.equal(requests.length,3);
+});
+
+test('a temporary server error can use an existing game shell',async()=>{
+ const {load,cache}=worker({status:503});
+ const page={mode:'navigate'};
+ assert.equal((await load('?city=boston',page)).status,503);
+ cache.set(scope+'index.html','saved game');
+ cache.set(scope+'geography.js','saved script');
+ assert.equal(await load('?city=boston',page),'saved game');
+ assert.equal((await load('geography.js')).status,503);
+
+ const missing=worker({status:404});
+ missing.cache.set(scope+'index.html','saved game');
+ assert.equal((await missing.load('?city=boston',page)).status,404);
 });
 
 async function game({controlled=true,waiting=false,compactMap,bundle}={}){

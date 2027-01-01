@@ -1,22 +1,21 @@
 import {prepareCity} from './load-map.js';
+import './startup-shell.js';
 const city=window.activeCity;
-async function loadCity(){
- await (window.cityPreparation??prepareCity(city));
- document.getElementById('bostonCredit').hidden=city.id!=='boston';
- const brandTitle=(city.brand||'SPINDLE CITY').replace(/\b\w+/g,w=>w[0]+w.slice(1).toLowerCase());
- document.title=`${brandTitle} Drive | ${city.name}`;
- const brandH1=document.querySelector('.brand h1');if(brandH1?.firstChild)brandH1.firstChild.nodeValue=city.brand||'SPINDLE CITY';
- const metaDesc=document.querySelector('meta[name="description"]');if(metaDesc)metaDesc.content=`Walk ${city.name} at street level in 3D. Explore real mapped streets, landmarks and waterfront.`;
- document.getElementById('game').setAttribute('aria-label',`3D ${city.name} street-level exploration game`);
- document.querySelectorAll('[data-city-name]').forEach(el=>el.textContent=city.name);
- document.querySelectorAll('[data-city-state]').forEach(el=>el.textContent=city.state);
- document.querySelectorAll('[data-city-short]').forEach(el=>el.textContent=city.short);
-}
-loadCity().then(async()=>{
+async function boot(){
+ try{await (window.cityPreparation??prepareCity(city))}
+ catch(error){
+  console.error(error);
+  window.failStartup('The city map couldn’t load. Check your connection and try again.');
+  return;
+ }
  // The map and game code get the connection first. Start the closest
- // speaker's lines before background scenery. Never await a media file.
+ // speaker’s lines before background scenery. Never await a media file.
  const [voice,prefs,actors]=await Promise.all([import('./npc-voice.js'),import('./preferences.js'),import('./character-assets.js')]);
  if(prefs.readPreference('sound')==='on')voice.warmOpening(city.id);
  actors.warmCharacters(city.id);
- return import('./play3d.js');
-}).catch(error=>{console.error(error);document.getElementById('play').disabled=true;document.getElementById('play').textContent='Unable to start 3D';document.getElementById('loadStatus').textContent='3D could not start in this browser. Try Chrome or Safari with WebGL enabled, then reload.';});
+ await import('./play3d.js');
+}
+boot().catch(error=>{
+ console.error(error);
+ window.failStartup('The game couldn’t finish loading. Try loading again.');
+});
