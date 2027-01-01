@@ -42,10 +42,11 @@ function findClip(clips, kind) {
   return clips.find((clip) => names.test(clip.name)) || (kind==='idle'?clips[0]:null);
 }
 
-/** Clone skinned meshes with independent bones, equivalent to SkeletonUtils.clone(). */
+/** Clone an NPC with its own bones and one palette per source skin. */
 function cloneRig(source) {
   const sourceForClone = new Map();
   const cloneForSource = new Map();
+  const skeletons = new Map();
   const clone = source.clone(true);
   const walkBoth = (a, b) => {
     sourceForClone.set(b, a);
@@ -56,9 +57,15 @@ function cloneRig(source) {
   clone.traverse((node) => {
     if (!node.isSkinnedMesh) return;
     const sourceMesh = sourceForClone.get(node);
-    if (!sourceMesh?.skeleton) return;
-    const skeleton = sourceMesh.skeleton.clone();
-    skeleton.bones = sourceMesh.skeleton.bones.map((bone) => cloneForSource.get(bone));
+    const sourceSkeleton = sourceMesh?.skeleton;
+    if (!sourceSkeleton) return;
+    // Primitives from one skin can share a bone palette within this NPC.
+    let skeleton = skeletons.get(sourceSkeleton);
+    if (!skeleton) {
+      skeleton = sourceSkeleton.clone();
+      skeleton.bones = sourceSkeleton.bones.map((bone) => cloneForSource.get(bone));
+      skeletons.set(sourceSkeleton, skeleton);
+    }
     node.bind(skeleton, sourceMesh.bindMatrix);
   });
   return clone;
