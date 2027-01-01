@@ -1,6 +1,6 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270101-retry-slow-start';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270101-fast-warm-navigation';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
@@ -57,11 +57,30 @@ async function immutable(event,request){
  if(storable(response))event.waitUntil(putShell(request.url,response.clone()));
  return response;
 }
+function navigationResponse(event,request,readCached){
+ const network=revalidate(request).then(response=>({response,fromNetwork:true}));
+ let timer;
+ const cached=new Promise(resolve=>{timer=setTimeout(resolve,750)}).then(async()=>{
+  const response=await readCached().catch(()=>undefined);
+  return response?{response,fromNetwork:false}:network;
+ });
+ const chosen=Promise.race([network,cached]).finally(()=>clearTimeout(timer));
+ // Let revalidation reach the response headers. A late page might reference
+ // files this worker has never served, so keep the cached playable shell.
+ event.waitUntil(chosen.then(result=>{
+  if(!result.fromNetwork)return network.then(({response})=>response.body?.cancel());
+ }).catch(()=>{}));
+ return chosen;
+}
 async function networkFirst(event,request,key){
  const readCached=()=>caches.match(key,{cacheName:SHELL_CACHE,ignoreSearch:true});
  try{
-  const response=await revalidate(request);
-  if(request.mode==='navigate'&&response.status>=500&&response.status<600){
+  const navigation=request.mode==='navigate';
+  const {response,fromNetwork}=navigation&&request.cache!=='no-store'
+   ?await navigationResponse(event,request,readCached)
+   :{response:await revalidate(request),fromNetwork:true};
+  if(!fromNetwork)return response;
+  if(navigation&&response.status>=500&&response.status<600){
    return (await readCached().catch(()=>null))??response;
   }
   if(storable(response))event.waitUntil(putShell(key,response.clone()));
