@@ -69,13 +69,18 @@ test('an explicit failure keeps its message and retry even on an older shell',()
  assert.ok(!shell.hidden.has('hidden'));
 });
 
-function worker({offline=false,cacheOnlyMiss=false,status=200,reply}={}){
- const requests=[],modes=[],cache=new Map(),events={};
+function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,reply}={}){
+ const requests=[],modes=[],cache=new Map(),assets=new Map(),events={};
  const timers=new Map();
  let now=0;
  const self={registration:{scope},addEventListener:(name,fn)=>events[name]=fn};
+ const keyOf=key=>typeof key==='string'?key:key.url;
  const caches={
-  open:async()=>({put:(key,value)=>cache.set(key,value)}),
+  open:async name=>{
+   const entries=name.includes('shell-')?cache:assets;
+   return {put:(key,value)=>entries.set(keyOf(key),value),match:key=>entries.get(keyOf(key)),
+    keys:()=>[...entries.keys()],delete:key=>entries.delete(keyOf(key))};
+  },
   match:async(key,{cacheName})=>cacheName.includes('shell-')?cache.get(key):undefined,
  };
  const fetch=async(request,options)=>{
@@ -85,7 +90,9 @@ function worker({offline=false,cacheOnlyMiss=false,status=200,reply}={}){
   modes.push(options?.mode);
   if(offline)throw new Error('Offline');
   if(reply)return reply;
-  return {status:cacheOnlyMiss&&mode==='only-if-cached'?504:status,type:'basic',clone:()=>({url})};
+  const code=mode==='only-if-cached'?(cacheOnlyStatus??(cacheOnlyMiss?504:status)):status;
+  return {status:code,type:'basic',
+   clone:()=>({url,headers:new Headers({'content-length':'100'})})};
  };
  runInNewContext(script('sw.js'),{self,caches,location:new URL(scope),URL,fetch,
   setTimeout:(fn,delay)=>{timers.set(fn,now+delay);return fn},
@@ -113,7 +120,7 @@ function worker({offline=false,cacheOnlyMiss=false,status=200,reply}={}){
   events.message({data,waitUntil:task=>tasks.push(task)});
   await Promise.all(tasks);
  }
- return {load,dispatch,advance,requests,modes,cache,message};
+ return {load,dispatch,advance,requests,modes,cache,assets,message};
 }
 
 test('ordinary navigation and code requests revalidate the HTTP cache, including non-precached scripts',async()=>{
@@ -125,6 +132,42 @@ test('ordinary navigation and code requests revalidate the HTTP cache, including
  assert.ok(cache.has(scope+'route-planner.js'));
  await load('app.js',{cache:'reload'});
  assert.equal(requests.at(-1)[1],'reload');
+});
+
+test('a hashed player archive reuses HTTP cache on the first controlled request and stays in bounded asset storage',async()=>{
+ const {load,requests,assets}=worker();
+ const file='spindle-player-0123456789abcdef.glb.gz',url=scope+file;
+ for(let i=0;i<48;i++)assets.set(scope+'street-'+i+'.png',i);
+ assert.equal((await load(file)).status,200);
+ assert.deepEqual(requests,[[url,'only-if-cached']]);
+ assert.equal(assets.size,48);
+ assert.equal(assets.has(scope+'street-0.png'),false);
+ assert.equal(await load(file),assets.get(url));
+ assert.deepEqual(requests,[[url,'only-if-cached']]);
+
+ for(const cache of ['no-store','no-cache','reload'])await load(file,{cache});
+ assert.deepEqual(requests.slice(1),[[url,'no-store'],[url,'no-cache'],[url,'reload']]);
+});
+
+test('legacy archives and similar filenames still revalidate, while failed player archive responses stay uncached',async()=>{
+ const {load,requests}=worker();
+ const nested='assets/spindle-player-0123456789abcdef.glb.gz';
+ const legacy='assets/models/compact/fall-river-player.glb.gz';
+ const query='spindle-player-0123456789abcdef.glb.gz?refresh=1';
+ for(const path of [nested,legacy,query])await load(path);
+ assert.deepEqual(requests,[nested,legacy,query].map(path=>[scope+path,'no-cache']));
+ const file='spindle-player-0123456789abcdef.glb.gz',url=scope+file;
+ for(const cacheOnlyStatus of [404,504]){
+  const uncached=worker({cacheOnlyStatus});
+  assert.equal((await uncached.load(file)).status,200);
+  assert.deepEqual(uncached.requests,[[url,'only-if-cached'],[url,'no-cache']]);
+ }
+ const cacheOnly=worker({cacheOnlyStatus:504});
+ assert.equal((await cacheOnly.load(file,{cache:'only-if-cached'})).status,504);
+ assert.deepEqual(cacheOnly.requests,[[url,'only-if-cached']]);
+ const missing=worker({status:404});
+ assert.equal((await missing.load(file)).status,404);
+ assert.equal(missing.assets.has(scope+file),false);
 });
 
 test('offline fallback serves cached pages and code, and leaves range and out-of-scope requests alone',async()=>{

@@ -1,6 +1,6 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270101-pack-player-rig';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270101-cache-player-rig';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
@@ -17,6 +17,7 @@ self.addEventListener('install',event=>event.waitUntil(caches.open(SHELL_CACHE).
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>(key.startsWith(PREFIX)||key.startsWith(LEGACY_PREFIX))&&key!==SHELL_CACHE&&key!==ASSET_CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 const COMPACT_MAP=/^(?:boston|fall-river|new-bedford)-map-[a-f0-9]{16}\.js$/;
 const GAME_BUNDLE=/^game-[A-Z0-9]{8}\.js$/;
+const PACKED_PLAYER=/^spindle-player-[a-f0-9]{16}\.glb\.gz$/;
 self.addEventListener('message',event=>{
  const {type,map,bundle}=event.data||{};
  if(type==='ACTIVATE_UPDATE')event.waitUntil(self.skipWaiting());
@@ -91,10 +92,26 @@ async function networkFirst(event,request,key){
   throw error;
  }
 }
-// Static assets: answer from cache when present and refresh in the background.
-async function staleWhileRevalidate(event,request){const cache=await caches.open(ASSET_CACHE),cached=await cache.match(request);
- const fresh=revalidate(request).then(response=>{if(storable(response))event.waitUntil(putAsset(request,response.clone()));return response});
- if(cached){event.waitUntil(fresh.catch(()=>{}));return cached}return fresh}
+async function fetchPackedPlayer(request){
+ if(request.cache!=='default')return fetch(request);
+ // A first, uncontrolled visit can leave the packed model in the HTTP cache.
+ // A missing or failed cached response still needs a normal origin request.
+ try{
+  const packed=await fetch(request,{mode:'same-origin',cache:'only-if-cached'});
+  if(storable(packed))return packed;
+ }catch{}
+ return revalidate(request);
+}
+async function assetResponse(event,request,packedPlayer){
+ const mode=request.cache;
+ if(packedPlayer&&(mode==='no-store'||mode==='reload'||mode==='no-cache'))return fetch(request);
+ const cache=await caches.open(ASSET_CACHE),cached=await cache.match(request);
+ if(packedPlayer&&cached)return cached;
+ const network=packedPlayer?fetchPackedPlayer(request):revalidate(request);
+ const fresh=network.then(response=>{if(storable(response))event.waitUntil(putAsset(request,response.clone()));return response});
+ if(cached){event.waitUntil(fresh.catch(()=>{}));return cached}
+ return fresh;
+}
 
 self.addEventListener('fetch',event=>{const request=event.request;
  // Leave alone: non-GET, media range requests (Safari needs real 206s), other origins, anything outside this app's scope.
@@ -107,5 +124,8 @@ self.addEventListener('fetch',event=>{const request=event.request;
   event.respondWith(immutable(event,request));return;
  }
  if(CODE.test(url.pathname))event.respondWith(networkFirst(event,request,request.url));
- else if(ASSET.test(url.pathname))event.respondWith(staleWhileRevalidate(event,request));
+ else if(ASSET.test(url.pathname)){
+  const packedPlayer=!url.search&&PACKED_PLAYER.test(file)&&url.pathname===new URL(file,SCOPE).pathname;
+  event.respondWith(assetResponse(event,request,packedPlayer));
+ }
 });
