@@ -6,7 +6,7 @@ matrices, and separate residents keep separate bones.
 
 A staged Chromium and Metal fixture loaded the actual casual woman,
 workwear man and jacket man. In each of its four poses, both camera views
-matched byte for byte. All 460,380 evaluated vertex positions and the
+matched byte for byte. All 460,380 evaluated Float32 vertex positions and the
 per-mesh bind matrices matched. A second copy of the woman had independent
 bones and palettes. The fixture did the following with shadows enabled.
 
@@ -43,8 +43,8 @@ endpoint includes the onset of the existing decoded recording.
 
 ## Boston walking and driving
 
-In normal Boston play, the conversation camera rendered two nine-part
-residents using 18 palettes before and two after. The player's 11 mesh
+During Boston quick chat, the two loaded nine-part resident models held
+18 palettes before and two after. The player's 11 mesh
 parts used one separate palette in both builds. Both inputs heard the
 existing greeting and typed reply on fresh and repeat visits with the
 optional AI and speech downloads off. Repeat visits used the cached map.
