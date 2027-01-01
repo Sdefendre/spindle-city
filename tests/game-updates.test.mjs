@@ -69,7 +69,7 @@ test('an explicit failure keeps its message and retry even on an older shell',()
  assert.ok(!shell.hidden.has('hidden'));
 });
 
-function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,reply}={}){
+function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,reply,playerArchive,assetWrite}={}){
  const requests=[],modes=[],cache=new Map(),assets=new Map(),events={};
  const timers=new Map();
  let now=0;
@@ -78,8 +78,13 @@ function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,re
  const caches={
   open:async name=>{
    const entries=name.includes('shell-')?cache:assets;
-   return {put:(key,value)=>entries.set(keyOf(key),value),match:key=>entries.get(keyOf(key)),
-    keys:()=>[...entries.keys()],delete:key=>entries.delete(keyOf(key))};
+   return {put:async(key,value)=>{
+    const id=keyOf(key);
+    if(entries===assets&&assetWrite)await assetWrite(id);
+    entries.delete(id);
+    entries.set(id,value);
+   },match:key=>entries.get(keyOf(key)),
+   keys:()=>[...entries.keys()].map(url=>({url})),delete:key=>entries.delete(keyOf(key))};
   },
   match:async(key,{cacheName})=>cacheName.includes('shell-')?cache.get(key):undefined,
  };
@@ -94,7 +99,9 @@ function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,re
   return {status:code,type:'basic',
    clone:()=>({url,headers:new Headers({'content-length':'100'})})};
  };
- runInNewContext(script('sw.js'),{self,caches,location:new URL(scope),URL,fetch,
+ const source=script('sw.js');
+ const staged=playerArchive?source.replace("const PLAYER_ARCHIVE='';",`const PLAYER_ARCHIVE=${JSON.stringify(playerArchive)};`):source;
+ runInNewContext(staged,{self,caches,location:new URL(scope),URL,fetch,
   setTimeout:(fn,delay)=>{timers.set(fn,now+delay);return fn},
   clearTimeout:fn=>timers.delete(fn),
  });
@@ -168,6 +175,49 @@ test('legacy archives and similar filenames still revalidate, while failed playe
  const missing=worker({status:404});
  assert.equal((await missing.load(file)).status,404);
  assert.equal(missing.assets.has(scope+file),false);
+});
+
+test('only the released player archive survives pressure inside the 48-entry asset cap',async()=>{
+ const active='spindle-player-0123456789abcdef.glb.gz';
+ const old='spindle-player-1111111111111111.glb.gz';
+ const {load,assets,requests}=worker({playerArchive:active});
+ for(const path of [active,old])assert.equal((await load(path)).status,200);
+ for(let i=0;i<47;i++)await load('assets/street-'+i+'.png');
+ assert.equal(assets.size,48);
+ assert.ok(assets.has(scope+active));
+ assert.equal(assets.has(scope+old),false);
+ for(let i=0;i<47;i++)assert.ok(assets.has(scope+'assets/street-'+i+'.png'));
+
+ const transfers=requests.length;
+ assert.equal(await load(active),assets.get(scope+active));
+ assert.equal(requests.length,transfers);
+
+ const raw=worker();
+ for(let i=0;i<48;i++)await raw.load('assets/street-'+i+'.png');
+ assert.equal(raw.assets.size,48);
+ assert.ok(raw.assets.has(scope+'assets/street-0.png'));
+});
+
+test('a late older rig write cannot displace the released rig or grow the asset cache',async()=>{
+ const active='spindle-player-0123456789abcdef.glb.gz';
+ const old='spindle-player-1111111111111111.glb.gz';
+ const slowWrite=Promise.withResolvers();
+ const {dispatch,load,assets}=worker({playerArchive:active,
+  assetWrite:url=>url===scope+old?slowWrite.promise:undefined});
+ const delayed=dispatch(old);
+ await delayed.response;
+ await load(active);
+ // These writes complete while the retired rig body is still in flight.
+ await Promise.all(Array.from({length:52},(_,i)=>load('assets/traffic-'+i+'.glb')));
+ assert.equal(assets.size,48);
+ assert.ok(assets.has(scope+active));
+ slowWrite.resolve();
+ await delayed.complete();
+ assert.equal(assets.size,48);
+ assert.ok(assets.has(scope+active));
+ assert.ok(assets.has(scope+old));
+ assert.equal(assets.has(scope+'assets/traffic-5.glb'),false);
+ assert.ok(assets.has(scope+'assets/traffic-6.glb'));
 });
 
 test('offline fallback serves cached pages and code, and leaves range and out-of-scope requests alone',async()=>{

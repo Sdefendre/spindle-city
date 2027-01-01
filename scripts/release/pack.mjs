@@ -89,6 +89,11 @@ ${early.outputFiles[0].text}
 </script>`;
 html=html.replace(tag,'').replace(styles,()=>preload+'<style>'+css+'</style>')
  .replace(shellTag,()=>'<script>'+shell+'</script>');
+const worker=await readFile(resolve(source,'sw.js'),'utf8');
+const playerArchive="const PLAYER_ARCHIVE='';";
+if(!worker.includes(playerArchive))throw Error('Missing player cache entry in the service worker');
+await writeFile(resolve(dest,'sw.js'),worker.replace(playerArchive,
+ ()=>`const PLAYER_ARCHIVE=${JSON.stringify(packedPlayer||'')};`));
 await writeFile(bundle.path,bundle.contents);
 await writeFile(resolve(dest,'index.html'),html);
 console.log(file,Object.keys(result.metafile.inputs).length,'modules,',bytes,'bytes gzipped');
