@@ -1,0 +1,38 @@
+(()=>{
+ const $=id=>document.getElementById(id),start=$('start'),canvas=$('game'),status=$('loadStatus');
+ if(start.dataset.shellReady==='true')return;
+ start.dataset.shellReady='true';
+ window.failStartup=(message='The game files couldn’t load. Try loading again.')=>{
+  if(canvas.dataset.ready==='true'||start.dataset.failed==='true')return;
+  start.dataset.failed='true';
+  $('play').textContent='Unable to start';
+  $('play').disabled=$('walkStart').disabled=true;
+  status.textContent=message;
+  let retry=$('retryStartup');
+  if(!retry){
+   retry=document.createElement('button');retry.id='retryStartup';retry.type='button';
+   retry.className='start-city';retry.textContent='Retry loading';status.after(retry);
+  }
+  retry.onclick=()=>location.reload();
+  retry.classList.remove('hidden');
+ };
+ const city=window.activeCity;
+ if(!city)return;
+ const brand=city.brand||'SPINDLE CITY';
+ const brandTitle=brand.replace(/\b\w+/g,word=>word[0]+word.slice(1).toLowerCase());
+ document.title=brandTitle+' Drive | '+city.name;
+ document.querySelector('meta[name="description"]').content='Walk '+city.name+' at street level in 3D. Explore real mapped streets, landmarks and waterfront.';
+ document.querySelector('.brand h1').firstChild.nodeValue=brand;
+ for(const [key,value] of [['name',city.name],['state',city.state],['short',city.short]]){
+  document.querySelectorAll('[data-city-'+key+']').forEach(node=>node.textContent=value);
+ }
+ $('welcome').textContent=city.welcome;
+ const intro=$('introCity');
+ if(intro)intro.textContent=city.intro;
+ else $('introCopy').firstChild.nodeValue=city.intro;
+ $('district').textContent=city.name.toUpperCase();
+ $('mapTitle').textContent=city.name.toUpperCase()+" / EXPLORER'S MAP";
+ $('clockCity').textContent=city.name.toUpperCase()+' · DAYLIGHT';
+ $('bostonCredit').hidden=city.id!=='boston';
+ canvas.setAttribute('aria-label','3D '+city.name+' street-level exploration game');
+})();

@@ -4,12 +4,12 @@
 window.createGeography=(d=>{
  const W=d.width,H=d.height,min=Math.min,max=Math.max;
  // Trace the original coordinates and collect their map bounds in one pass.
- function outline(points,close){
-  const path=new Path2D();
+ function outline(points,close,trace=true){
+  const path=trace?new Path2D():null;
   let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
   for(let i=0;i<points.length;i++){
    const point=points[i],x=point[0],y=point[1];
-   if(i)path.lineTo(x,y);else path.moveTo(x,y);
+   if(path){if(i)path.lineTo(x,y);else path.moveTo(x,y)}
    left=min(left,x);top=min(top,y);
    right=max(right,x);bottom=max(bottom,y);
   }
@@ -21,8 +21,17 @@ window.createGeography=(d=>{
   return {...item,box,path};
  });
  const widths={motorway:29,motorway_link:18,trunk:28,trunk_link:18,primary:26,secondary:23,tertiary:21,residential:18,unclassified:18,living_street:15,service:12,pedestrian:12,footway:6,path:5,cycleway:7,steps:5};
- const roads=prepare(d.roads.filter(r=>widths[r.type]),false).map(r=>({...r,width:widths[r.type],drive:!['footway','path','cycleway','steps','pedestrian'].includes(r.type)})).sort((a,b)=>Number(a.layer)-Number(b.layer));
- const buildings=prepare(d.buildings,true),areas=prepare(d.areas,true),water=prepare(d.water,true),streams=prepare(d.streams,false);
+ // Only the legacy canvas renderer needs road and stream paths. Routing
+ // and the 3D street map use the coordinates and bounds directly.
+ const openPath=item=>{
+  const {box}=outline(item.p,false,false);
+  let path;
+  return {...item,box,get path(){return path??=outline(item.p,false).path}};
+ };
+ const roads=d.roads.filter(r=>widths[r.type]).map(r=>Object.assign(openPath(r),{
+  width:widths[r.type],drive:!['footway','path','cycleway','steps','pedestrian'].includes(r.type),
+ })).sort((a,b)=>Number(a.layer)-Number(b.layer));
+ const buildings=prepare(d.buildings,true),areas=prepare(d.areas,true),water=prepare(d.water,true),streams=d.streams.map(openPath);
  let coast=d.coast.map(p=>p.slice());while(coast.length>1){let joined=false;outer:for(let i=0;i<coast.length;i++)for(let j=i+1;j<coast.length;j++){let a=coast[i],b=coast[j];const eq=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<1;if(eq(a.at(-1),b[0]))a=a.concat(b.slice(1));else if(eq(b.at(-1),a[0]))a=b.concat(a.slice(1));else if(eq(a.at(-1),b.at(-1)))a=a.concat(b.reverse().slice(1));else if(eq(a[0],b[0]))a=b.reverse().concat(a.slice(1));else continue;coast[i]=a;coast.splice(j,1);joined=true;break outer}if(!joined)break}
  const coastWater=coast.map(p=>{let a=p.slice();if(a[0][1]>a.at(-1)[1])a.reverse();a.push([-7000,a.at(-1)[1]],[-7000,a[0][1]]);const {path,box}=outline(a,true);return{p:a,coastPoints:p.length,path,box}});
  const waterAll=[...water,...coastWater];const hit=document.createElement('canvas').getContext('2d');
@@ -154,10 +163,18 @@ window.createGeography=(d=>{
  for(const r of roads){if(!visible(r,v))continue;c.strokeStyle=r.drive?'#555f5c':'#bfb89a';c.lineWidth=r.width;c.stroke(r.path);if(detail&&r.drive&&r.width>18){c.strokeStyle='#d1c491';c.setLineDash([12,15]);c.lineWidth=1;c.stroke(r.path);c.setLineDash([])}}
  for(let i=0;i<buildings.length;i++){let b=buildings[i];if(!visible(b,v))continue;if(detail){c.save();c.translate(4,6);c.fillStyle='#172b2545';c.fill(b.path);c.restore()}let large=(b.box.r-b.box.x)*(b.box.b-b.box.y)>5000;c.fillStyle=large?'#8e725b':['#a09a84','#b09f85','#939788','#a38a74'][i%4];c.fill(b.path);c.strokeStyle=large?'#645548':'#6e7567';c.lineWidth=detail?2:1;c.stroke(b.path);if(detail&&b.box.r-b.box.x>16&&b.box.b-b.box.y>16){let x=(b.box.x+b.box.r)/2,y=(b.box.y+b.box.b)/2;if(hit.isPointInPath(b.path,x,y)){c.fillStyle='#626d63';c.fillRect(x-3,y-3,6,6)}}}
  if(detail){const used=new Set();for(const r of roads){if(!visible(r,v)||!r.name||used.has(r.name)||!r.drive||r.type==='service')continue;const segs=r.p.map((p,i)=>i?{a:r.p[i-1],b:p,len:Math.hypot(p[0]-r.p[i-1][0],p[1]-r.p[i-1][1])}:null).filter(Boolean).sort((a,b)=>b.len-a.len);let s=segs[0];if(!s||s.len<65)continue;let x=(s.a[0]+s.b[0])/2,y=(s.a[1]+s.b[1])/2;if(v&&(x<v.x||x>v.r||y<v.y||y>v.b))continue;used.add(r.name);let a=Math.atan2(s.b[1]-s.a[1],s.b[0]-s.a[0]);if(a>Math.PI/2||a< -Math.PI/2)a+=Math.PI;c.save();c.translate(x,y);c.rotate(a);c.font='600 8px sans-serif';c.textAlign='center';c.fillStyle='#ebe9d0';c.strokeStyle='#4b5750';c.lineWidth=3;c.strokeText(r.name.toUpperCase(),0,-r.width/2-7);c.fillText(r.name.toUpperCase(),0,-r.width/2-7);c.restore()}}}
- const map=document.createElement('canvas');map.width=700;map.height=Math.round(700*H/W);let mc=map.getContext('2d');mc.scale(700/W,700/W);draw(mc,null,false);
+ let map;
+ function overview(){
+  if(!map){
+   const canvas=document.createElement('canvas');canvas.width=700;canvas.height=Math.round(700*H/W);
+   const mc=canvas.getContext('2d');mc.scale(700/W,700/W);draw(mc,null,false);
+   map=canvas;
+  }
+  return map;
+ }
  const driving=roads.filter(r=>r.drive&&!r.type.includes('motorway')&&r.p.length>1);
  function routePoint(route,t){const p=route.p;let total=0;const lens=[];for(let i=1;i<p.length;i++){let l=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);lens.push(l);total+=l}let dist=((t%total)+total)%total;for(let i=0;i<lens.length;i++){if(dist<=lens[i]){let f=dist/(lens[i]||1),a=p[i],b=p[i+1],angle=Math.atan2(b[1]-a[1],b[0]-a[0]);return{x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,angle}}dist-=lens[i]}return{x:p[0][0],y:p[0][1],angle:0}}
- return{W,H,roads,buildings,areas,waterAll,streams,draw,map,blocked,inBuilding,safePoint,nearestRoad,routePoint,driving,data:d};
+ return{W,H,roads,buildings,areas,waterAll,streams,draw,get map(){return overview()},blocked,inBuilding,safePoint,nearestRoad,routePoint,driving,data:d};
 });
 // Some callers preload a map. The game normally waits for the selected city.
 if(window.CITY_DATA)window.Geo=window.createGeography(window.CITY_DATA);

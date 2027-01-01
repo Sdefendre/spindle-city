@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f4f4f4"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Spindle City"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314213d'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='26' fill='%23f4f4f4'%3ESC%3C/text%3E%3C/svg%3E" type="image/svg+xml"><title>Spindle City Drive | Fall River</title><meta name="description" content="Walk Fall River at street level in 3D. Explore real mapped streets, discover landmarks and drive through the city."><script>'use strict';
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f4f4f4"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Spindle City"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314213d'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='26' fill='%23f4f4f4'%3ESC%3C/text%3E%3C/svg%3E" type="image/svg+xml"><title>Spindle City Drive</title><meta name="description" content="Walk through real mapped streets in 3D. Explore landmarks, meet locals and drive through the city."><link rel="modulepreload" href="game-G3ZO7XA7.js"><script>'use strict';
 // Destinations load independently. The first five places form each passport tour.
 window.CITY_CONFIGS={
  fallRiver:{
@@ -51,12 +51,12 @@ window.activeCity.compactMap={"boston":"boston-map-2e540953eeaedbe3.js","fall-ri
 window.createGeography=(d=>{
  const W=d.width,H=d.height,min=Math.min,max=Math.max;
  // Trace the original coordinates and collect their map bounds in one pass.
- function outline(points,close){
-  const path=new Path2D();
+ function outline(points,close,trace=true){
+  const path=trace?new Path2D():null;
   let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
   for(let i=0;i<points.length;i++){
    const point=points[i],x=point[0],y=point[1];
-   if(i)path.lineTo(x,y);else path.moveTo(x,y);
+   if(path){if(i)path.lineTo(x,y);else path.moveTo(x,y)}
    left=min(left,x);top=min(top,y);
    right=max(right,x);bottom=max(bottom,y);
   }
@@ -68,8 +68,17 @@ window.createGeography=(d=>{
   return {...item,box,path};
  });
  const widths={motorway:29,motorway_link:18,trunk:28,trunk_link:18,primary:26,secondary:23,tertiary:21,residential:18,unclassified:18,living_street:15,service:12,pedestrian:12,footway:6,path:5,cycleway:7,steps:5};
- const roads=prepare(d.roads.filter(r=>widths[r.type]),false).map(r=>({...r,width:widths[r.type],drive:!['footway','path','cycleway','steps','pedestrian'].includes(r.type)})).sort((a,b)=>Number(a.layer)-Number(b.layer));
- const buildings=prepare(d.buildings,true),areas=prepare(d.areas,true),water=prepare(d.water,true),streams=prepare(d.streams,false);
+ // Only the legacy canvas renderer needs road and stream paths. Routing
+ // and the 3D street map use the coordinates and bounds directly.
+ const openPath=item=>{
+  const {box}=outline(item.p,false,false);
+  let path;
+  return {...item,box,get path(){return path??=outline(item.p,false).path}};
+ };
+ const roads=d.roads.filter(r=>widths[r.type]).map(r=>Object.assign(openPath(r),{
+  width:widths[r.type],drive:!['footway','path','cycleway','steps','pedestrian'].includes(r.type),
+ })).sort((a,b)=>Number(a.layer)-Number(b.layer));
+ const buildings=prepare(d.buildings,true),areas=prepare(d.areas,true),water=prepare(d.water,true),streams=d.streams.map(openPath);
  let coast=d.coast.map(p=>p.slice());while(coast.length>1){let joined=false;outer:for(let i=0;i<coast.length;i++)for(let j=i+1;j<coast.length;j++){let a=coast[i],b=coast[j];const eq=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<1;if(eq(a.at(-1),b[0]))a=a.concat(b.slice(1));else if(eq(b.at(-1),a[0]))a=b.concat(a.slice(1));else if(eq(a.at(-1),b.at(-1)))a=a.concat(b.reverse().slice(1));else if(eq(a[0],b[0]))a=b.reverse().concat(a.slice(1));else continue;coast[i]=a;coast.splice(j,1);joined=true;break outer}if(!joined)break}
  const coastWater=coast.map(p=>{let a=p.slice();if(a[0][1]>a.at(-1)[1])a.reverse();a.push([-7000,a.at(-1)[1]],[-7000,a[0][1]]);const {path,box}=outline(a,true);return{p:a,coastPoints:p.length,path,box}});
  const waterAll=[...water,...coastWater];const hit=document.createElement('canvas').getContext('2d');
@@ -201,18 +210,544 @@ window.createGeography=(d=>{
  for(const r of roads){if(!visible(r,v))continue;c.strokeStyle=r.drive?'#555f5c':'#bfb89a';c.lineWidth=r.width;c.stroke(r.path);if(detail&&r.drive&&r.width>18){c.strokeStyle='#d1c491';c.setLineDash([12,15]);c.lineWidth=1;c.stroke(r.path);c.setLineDash([])}}
  for(let i=0;i<buildings.length;i++){let b=buildings[i];if(!visible(b,v))continue;if(detail){c.save();c.translate(4,6);c.fillStyle='#172b2545';c.fill(b.path);c.restore()}let large=(b.box.r-b.box.x)*(b.box.b-b.box.y)>5000;c.fillStyle=large?'#8e725b':['#a09a84','#b09f85','#939788','#a38a74'][i%4];c.fill(b.path);c.strokeStyle=large?'#645548':'#6e7567';c.lineWidth=detail?2:1;c.stroke(b.path);if(detail&&b.box.r-b.box.x>16&&b.box.b-b.box.y>16){let x=(b.box.x+b.box.r)/2,y=(b.box.y+b.box.b)/2;if(hit.isPointInPath(b.path,x,y)){c.fillStyle='#626d63';c.fillRect(x-3,y-3,6,6)}}}
  if(detail){const used=new Set();for(const r of roads){if(!visible(r,v)||!r.name||used.has(r.name)||!r.drive||r.type==='service')continue;const segs=r.p.map((p,i)=>i?{a:r.p[i-1],b:p,len:Math.hypot(p[0]-r.p[i-1][0],p[1]-r.p[i-1][1])}:null).filter(Boolean).sort((a,b)=>b.len-a.len);let s=segs[0];if(!s||s.len<65)continue;let x=(s.a[0]+s.b[0])/2,y=(s.a[1]+s.b[1])/2;if(v&&(x<v.x||x>v.r||y<v.y||y>v.b))continue;used.add(r.name);let a=Math.atan2(s.b[1]-s.a[1],s.b[0]-s.a[0]);if(a>Math.PI/2||a< -Math.PI/2)a+=Math.PI;c.save();c.translate(x,y);c.rotate(a);c.font='600 8px sans-serif';c.textAlign='center';c.fillStyle='#ebe9d0';c.strokeStyle='#4b5750';c.lineWidth=3;c.strokeText(r.name.toUpperCase(),0,-r.width/2-7);c.fillText(r.name.toUpperCase(),0,-r.width/2-7);c.restore()}}}
- const map=document.createElement('canvas');map.width=700;map.height=Math.round(700*H/W);let mc=map.getContext('2d');mc.scale(700/W,700/W);draw(mc,null,false);
+ let map;
+ function overview(){
+  if(!map){
+   const canvas=document.createElement('canvas');canvas.width=700;canvas.height=Math.round(700*H/W);
+   const mc=canvas.getContext('2d');mc.scale(700/W,700/W);draw(mc,null,false);
+   map=canvas;
+  }
+  return map;
+ }
  const driving=roads.filter(r=>r.drive&&!r.type.includes('motorway')&&r.p.length>1);
  function routePoint(route,t){const p=route.p;let total=0;const lens=[];for(let i=1;i<p.length;i++){let l=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);lens.push(l);total+=l}let dist=((t%total)+total)%total;for(let i=0;i<lens.length;i++){if(dist<=lens[i]){let f=dist/(lens[i]||1),a=p[i],b=p[i+1],angle=Math.atan2(b[1]-a[1],b[0]-a[0]);return{x:a[0]+(b[0]-a[0])*f,y:a[1]+(b[1]-a[1])*f,angle}}dist-=lens[i]}return{x:p[0][0],y:p[0][1],angle:0}}
- return{W,H,roads,buildings,areas,waterAll,streams,draw,map,blocked,inBuilding,safePoint,nearestRoad,routePoint,driving,data:d};
+ return{W,H,roads,buildings,areas,waterAll,streams,draw,get map(){return overview()},blocked,inBuilding,safePoint,nearestRoad,routePoint,driving,data:d};
 });
 // Some callers preload a map. The game normally waits for the selected city.
 if(window.CITY_DATA)window.Geo=window.createGeography(window.CITY_DATA);
 
 (()=>{function n(a){return new Promise((t,e)=>{let r=document.createElement("script");r.src=a,r.onload=t,r.onerror=()=>e(new Error("Failed to load "+a)),document.head.append(r)})}async function c(a,t=window,e=n){function r(){let i=t[a.mapKey];if(!(!i||(i.city??"fall-river")!==a.id)&&Number.isFinite(i.width)&&Number.isFinite(i.height)&&Array.isArray(i.roads)&&Array.isArray(i.buildings))return i}if(!r()&&a.compactMap)try{await e(a.compactMap)}catch{}if(r()||await e(a.mapAsset),!r())throw Error("Missing map data for "+a.name);return r()}async function o(a,t=window,e=n){let r=await c(a,t,e);t.CITY_DATA=r,t.Geo?.data!==r&&(t.Geo=t.createGeography(r))}window.cityPreparation=o(window.activeCity);window.cityPreparation.catch(()=>{});})();
 
-</script><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="photo.css"><link rel="stylesheet" href="hud.css"><link rel="modulepreload" href="game-B4C2MEJY.js"></head><body>
-<canvas id="game" aria-label="3D Fall River street-level exploration game"></canvas><div class="grain"></div>
+</script><style>:root{
+ --ink:#171a20;
+ --paper:#f4f4f4;
+ --glass:rgba(255,255,255,0.86);
+ --glass-strong:rgba(255,255,255,0.94);
+ --glass-border:rgba(255,255,255,0.72);
+ --shadow-sm:0 4px 16px rgba(15,23,36,0.12);
+ --shadow-md:0 10px 28px rgba(15,23,36,0.16);
+ --blue:#1977ed;
+ --red:#e82127;
+ --muted:#68707a;
+ --line:#d9dde1;
+ color-scheme:light;
+ font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Helvetica Neue',Arial,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#23272c;color:var(--ink);overflow:hidden;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;border:1px solid rgba(23,26,32,0.08);border-radius:8px;background:#eceef0;padding:11px 16px;font-weight:600;font-size:12px;transition:background .15s,border-color .15s,transform .14s,box-shadow .15s}
+button:hover{background:#e1e5ea;border-color:rgba(23,26,32,0.14)}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.5;cursor:wait}
+button:focus-visible,select:focus-visible,a:focus-visible,.pad-nav button:focus,.pad-nav select:focus,.pad-nav a:focus{outline:2.5px solid var(--blue);outline-offset:2px}
+#game{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.grain{position:fixed;inset:0;box-shadow:inset 0 -100px 110px -85px rgba(15,22,34,0.34),inset 0 60px 80px -75px rgba(15,22,34,0.22);pointer-events:none}
+
+/* The top stack flows around alerts and jobs. Reserve real rows for the dash
+   and pedals so that neither depends on measured or guessed HUD heights. */
+#driveHud{
+ --panel:rgba(13,28,45,.91);--accent:#9ff0d8;--edge:22px;
+ position:fixed;z-index:4;pointer-events:none;
+ inset:max(18px,env(safe-area-inset-top)) max(var(--edge),env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(var(--edge),env(safe-area-inset-left));
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-columns:minmax(0,1fr);gap:10px;
+ font:550 12px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+}
+#driveHud button{pointer-events:auto}
+header,.top-actions,.brand{display:flex;align-items:center;gap:6px}
+header{justify-content:space-between;gap:16px}
+.brand{gap:12px;color:white;text-shadow:0 2px 10px #0009}
+.brandmark{background:var(--red);width:38px;height:38px;display:grid;place-items:center;font-weight:750;font-size:13px;border-radius:10px}
+.brand h1{font-size:18px;letter-spacing:4px;font-weight:650;margin:0;white-space:nowrap}
+.brand h1 span{display:block;font-size:8px;letter-spacing:2px}
+.brand small,.first-person .minimap,body:not(.driving) #radioButton{display:none}
+.top-actions{flex-wrap:wrap;justify-content:flex-end}
+.top-actions button,#mapButton{background:var(--glass-strong);box-shadow:var(--shadow-sm);padding:8px 11px;font-size:11px;min-height:40px;border-radius:10px}
+.top-actions button:hover,#mapButton:hover{background:#dbeefa}
+#autoButton{color:#165ca1}
+#view{touch-action:none;-webkit-touch-callout:none}
+#radioButton{background:var(--accent);color:#103e3b}
+small{font-size:10px;letter-spacing:1px;font-weight:600}
+h2{font-weight:500;letter-spacing:-.8px}
+kbd{font:10px system-ui,sans-serif;border:1px solid #151e2e38;background:#fff8;padding:1px 4px;border-radius:4px;margin-left:3px}
+
+.hud-body{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr) minmax(0,280px);gap:10px;align-content:start;min-height:0}
+#objectives,#bulletins,#cityStatus{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0}
+#bulletins{align-items:center}
+#cityStatus{align-items:flex-end}
+#location,#placeStatus,.clock,.minimap,#toast,#prompt{
+ border-radius:12px;color:white;background:var(--panel);border:1px solid #ffffff29;box-shadow:var(--shadow-sm);
+}
+#location{display:grid;grid-template-columns:6px minmax(0,1fr);align-items:center;gap:2px 8px;max-width:100%;padding:9px 12px}
+#district{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+#location small{grid-column:2;font-size:9px;letter-spacing:.7px;color:#c2d2e5}
+#placeStatus{padding:10px;width:min(100%,154px)}
+.progress-label{display:flex;justify-content:space-between;align-items:center;font-size:11px}
+.progress-label span{text-transform:uppercase;font-size:9px;letter-spacing:1.2px}
+.progress{height:3px;background:#ffffff3d;border-radius:99px;margin:6px 0 9px;overflow:hidden}
+.progress span{display:block;height:100%;width:0;background:var(--accent)}
+#mapButton{width:100%;border-radius:7px;color:#143452}
+#toast,#prompt{padding:10px 14px;text-align:center;overflow-wrap:anywhere}
+#toast{border-radius:20px;font-size:13px;font-weight:650;color:var(--accent);max-width:100%}
+#toast:not(.show),#prompt:empty{display:none}
+#bottom{display:flex;align-items:flex-end;position:relative;gap:10px}
+#prompt{position:absolute;bottom:0;left:50%;transform:translateX(-50%);max-width:45%}
+.minimap{width:160px;overflow:hidden}
+.minimap canvas{display:block;width:100%;height:auto;cursor:pointer;pointer-events:auto}
+.minimap>div{display:flex;justify-content:space-between;padding:7px 10px;font-size:9px;letter-spacing:.65px}
+.minimap span{color:var(--accent)}
+.clock{margin-left:auto;text-align:right;padding:12px 14px}
+.clock b{display:block;font-size:13px;margin-top:4px}
+.clock>small{font-size:29px;letter-spacing:-1px;display:block;font-weight:650;line-height:1.12}
+body:not(.driving) .clock>small{font-size:14px;letter-spacing:.5px}
+.clock span{font-size:9px;letter-spacing:.6px;color:var(--accent)}
+.hidden{display:none!important}
+
+/* ---- Overlays & Modals ---- */
+.overlay{position:fixed;inset:0;z-index:10;background:rgba(20,28,40,0.48);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#start{justify-content:flex-start;padding-left:7vw;background:linear-gradient(90deg,rgba(249,250,252,0.95) 0%,rgba(249,250,252,0.86) 36%,rgba(238,242,246,0.0) 86%);backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0)}
+#start{transition:background-color .18s ease-out}
+#game:not([data-ready=true])~#start{background-color:#edf1f6}
+.intro{max-width:480px}
+.intro>small{letter-spacing:2px;color:#555d68;font-size:10px}
+.intro h2{font-size:clamp(54px,7vw,92px);line-height:1.02;margin:22px 0;letter-spacing:-3.6px;font-weight:500}
+.intro p{font-size:14px;line-height:1.72;color:#58606b}
+.intro>button{display:block;width:280px;margin:18px 0 10px;min-height:48px;background:var(--blue);border-color:transparent;color:#fff;font-size:13px;box-shadow:0 8px 22px rgba(25,119,237,0.30)}
+.intro>button:hover{background:#1569d4}
+.intro .start-city{background:rgba(255,255,255,0.86);color:var(--ink);border:1px solid #c6cbd1;margin:0 0 18px;min-height:40px;box-shadow:none}
+.intro .start-city:hover{background:#fff}
+.intro-help{font-size:10px;line-height:1.8;color:#68707a;max-width:340px}
+.intro footer{margin-top:26px;font-size:8px;letter-spacing:1.1px;color:#6b727d;line-height:1.8;max-width:360px}
+.intro footer span{letter-spacing:0}
+
+.pausePanel,.cityPanel{width:min(540px,100%);background:#fff;border:1px solid rgba(23,26,32,0.08);padding:30px;border-radius:14px;max-height:94dvh;overflow:auto;box-shadow:0 24px 60px rgba(15,23,36,0.28)}
+.pausePanel h2,.cityPanel h2{font-size:36px;margin:16px 0}
+.pausePanel>p,#settingsControls>p,.cityPanel>p{font-size:12px;color:var(--muted);line-height:1.6}
+.pausePanel button{min-height:44px}
+#settingsControls>button{border-color:transparent;width:100%;padding:13px}
+#resume{background:var(--blue);color:#fff;margin-top:22px}
+#pauseOverlay{z-index:20}
+/* Keep the explanation above the scrolling controls. On very short screens
+   the panel can also scroll so the controls always have room for two targets. */
+#pauseOverlay .pausePanel{
+ --gutter:clamp(16px,4vw,26px);padding:var(--gutter) 0 0;max-height:100%;overscroll-behavior:contain;
+ display:grid;grid-template-rows:auto auto minmax(88px,1fr);grid-template-columns:minmax(0,1fr);
+}
+.settings-head,.pausePanel>p{margin-inline:var(--gutter)}
+#settingsControls{overflow:auto;scroll-padding:12px;padding:0 var(--gutter) var(--gutter);border-top:1px solid var(--line)}
+.app-update{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding:10px 12px;border-radius:8px;background:var(--paper);font-size:12px;line-height:1.5}
+.app-update button{flex:none;background:var(--blue);color:#fff;border:0}
+.settings-head{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.settings-head small{font-size:10px;letter-spacing:.6px;color:var(--muted)}
+.settings-head h2{font-size:30px;margin:4px 0 0}
+#done{min-height:44px;color:#fff;background:var(--blue);border:0}
+#renderStatus{color:#22568d;background:#edf5ff;font-size:12px;border-radius:8px;padding:10px 12px;margin:16px 0}
+#resetKeys{margin-top:14px;min-height:44px}
+#settingsGrid,#keyGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#settingsGrid label,#keyGrid label{font-size:12px;font-weight:600}
+#settingsGrid select,#keyGrid select{display:block;margin-top:5px;min-height:44px;font-weight:400;font-size:16px;padding:8px}
+#perfHud,#soundCaption{padding:7px 12px;color:white;background:var(--panel);border-radius:8px;text-align:center;font-size:12px}
+#perfHud{color:var(--accent);font:12px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+#pauseHelp,#cinemaButton{margin:0 0 12px;min-height:44px;background:#edf5ff;color:#22568d}
+#pauseTravel:not(:empty){margin-bottom:10px}
+.high-contrast{--glass:#fff;--glass-strong:#fff;--ink:#000;--muted:#343944;--blue:#06429b}
+.high-contrast #location,.high-contrast .clock,.high-contrast .brand{background:#060b12;color:#fff;padding:6px;border-radius:8px}
+.high-contrast #prompt{background:white!important;color:black}
+#soundCaption:empty,.cinematic #soundCaption,.cinematic #perfHud,.cinematic #toast,body:not(.playing) #perfHud,#perfHud:empty{display:none}
+.pad-help{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+.pad-help h3{font-size:11px;letter-spacing:.8px}
+.pad-help p{font-size:11px;color:var(--muted);line-height:1.5}
+
+.pad-warn{color:#ba5c10!important}
+select{width:100%;max-width:100%;padding:11px;border:1px solid var(--line);background:#f4f5f6;border-radius:8px;font-size:12px}
+.cityPanel #cityChoices{display:grid;gap:10px;margin:20px 0}
+.passport-label{font-weight:700;letter-spacing:1.8px;font-size:10px;color:#266193}
+.city-choice{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;text-align:left;padding:16px;border:1px solid var(--line);background:#f7f8f9;border-radius:10px}
+.city-choice:hover{background:#eef2f6;border-color:#9babbf}
+.city-choice[aria-current=true]{border-color:var(--blue);background:#eef5fe}
+.city-label{font-size:12px;font-weight:450;color:#4e5c6c;line-height:1.4}
+.city-label b{display:block;font-size:18px;font-weight:600;color:var(--ink);margin-bottom:2px}
+.city-label small{font-size:10px;color:#145ca3;margin-left:8px;vertical-align:middle}
+.city-seal{display:grid;place-items:center;width:48px;aspect-ratio:1;border:1px dashed #93a5b8;border-radius:50%;color:#48657f}
+.city-seal svg{width:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.city-score{text-align:right;color:#48657f;font-size:12px;font-variant-numeric:tabular-nums}
+.city-score span{display:flex;gap:3px;margin-top:7px;justify-content:flex-end}
+.city-score i{width:8px;height:5px;border-radius:1px;background:#d2dce6}
+.city-score .visited{background:currentColor}
+.stamped .city-seal,.stamped .city-score{color:#147050}
+.stamped .city-seal{transform:rotate(-10deg);background:#e1f6eb;border:3px double currentColor}
+#placeList strong{width:100%;color:#3c4a5b;font-size:11px}
+#placeList strong:not(:first-child){margin-top:5px}
+@media(max-width:520px){
+ .city-choice{padding:13px 10px;gap:9px}
+ .city-seal{width:36px}
+ .city-seal svg{width:23px}
+ .city-label{font-size:11px}
+ .city-label b{font-size:16px}
+ .city-score i{width:6px}
+}
+.mapPanel{background:#f3f5f7;width:min(1200px,100%);max-height:94dvh;border-radius:14px;overflow:auto;padding:22px;box-shadow:0 24px 60px rgba(15,23,36,0.30)}
+.maphead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.maphead h2{font-size:24px;margin:4px 0}
+.maphead small{font-size:9px;color:var(--muted)}
+.map-tabs{display:flex;gap:7px}
+.map-tabs button{background:#fff;font-size:11px}
+.map-layout{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(240px,1fr);gap:18px}
+.map-stage{min-width:0}
+.mapPanel canvas{width:100%;height:auto;max-height:66dvh;object-fit:contain;background:#e8ebed;display:block;border-radius:10px}
+.map-caption{font-size:9px;text-align:center;color:var(--muted)}
+.route-panel{background:#fff;border-radius:10px;padding:18px;overflow:auto;max-height:70dvh}
+.auto-route h3{font-size:22px;font-weight:500;margin:0 0 16px;letter-spacing:-.6px}
+.auto-route label{display:block;font-size:10px;color:var(--muted);margin-bottom:8px}
+.auto-route button{display:block;width:100%;margin-top:12px;background:var(--blue);border-color:transparent;color:#fff}
+.auto-route p{font-size:10px;line-height:1.5;color:var(--muted)}
+.tour-title{font-size:11px;font-weight:600;border-top:1px solid var(--line);padding-top:16px;margin-top:20px}
+#architectureTour{display:flex;flex-direction:column;gap:5px}
+#architectureTour button{text-align:left;background:#f5f6f7;padding:9px 10px;font-size:10px}
+#placeList{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0}
+.place{font-size:9px;color:#89919c}
+.place.found{color:#357a4c;font-weight:600}
+#reset,.city-link{background:transparent;border:0;color:var(--muted);font-size:9px;padding:8px 0;display:block}
+
+/* ---- Touch, Boost & Extras HUD ---- */
+#cinematicExit{display:none}
+#touch{display:none;justify-content:space-between;align-items:flex-end;gap:8px}
+#joystick{width:108px;height:108px;border:1px solid rgba(255,255,255,0.65);border-radius:50%;background:rgba(255,255,255,0.16);position:relative;pointer-events:auto;touch-action:none}
+#joystick i{position:absolute;width:44px;height:44px;left:31px;top:31px;background:rgba(255,255,255,0.72);border-radius:50%;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,0.22)}
+.touch-actions{display:flex;align-items:flex-end;gap:9px;pointer-events:auto}
+.touch-actions button{padding:4px;color:#fff;background:rgba(30,36,46,0.76);border:1px solid rgba(255,255,255,0.38);border-radius:12px;width:58px;height:58px;font-size:9px;touch-action:none}
+.touch-actions #accelerateTouch{height:88px;background:rgba(25,119,237,0.82)}
+.touch-actions #brakeTouch{height:68px}
+#gearTouch,#brakeTouch,#accelerateTouch{display:none}
+.driving #gearTouch,.driving #brakeTouch,.driving #accelerateTouch{display:block}
+.driving #runTouch{display:none}
+
+.cinematic #driveHud,.cinematic header,.cinematic #location,.cinematic #placeStatus,.cinematic #bottom,.cinematic #prompt,.cinematic .grain,
+.cinematic #perfHud,.cinematic #soundCaption,.cinematic #touch,.cinematic #toast,.cinematic #wantedHud,.cinematic .app-update{display:none!important}
+.attribution{position:fixed;bottom:calc(3px + env(safe-area-inset-bottom));right:max(8px,env(safe-area-inset-right));font-size:9px;color:#fff;background:#132238c9;padding:2px 5px;border-radius:3px;z-index:4;max-width:95vw;text-align:right}
+.attribution a{color:inherit;text-decoration:none}
+.attribution a:hover{text-decoration:underline}
+
+#boostStatus{display:none;font-size:8px;letter-spacing:1px;color:#c8e0ff;margin:0 0 6px}
+#boostCharge{display:none;width:100%;height:4px;border:0;margin:0 0 8px auto;accent-color:var(--accent)}
+.driving #boostStatus,.driving #boostCharge{display:block}
+#boostTouch{display:none;background:rgba(28,79,146,0.78)}
+.driving #boostTouch{display:block}
+
+body:not(.playing) #driveHud{display:none}
+#pauseTravel{display:flex;gap:6px}
+#pauseTravel button{padding:10px 6px;flex:1;min-height:44px;font-size:11px}
+@media(max-width:1110px){
+ .brand h1,.top-actions kbd{display:none}
+ .top-actions button{padding:7px 9px}
+ .hud-body{grid-template-columns:minmax(0,220px) minmax(0,1fr) minmax(0,220px)}
+}
+@media(pointer:coarse),(max-width:600px){
+ #touch{display:flex}
+ body.playing.cinematic:not(.taking-photo) #cinematicExit{
+  display:block;position:fixed;z-index:6;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));
+  min-height:44px;padding:0 16px;border:1px solid #ffffff50;border-radius:22px;background:#101c2cc9;color:white;touch-action:manipulation
+ }
+ #prompt{display:none!important}
+ .minimap{width:114px}
+ .minimap>div{font-size:8px;padding:6px 8px}
+}
+@media(max-width:800px){
+ #driveHud{--edge:12px;top:max(12px,env(safe-area-inset-top));gap:8px}
+ .brand,#home,#fullscreen,#mapButton kbd,#location small,#clockCity{display:none}
+ .top-actions{width:100%;gap:4px;flex-wrap:nowrap}
+ .top-actions button{min-width:0;flex:1;min-height:44px;padding:5px 2px;font-size:11px}
+ .top-actions #sound{flex:1.55}
+ .top-actions #view{font-size:0}
+ #view::after{content:'View';font-size:11px}
+ #pause{flex:0 0 42px}
+ .hud-body{grid-template-columns:minmax(0,1fr) minmax(0,122px);gap:8px;grid-template-areas:'notice notice' 'jobs city'}
+ #objectives{grid-area:jobs}
+ #cityStatus{grid-area:city}
+ #bulletins{grid-area:notice}
+ #placeStatus{padding:8px}
+ #mapButton{min-height:44px}
+ #district{font-size:12px}
+ #toast{font-size:12px;padding:8px 13px}
+ .clock{padding:10px 12px}
+ .clock>small{font-size:24px}
+ .clock b{font-size:12px}
+ #start{padding:26px;background:linear-gradient(90deg,#f9fafbf5,#f9fafbd6 65%,#f9fafb44)}
+ .intro h2{font-size:62px}
+ .intro footer{margin-top:20px}
+
+ .map-layout{grid-template-columns:1fr}
+ .mapPanel{padding:15px}
+ .mapPanel canvas{max-height:46dvh}
+ .route-panel{max-height:none;padding:16px}
+ .maphead h2{font-size:18px}
+ .map-tabs button{padding:9px 8px;font-size:9px}
+
+ .pausePanel,.cityPanel{padding:24px}
+ .intro>button,.intro .start-city{width:min(290px,100%)}
+ .touch-actions{gap:6px}
+ .touch-actions button{width:48px;height:52px}
+ #joystick{width:100px;height:100px;flex-shrink:0}
+ #joystick i{left:27px;top:27px}
+}
+@media(max-width:600px){
+ .touch-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:min(230px,calc(100% - 110px))}
+ .touch-actions button,.touch-actions #brakeTouch,.touch-actions #accelerateTouch{width:100%;height:46px;font-size:10px}
+ .touch-actions button{grid-column:span 2}
+ .driving #gearTouch,.driving #interactTouch{grid-column:span 1;grid-row:1}
+ .driving #gearTouch{grid-column:3}
+ .driving #interactTouch{grid-column:4}
+ .driving #boostTouch{grid-row:1;grid-column:1/3}
+ .touch-actions #brakeTouch,.touch-actions #accelerateTouch{height:58px}
+}
+@media(max-width:600px) and (orientation:portrait){
+ .clock{max-width:124px}
+ .clock #clockCity{display:block;margin-top:4px;font-size:8px;line-height:1.3;letter-spacing:.5px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #driveHud{gap:6px;top:max(6px,env(safe-area-inset-top));bottom:calc(12px + env(safe-area-inset-bottom))}
+ .hud-body{grid-template-areas:none;grid-template-columns:minmax(0,30%) minmax(0,1fr) minmax(0,30%)}
+ #objectives,#bulletins,#cityStatus{grid-area:auto}
+ #location,.minimap,#prompt,.progress,.progress-label,#clockCity{display:none!important}
+ #placeStatus{padding:3px;width:100px}
+ #bottom{position:absolute;bottom:0;left:110px}
+ .clock{padding:7px}.clock>small{font-size:18px}.clock b{display:none}
+ #joystick{width:90px;height:90px}
+ #joystick i{left:22px;top:22px}
+ .intro h2{font-size:45px;margin:14px 0}
+ .intro p{font-size:12px}
+ .intro>button{margin-top:12px;min-height:42px}
+ .intro footer,.intro-help:nth-of-type(2){display:none}
+ .intro{max-width:430px}
+ .map-layout{grid-template-columns:1.5fr 1fr}
+ .mapPanel canvas{max-height:66dvh}
+ .route-panel{max-height:68dvh}
+ .maphead{margin-bottom:8px}
+ .map-caption{display:none}
+
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#terrainPanel:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;background:#163c38;color:#e2f5ed;padding:8px 14px;border-radius:10px;margin-top:8px;font-size:12px;font-variant-numeric:tabular-nums}
+#terrainPanel strong{display:block;font-size:18px;color:white}
+#terrainPanel svg{flex:1;min-width:0;height:36px;overflow:hidden;fill:#367968;stroke:#95efce;stroke-width:2}
+#terrainPanel path{vector-effect:non-scaling-stroke}
+#terrainPanel span{white-space:nowrap}
+
+.ev-choice{display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;width:min(280px,100%);margin-top:16px;padding:0 12px 0 16px;color:#233143;font-size:13px;font-weight:650;background:#fffffff0;border:1px solid #c6cbd1;border-radius:12px}
+.ev-choice select,#driveEV{pointer-events:auto;cursor:pointer;font:inherit;color:inherit;border:0;background:transparent;padding:0 4px;min-height:44px}
+.ev-choice select{width:65%;text-align:right}
+#driveEV{display:block;width:100%;min-height:38px;color:#a7f1dc;margin-top:2px;border-top:1px solid #ffffff30;color-scheme:dark}
+#driveEV[hidden]{display:none}
+#driveEV option{background:#152332;color:white}
+#start{overflow-y:auto;align-items:safe center}
+@media(max-height:530px){.ev-choice{margin-top:6px}.ev-choice select{min-height:34px}}
+
+/* Boston's source links wrap on phones. Leave the bottom pedal row clear. */
+@media(max-width:520px){
+ body:has(#bostonCredit:not([hidden])) #driveHud{bottom:calc(34px + env(safe-area-inset-bottom))}
+}
+@media(min-width:521px) and (max-height:500px){
+ .attribution{bottom:env(safe-area-inset-bottom);padding:0 4px;font-size:8px}
+}
+
+/* Keep the driving instruments clear. Health and the vehicle switcher stay
+   together and the status strip sits below the in-car screen. */
+@media (min-height:501px){
+ .first-person .clock{
+  padding:5px 12px;max-width:100%;display:grid;align-items:center;gap:0 12px;
+  grid-template-columns:auto auto auto;grid-template-rows:auto auto;
+  background:rgba(13,21,32,.93);
+ }
+ .first-person #carHealth:not([hidden]){
+  grid-area:1/1/3/2;display:grid;grid-template-columns:auto auto;align-items:center;
+  gap:0 10px;background:none!important;padding:0!important;margin:0!important;
+ }
+ .first-person #carHealth>div{align-self:end}
+ .first-person #carHealth progress{align-self:start;width:62px!important}
+ .first-person #driveEV{grid-area:1/2/3/3;border-top:0;margin:0;min-height:44px}
+ .first-person .clock #boostStatus{grid-area:1/2;align-self:end}
+ .first-person .clock #boostCharge{grid-area:2/2;align-self:start;margin:3px 0 0;width:100%}
+ .first-person #speed{grid-area:1/3/3/4;font-size:22px;white-space:nowrap}
+ .first-person #time,.first-person #clockCity{display:none}
+ .first-person #prompt{left:0;transform:none;max-width:30%}
+}
+@media (max-width:600px) and (min-height:501px){
+ .first-person .clock{padding:0 8px 6px;gap:0 7px;grid-template-columns:auto auto;grid-template-rows:44px auto auto}
+ .first-person .clock #carHealth:not([hidden]){grid-area:1/1/2/3}
+ .first-person .clock #boostStatus{grid-area:2/1;text-align:left}
+ .first-person .clock #boostCharge{grid-area:3/1}
+ .first-person .clock #speed{grid-area:2/2/4/3}
+ .first-person #carHealth:not([hidden]){gap:0 4px}
+ .first-person #carHealth progress{width:54px!important}
+ .first-person #driveEV{font-size:11px}
+ .first-person #speed{font-size:17px}
+ .first-person #boostStatus{font-size:8px;letter-spacing:0}
+}
+.first-person:not(.high-contrast) .top-actions button{
+ color:#f2f6fb;background:rgba(16,26,38,.85);border-color:#ffffff29;
+ box-shadow:0 2px 8px #0002;
+}
+.first-person:not(.high-contrast) .top-actions button:hover{background:#263b53}
+.first-person:not(.high-contrast) .top-actions kbd{background:#ffffff18;color:#eee}
+.first-person:not(.high-contrast) #radioButton{background:#16443f;color:var(--accent)}
+.first-person:not(.high-contrast) #autoButton{color:#a7d8ff}
+
+#walkStart{margin:0 0 10px;color:white;background:#18283a;box-shadow:none}
+#walkStart:hover{background:#274261}
+#talkButton{min-height:44px;background:#94efd5;color:#122d28}
+#scConversation{position:fixed;margin:auto 4vw auto auto;max-height:90dvh;width:min(410px,44vw);
+ border:1px solid #ffffff32;padding:0;border-radius:20px;background:#0a1725f5;color:#f6fafb;
+ box-shadow:0 12px 62px #0005;overscroll-behavior:contain}
+#scConversation::backdrop{background:linear-gradient(90deg,transparent 32%,#04111f80)}
+body:has(#scConversation[open]) #driveHud{display:none}
+.sc{padding:22px}
+.sc small{color:#88dec9;text-transform:uppercase}
+.sc h2{font-size:25px;margin:6px 28px 9px 0;font-weight:650}
+.sc .text{font-size:16px;line-height:1.48;margin:12px 0 17px;overflow-wrap:anywhere}
+.sc button,.sc input{min-height:42px;color:inherit;background:#ffffff0d;border:1px solid #ffffff29;font-size:14px;border-radius:10px}
+.sc button:hover,.sc button:focus-visible{background:#20433f;outline:1px solid #9ae6d1}
+.sc .x{position:absolute;top:12px;right:12px;font-size:22px;padding:0;width:42px}
+.sc .choices{display:grid;gap:6px}
+.sc .choices button{text-align:left}
+.sc form:not([hidden]),.sc .foot{display:flex;align-items:center;gap:8px;margin-top:12px}
+.sc input{min-width:0;flex:1;padding:0 10px;user-select:text;font-size:16px}
+.sc .foot{justify-content:space-between;font-size:12px;color:#b4cbce}
+.sc form button{background:#9ff0d8;color:#0e2931;white-space:nowrap}
+.sc .enable{font-size:12px;white-space:nowrap;color:#a9d9e6;min-height:34px;background:none;padding:4px 10px}
+.sc input::placeholder{color:#b4cbce}
+.sc input:focus-visible{outline:2px solid #9ae6d1}
+.sc .enable:hover,.sc form button:hover{background:#c5ffeb}
+.sc .walk{width:100%;background:none;border:none;color:#a3efdd}
+@media(max-width:700px) and (orientation:portrait){
+ #scConversation{width:calc(100vw - 20px);max-height:60dvh;margin:auto auto max(10px,env(safe-area-inset-bottom))}
+ #scConversation::backdrop{background:linear-gradient(transparent 25%,#04111f80)}
+ .sc{padding:14px}.sc h2{font-size:21px}.sc .text{font-size:14px;margin:8px 0 12px}
+ .sc .choices button{min-height:42px;padding:7px 10px}.sc .foot{margin-top:5px}
+}
+@media(max-height:540px){.sc{padding:14px}.sc .text{font-size:13px}.sc button{min-height:36px;padding:7px 10px}.sc .foot{margin-top:4px}}
+
+.taking-photo .attribution,.taking-photo #pauseOverlay{display:none}
+#photoMode{
+ position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+ padding:0;border:0;margin:0;background:none;color:white;overflow:hidden;
+ --edge-l:max(14px,env(safe-area-inset-left));--edge-r:max(14px,env(safe-area-inset-right));
+}
+#photoMode::backdrop{background:none}
+#photoStage{position:absolute;inset:0;touch-action:none;outline:0;cursor:grab}
+#photoStage:active{cursor:grabbing}
+#photoMode.clean :is(.photo-heading,.photo-tools,.photo-flight){display:none}
+#photoMode button{min-height:42px;background:#fff1;color:white;border:1px solid #fff3;padding:8px 12px}
+#photoMode button:hover,#photoMode button[aria-pressed=true]{background:white;color:#111d2d}
+#photoMode #savePhoto{background:#9ff0d8;color:#0b3429;border-color:transparent;white-space:nowrap}
+.photo-heading,.photo-tools,.photo-flight{position:absolute;display:flex;align-items:center;gap:6px;background:#101c2ef2;border:1px solid #ffffff36;border-radius:16px;padding:6px;box-shadow:0 6px 24px #08132633}
+.photo-heading,.photo-tools{left:var(--edge-l);right:var(--edge-r);margin:auto}
+.photo-heading{top:max(14px,env(safe-area-inset-top));width:fit-content;font-size:12px}
+.photo-heading strong{padding:0 12px;letter-spacing:1.6px;text-transform:uppercase;font-size:11px}
+#photoStatus:empty{display:none}
+.photo-tools{bottom:max(16px,env(safe-area-inset-bottom));width:min(490px,calc(100% - var(--edge-l) - var(--edge-r)));flex-wrap:wrap;justify-content:space-between;padding:10px}
+#photoFilters{display:flex;width:100%;gap:4px}
+#photoFilters button{flex:1;min-width:0;padding:4px;font-size:11px}
+.photo-tools label{display:flex;align-items:center;gap:5px;flex:1;min-width:0;font-size:11px;font-variant-numeric:tabular-nums}
+#photoDegrees{min-width:26px}#photoFov{min-width:0;width:100%;accent-color:#9ff0d8}
+#photoMove{width:62px}
+.photo-hint{font-size:11px;text-align:center;width:100%;color:#c6d5e9;margin:2px auto;line-height:1.4}
+.photo-flight{display:none;right:var(--edge-r);bottom:calc(168px + env(safe-area-inset-bottom));flex-direction:column}
+.photo-flight button{width:46px;touch-action:none}
+@media(pointer:coarse),(max-width:600px){
+ .photo-flight{display:flex}
+ #photoMode button{padding:6px 8px;font-size:11px}
+ .photo-heading strong{padding:0 6px;font-size:10px}
+ #photoFilters button{padding:3px;font-size:10px}
+}
+@media(max-height:500px){
+ .photo-hint{display:none}
+ .photo-flight{bottom:max(16px,env(safe-area-inset-bottom))}
+ .photo-tools{max-width:calc(100% - var(--edge-l) - var(--edge-r) - 136px)}
+}
+
+#photoMode .photo-grid{
+ position:absolute;inset:0;pointer-events:none;user-select:none;touch-action:none;
+ opacity:0;visibility:hidden;transition:opacity .16s ease,visibility .16s ease;
+}
+#photoMode.show-grid:not(.clean) .photo-grid{opacity:1;visibility:visible}
+#photoMode .photo-grid-v,#photoMode .photo-grid-h{position:absolute;background:#ffffff6b}
+#photoMode .photo-grid-v{top:0;bottom:0;width:1px;box-shadow:1px 0 2px #0813267a}
+#photoMode .photo-grid-h{left:0;right:0;height:1px;box-shadow:0 1px 2px #0813267a}
+#photoMode .photo-grid-dot{
+ position:absolute;width:5px;height:5px;border-radius:50%;
+ background:#ffffffb3;box-shadow:0 0 3px #08132699;transform:translate(-2px,-2px);
+}
+#photoMode .photo-heading{max-width:calc(100% - var(--edge-l) - var(--edge-r));flex-wrap:wrap;justify-content:center}
+#photoMode #photoGridToggle{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;white-space:nowrap;touch-action:manipulation}
+#photoMode #photoGridToggle svg{width:14px;height:14px;flex:none;display:block}
+#photoMode #photoFilters{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x}
+#photoMode #photoFilters::-webkit-scrollbar{display:none}
+#photoMode #photoFilters button{flex:1 0 auto;min-width:52px;padding:4px 7px;white-space:nowrap;touch-action:manipulation}
+#photoMode .photo-sr{
+ position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+ overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;
+}
+#photoMode button:focus-visible,#photoMode input:focus-visible{outline:2px solid #9ff0d8;outline-offset:2px}
+#photoMode #photoFilters button:focus-visible{outline-offset:-2px}
+#photoStage:focus-visible{box-shadow:inset 0 0 0 2px #9ff0d888}
+@media(pointer:coarse),(max-width:600px){
+ #photoMode #photoFilters button{min-width:56px;padding:4px 8px;font-size:11px}
+}
+@media(prefers-contrast:more){
+ #photoMode .photo-grid-v,#photoMode .photo-grid-h{background:#ffffffb8}
+ #photoMode .photo-grid-dot{background:#fff}
+}
+@media(prefers-reduced-motion:reduce){
+ #photoMode .photo-grid{transition:none}
+}
+
+#photoMode button[aria-pressed=true]{background:#9ff0d8;color:#102137;opacity:1;transition:none}
+
+/* Controls and mix are a native modal so Tab and touch stay out of the game. */
+#helpPanel{
+ width:min(480px,calc(100% - max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right))));
+ max-width:none;max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)));
+ margin:auto;inset:max(12px,env(safe-area-inset-top)) 0 max(12px,env(safe-area-inset-bottom));
+ padding:20px 24px;color:#16263b;background:#fafbfe;border:0;border-radius:20px;box-shadow:0 16px 48px #08132644;
+ font:500 13px/1.4 system-ui,sans-serif;overscroll-behavior:contain;
+}
+#helpPanel::backdrop{background:#07162899}
+.help-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.help-title h2{margin:0;font-size:22px;font-weight:680;letter-spacing:-.6px}
+#closeHelp{background:#15263b;color:white;min-height:42px}
+#helpPanel table{width:100%;border-collapse:collapse;text-align:center;font-size:12px}
+#helpPanel th,#helpPanel td{padding:5px 2px;border-bottom:1px solid #e2e8ef}
+#helpPanel th:first-child{text-align:left;font-weight:650}
+#helpPanel thead{color:#315987;font-size:11px}
+#helpPanel p{color:#4f6077;font-size:12px;margin:10px 0}
+#helpPanel summary{font-size:12px;font-weight:650;color:#1a5993;cursor:pointer;padding:6px 0}
+#mixPanel{background:#e8eff7;border-radius:12px;margin-top:10px;padding:10px 14px}
+#mixPanel label{display:flex;align-items:center;gap:10px;font-weight:650;font-size:12px;min-height:37px}
+#mixPanel input{flex:1;min-width:0;height:32px;accent-color:#165f9f;cursor:pointer}
+#mixPanel output{width:42px;text-align:right;font-variant-numeric:tabular-nums}
+#mixPanel select{width:70%;margin-left:auto;background:white;padding:8px}
+#helpPanel :focus-visible,.pad-nav #helpPanel :focus{outline:2px solid #1977ed;outline-offset:2px}
+@media(max-width:500px){
+ #helpPanel{padding:14px}
+ #helpPanel table,#helpPanel p{font-size:11px}
+ #helpPanel th,#helpPanel td{padding:5px 1px}
+}
+
+#routeCue {grid-column:1/-1;color:#96f5df;font-weight:700;font-size:13px;font-variant-numeric:tabular-nums;line-height:1.5}
+</style></head><body>
+<canvas id="game" aria-label="3D street-level exploration game"></canvas><div class="grain"></div>
 <button type="button" id="cinematicExit">Show HUD</button>
 <div id="driveHud">
 <header><div class="brand"><span class="brandmark" data-city-short>FR</span><div><small>ELECTRIC. EVERYWHERE.</small><h1>SPINDLE CITY<span> DRIVE</span></h1></div></div><div class="top-actions"><button id="cityButton" title="Choose another city">Cities</button><button id="highwayButton" title="Jump to mapped highway access">Highway</button><button id="autoButton" title="Choose an auto-drive destination (F)">Auto drive</button><button id="view" title="Change camera view (V)">First person</button><button id="home" title="Return to downtown">⌂</button><button id="photoButton" title="Photo mode (P)">Photo <kbd>P</kbd></button><button id="radioButton" title="Next station (R)" aria-label="Next radio station">Radio <kbd>R</kbd></button><button id="sound" title="Toggle driving audio">Sound off</button><button id="helpButton" title="Controls and audio (H)">Help <kbd>H</kbd></button><button id="pause" title="Pause game" aria-label="Pause game">Ⅱ</button><button id="fullscreen" title="Full screen">⛶</button></div></header>
@@ -224,7 +759,7 @@ if(window.CITY_DATA)window.Geo=window.createGeography(window.CITY_DATA);
 <div id="bottom"><div class="minimap"><canvas id="mini" width="176" height="148"></canvas><div><b id="mode">ON FOOT</b><span>N ↑</span></div></div><div id="prompt"></div><div class="clock"><span id="boostStatus">BOOST READY</span><progress id="boostCharge" max="1" value="1" aria-label="Boost charge"></progress><small id="speed">EXPLORING</small><b id="time">17:42</b><span id="clockCity">FALL RIVER · DAYLIGHT</span></div></div>
 <div id="touch"><div id="joystick"><i></i></div><div class="touch-actions"><button id="runTouch">RUN</button><button id="boostTouch" aria-label="Hold for acceleration boost">BOOST</button><button id="gearTouch" aria-label="Change drive direction">D</button><button id="brakeTouch" aria-label="Hold to brake">BRAKE</button><button id="accelerateTouch" aria-label="Hold to accelerate">GO</button><button id="interactTouch">DRIVE</button></div></div>
 </div>
-<div id="start" class="overlay"><section class="intro"><small id="welcome">WELCOME TO FALL RIVER</small><h2>Your city.<br>Free roam.</h2><p id="introCopy">Real Fall River streets. A whole new perspective.<br>Walk, look around, and find your next corner.</p><label class="ev-choice">Tesla<select id="startEV" aria-label="Choose Tesla model"></select></label><button id="play" disabled>Building the city…</button><button id="walkStart" disabled>Start on foot</button><button class="start-city" id="startCityButton">Choose a different city</button><div class="intro-help" id="loadStatus">Loading the 3D city…</div><div class="intro-help" id="introKeys">E to drive · M map · Mobile: left stick moves, drag right to look</div><div class="intro-help" id="padHint" aria-live="polite">Controller: connect and press a button · A / ✕ start · D-pad menus</div><footer>AN INDEPENDENT DRIVING GAME<br><span>Reference-based landmarks · Real mapped streets · <a href="assets/models/ev/CREDITS.txt" target="_blank" rel="noopener">Vehicle credits</a></span></footer></section></div>
+<div id="start" class="overlay"><section class="intro"><small id="welcome">SPINDLE CITY DRIVE</small><h2>Your city.<br>Free roam.</h2><p id="introCopy"><span id="introCity">Explore real city streets.</span><br>Walk, look around, and find your next corner.</p><label class="ev-choice">Tesla<select id="startEV" aria-label="Choose Tesla model"></select></label><button id="play" disabled>Building the city…</button><button id="walkStart" disabled>Start on foot</button><button class="start-city" id="startCityButton">Choose a different city</button><div class="intro-help" id="loadStatus" role="status">Loading the 3D city…</div><button type="button" id="retryStartup" class="start-city hidden">Retry loading</button><div class="intro-help" id="introKeys">E to drive · M map · Mobile: left stick moves, drag right to look</div><div class="intro-help" id="padHint" aria-live="polite">Controller: connect and press a button · A / ✕ start · D-pad menus</div><footer>AN INDEPENDENT DRIVING GAME<br><span>Reference-based landmarks · Real mapped streets · <a href="assets/models/ev/CREDITS.txt" target="_blank" rel="noopener">Vehicle credits</a></span></footer></section></div>
 <div id="mapOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="mapTitle"><section class="mapPanel"><div class="maphead"><div><small id="mapTitle">FALL RIVER</small><h2>Driving visualization</h2></div><div class="map-tabs"><button id="mapViewToggle">Street map</button><button id="closeMap" aria-label="Close map">Close ×</button></div></div><div class="map-layout"><div class="map-stage"><canvas id="bigmap" width="800" height="650" aria-label="Live driving visualization"></canvas><div id="terrainPanel" hidden><div>Elevation <strong></strong></div><svg viewBox="0 0 200 38" preserveAspectRatio="none" aria-hidden="true"><path/></svg><span></span></div><p class="map-caption">Live road geometry · surrounding vehicles · your selected route</p></div><div class="route-panel"><section class="auto-route"><h3>Navigate</h3><label for="autoDestination">Choose a destination</label><select id="autoDestination"></select><button id="startAuto">Start Auto drive</button><p>In-game assistance. Steer or brake to take over.</p><p id="autoStatus" role="status"></p></section><h3 class="tour-title">Explore landmarks</h3><div id="architectureTour"></div><div id="placeList"></div><button id="reset">Reset exploration progress</button><button class="city-link" id="mapCityButton">Change city</button></div></div></section></div>
 <div id="cityOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cityHeading"><section class="cityPanel"><small class="passport-label">MASSACHUSETTS &nbsp; / &nbsp; CITY PASSPORT</small><h2 id="cityHeading">Choose a city.</h2><p>Visit five tour landmarks to earn a city stamp. Switching cities reloads the map and keeps your progress.</p><div id="cityChoices"></div><button id="closeCities">Stay in this city</button></section></div>
 <div id="pauseOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle"><section class="pausePanel">
@@ -289,4 +824,55 @@ if(window.CITY_DATA)window.Geo=window.createGeography(window.CITY_DATA);
   <p class="photo-hint">Drag to look · Pinch or scroll to zoom · WASD fly · Q / E height · G grid</p>
  </div>
 </dialog>
-<script type="module" src="game-B4C2MEJY.js" onerror="import('./entry3d.js')"></script><script src="app.js" defer></script><div class="attribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a><span id="bostonCredit" hidden> · <a href="https://github.com/william-wei-zhu/opencities/tree/8361d4a316e2835ee2ced17022f0feace73baf36/places/us/boston" target="_blank" rel="noopener">OpenCities</a> · <a href="https://data.boston.gov/dataset/boston-buildings-with-roof-breaks" target="_blank" rel="noopener">City of Boston</a> · <a href="https://www.usgs.gov/3d-elevation-program" target="_blank" rel="noopener">USGS</a> · <a href="https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip" target="_blank" rel="noopener">USDA NAIP</a> · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain Tiles</a></span></div></body></html>
+<div class="attribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a><span id="bostonCredit" hidden> · <a href="https://github.com/william-wei-zhu/opencities/tree/8361d4a316e2835ee2ced17022f0feace73baf36/places/us/boston" target="_blank" rel="noopener">OpenCities</a> · <a href="https://data.boston.gov/dataset/boston-buildings-with-roof-breaks" target="_blank" rel="noopener">City of Boston</a> · <a href="https://www.usgs.gov/3d-elevation-program" target="_blank" rel="noopener">USGS</a> · <a href="https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip" target="_blank" rel="noopener">USDA NAIP</a> · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain Tiles</a></span></div>
+
+<script>(()=>{
+ const $=id=>document.getElementById(id),start=$('start'),canvas=$('game'),status=$('loadStatus');
+ if(start.dataset.shellReady==='true')return;
+ start.dataset.shellReady='true';
+ window.failStartup=(message='The game files couldn’t load. Try loading again.')=>{
+  if(canvas.dataset.ready==='true'||start.dataset.failed==='true')return;
+  start.dataset.failed='true';
+  $('play').textContent='Unable to start';
+  $('play').disabled=$('walkStart').disabled=true;
+  status.textContent=message;
+  let retry=$('retryStartup');
+  if(!retry){
+   retry=document.createElement('button');retry.id='retryStartup';retry.type='button';
+   retry.className='start-city';retry.textContent='Retry loading';status.after(retry);
+  }
+  retry.onclick=()=>location.reload();
+  retry.classList.remove('hidden');
+ };
+ const city=window.activeCity;
+ if(!city)return;
+ const brand=city.brand||'SPINDLE CITY';
+ const brandTitle=brand.replace(/\b\w+/g,word=>word[0]+word.slice(1).toLowerCase());
+ document.title=brandTitle+' Drive | '+city.name;
+ document.querySelector('meta[name="description"]').content='Walk '+city.name+' at street level in 3D. Explore real mapped streets, landmarks and waterfront.';
+ document.querySelector('.brand h1').firstChild.nodeValue=brand;
+ for(const [key,value] of [['name',city.name],['state',city.state],['short',city.short]]){
+  document.querySelectorAll('[data-city-'+key+']').forEach(node=>node.textContent=value);
+ }
+ $('welcome').textContent=city.welcome;
+ const intro=$('introCity');
+ if(intro)intro.textContent=city.intro;
+ else $('introCopy').firstChild.nodeValue=city.intro;
+ $('district').textContent=city.name.toUpperCase();
+ $('mapTitle').textContent=city.name.toUpperCase()+" / EXPLORER'S MAP";
+ $('clockCity').textContent=city.name.toUpperCase()+' · DAYLIGHT';
+ $('bostonCredit').hidden=city.id!=='boston';
+ canvas.setAttribute('aria-label','3D '+city.name+' street-level exploration game');
+})();
+</script>
+<script>
+window.failStartup??=()=>{
+ document.getElementById('play').textContent='Unable to start';
+ document.getElementById('loadStatus').textContent='The game files couldn’t load. Reload to try again.';
+ const retry=document.getElementById('retryStartup');
+ retry.onclick=()=>location.reload();
+ retry.classList.remove('hidden');
+};
+</script>
+<script type="module" src="game-G3ZO7XA7.js" onerror="import('./entry3d.js').catch(()=>failStartup())"></script><script src="app.js" defer></script>
+</body></html>
