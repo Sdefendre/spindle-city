@@ -1,6 +1,6 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270102-retry-stalled-compact-map';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270102-retain-current-player-rig';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
@@ -23,27 +23,28 @@ self.addEventListener('activate',event=>event.waitUntil(activate()));
 async function activate(){
  const retired=(await caches.keys()).filter(key=>(key.startsWith(PREFIX)||key.startsWith(LEGACY_PREFIX))&&
   key!==SHELL_CACHE&&key!==ASSET_CACHE);
- await retainStartupMaps(retired);
+ // A matching content-addressed URL names the same bytes in both releases.
+ const shells=retired.filter(key=>key.startsWith(PREFIX+'shell-')).reverse();
+ const retained=STARTUP_MAPS.map(file=>retainExact(new URL(file,SCOPE).href,SHELL_CACHE,shells,putShell));
+ if(RETAINED_PLAYER){
+  const assets=retired.filter(key=>key.startsWith(PREFIX+'assets-')).reverse();
+  retained.push(retainExact(RETAINED_PLAYER,ASSET_CACHE,assets,putAsset));
+ }
+ await Promise.all(retained);
  await Promise.all(retired.map(key=>caches.delete(key)));
  await self.clients.claim();
 }
-async function retainStartupMaps(retired){
- const shells=retired.filter(key=>key.startsWith(PREFIX+'shell-')).reverse();
- if(!shells.length)return;
- // The build names only the maps it can open. A matching URL names the
- // same bytes, even when the app shell changes during an update.
- await Promise.all(STARTUP_MAPS.map(async file=>{
-  const url=new URL(file,SCOPE).href;
-  try{
-   if(await caches.match(url,{cacheName:SHELL_CACHE}))return;
-   for(const cacheName of shells){
-    const saved=await caches.match(url,{cacheName}).catch(()=>null);
-    if(!storable(saved))continue;
-    await putShell(url,saved);
-    break;
-   }
-  }catch{/* A cache miss or storage error falls back to normal loading. */}
- }));
+async function retainExact(url,destination,sources,save){
+ if(!sources.length)return;
+ try{
+  if(await caches.match(url,{cacheName:destination}))return;
+  for(const cacheName of sources){
+   const saved=await caches.match(url,{cacheName}).catch(()=>null);
+   if(!storable(saved))continue;
+   await save(url,saved);
+   break;
+  }
+ }catch{/* A cache miss or storage error falls back to normal loading. */}
 }
 const COMPACT_MAP=/^(?:boston|fall-river|new-bedford)-map-[a-f0-9]{16}\.js$/;
 const GAME_BUNDLE=/^game-[A-Z0-9]{8}\.js$/;
