@@ -1,6 +1,6 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270102-keep-unchanged-city-maps';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270102-recover-invalid-voice';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
@@ -48,6 +48,7 @@ async function retainStartupMaps(retired){
 const COMPACT_MAP=/^(?:boston|fall-river|new-bedford)-map-[a-f0-9]{16}\.js$/;
 const GAME_BUNDLE=/^game-[A-Z0-9]{8}\.js$/;
 const PACKED_HELLO=/^opening-0[0-2]-[a-f0-9]{16}\/hello\.mp3$/;
+const RECORDED_LINE=/^assets\/voices\/\d{2}\/[A-Za-z-]+\.mp3$/;
 const PACKED_PLAYER=/^spindle-player-[a-f0-9]{16}\.glb\.gz$/;
 self.addEventListener('message',event=>{
  const {type,map,bundle}=event.data||{};
@@ -188,6 +189,10 @@ self.addEventListener('fetch',event=>{const request=event.request;
   const bypass=request.cache==='no-store'||request.cache==='reload'||request.cache==='no-cache';
   event.respondWith(bypass?fetch(request):immutable(event,request));
   return;
+ }
+ // The active turn needs a fresh copy when the saved recording failed.
+ if(request.cache==='no-store'&&RECORDED_LINE.test(url.href.slice(SCOPE.length))){
+  event.respondWith(fetch(request));return;
  }
  if(CODE.test(url.pathname))event.respondWith(networkFirst(event,request,request.url));
  else if(ASSET.test(url.pathname)){
