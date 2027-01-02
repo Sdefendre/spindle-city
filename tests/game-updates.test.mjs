@@ -481,6 +481,25 @@ test('immutable misses preserve explicit no-store and cache-only fetches',async(
  assert.deepEqual(requests.map(([,mode])=>mode),['no-store','only-if-cached']);
 });
 
+test('packed opening hellos reuse HTTP then the versioned cache and honor active retries',async()=>{
+ const {load,cache,assets,requests}=worker();
+ const file='opening-00-ea6aec00518da87b/hello.mp3',url=scope+file;
+ assert.equal((await load(file)).status,200);
+ assert.ok(cache.has(url));
+ assert.equal(assets.has(url),false);
+ const original=await load(file);
+ for(const mode of ['no-store','reload','no-cache']){
+  assert.equal((await load(file,{cache:mode})).status,200);
+  assert.equal(await load(file),original);
+ }
+ assert.deepEqual(requests,[[url,'force-cache'],...['no-store','reload','no-cache'].map(mode=>[url,mode])]);
+ for(const ordinary of ['assets/voices/00/hello.mp3','opening-03-ea6aec00518da87b/hello.mp3',
+  'assets/'+file,file+'?current=1','opening-00-ea6aec00518da87b/food.mp3']){
+  await load(ordinary);
+  assert.equal(requests.at(-1)[1],'no-cache');
+ }
+});
+
 test('the startup map message copies only published city map hashes from the HTTP cache',async()=>{
  const {requests,modes,cache,message}=worker();
  const map='boston-map-ea6aec00518da87b.js';

@@ -2,9 +2,11 @@
 // Output is a staging directory that already contains a copy of dist/.
 import {compactCityMap} from './compact-map.mjs';
 import {packPlayer} from '../../dist/player-pack.js';
+import {clipPath} from '../../dist/voice-cast.js';
+import {openingResidents} from '../../dist/npc-voice.js';
 import {createHash} from 'node:crypto';
 import {build} from 'esbuild';
-import {readFile,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {gunzipSync,gzipSync} from 'node:zlib';
 import {resolve,basename} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -24,9 +26,22 @@ if(optimizedPlayer&&optimizedPlayer.length<player.length){
  await writeFile(resolve(dest,packedPlayer),optimizedPlayer);
  console.log(packedPlayer,optimizedPlayer.length,'bytes gzipped');
 }
+// Only the first approach clips need immutable URLs. Their audio bytes
+// are identical to the recordings still served by the raw entry point.
+const packedHellos={};
+for(const id of Object.values(openingResidents)){
+ const recording=await readFile(resolve(source,clipPath(id,'hello')));
+ const hash=createHash('sha256').update(recording).digest('hex').slice(0,16);
+ const directory='opening-'+String(id).padStart(2,'0')+'-'+hash;
+ const file=directory+'/hello.mp3';
+ await mkdir(resolve(dest,directory),{recursive:true});
+ await writeFile(resolve(dest,file),recording);
+ packedHellos[id]=file;
+ console.log(file,recording.length,'opening voice bytes');
+}
 const result=await build({
  entryPoints:[resolve(source,'entry3d.js')],bundle:true,platform:'browser',format:'esm',
- define:{__SPINDLE_PACKED_PLAYER__:JSON.stringify(packedPlayer)},
+ define:{__SPINDLE_PACKED_PLAYER__:JSON.stringify(packedPlayer),__SPINDLE_PACKED_HELLOS__:JSON.stringify(packedHellos)},
  target:'es2022',outdir:dest,entryNames:'game-[hash]',minify:true,legalComments:'eof',
  external:['./vendor/wllama/index.min.js'],metafile:true,write:false
 });

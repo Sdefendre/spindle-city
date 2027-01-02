@@ -20,7 +20,7 @@ function recordedBuffer(...channels){
   numberOfChannels:channels.length,getChannelData:channel=>channels[channel]};
 }
 
-function setup(t,city){
+function setup(t,city,api={makeVoice,warmOpening}){
  const sources=[],requests=[];
  const bus={context:{
   currentTime:1,state:'running',
@@ -35,10 +35,11 @@ function setup(t,city){
  const engine={dialogue:bus,muted:false,mix:{master:.8}};
  const fetch=globalThis.fetch;
  globalThis.fetch=(url,{signal,priority,cache})=>new Promise(resolve=>requests.push({
-  url,signal,priority,cache,finish:(bytes=[1,2,3])=>resolve({ok:true,arrayBuffer:async()=>bytes})
+  url,signal,priority,cache,finish:(bytes=[1,2,3])=>resolve({ok:true,arrayBuffer:async()=>bytes}),
+  miss:()=>resolve({ok:false})
  }));
- if(city)warmOpening(city);
- const voice=makeVoice(engine);
+ if(city)api.warmOpening(city);
+ const voice=api.makeVoice(engine);
  t.after(()=>{globalThis.fetch=fetch;voice.destroy()});
  return {engine,voice,sources,requests};
 }
@@ -55,6 +56,30 @@ test('late MP3 responses cannot speak over a new turn or survive a mute',async t
  engine.muted=true;
  await voice.speak({i:1},'Hi','hello');
  assert.equal(requests.length,2);assert.equal(voice.speaking,false);
+});
+
+test('an unavailable packed hello retries the raw clip unless the turn was canceled',async t=>{
+ const path='opening-00-ea6aec00518da87b/hello.mp3';
+ globalThis.__SPINDLE_PACKED_HELLOS__={0:path};
+ let api;
+ try{api=await import('../dist/npc-voice.js?packed-hello')}
+ finally{delete globalThis.__SPINDLE_PACKED_HELLOS__}
+ const {voice,sources,requests}=setup(t,null,api);
+ const first=voice.speak({i:0},'Hello','hello');
+ assert.ok(requests[0].url.pathname.endsWith('/'+path));
+ requests[0].miss();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.match(requests[1].url.pathname,/\/assets\/voices\/00\/hello\.mp3$/);
+ assert.equal(requests[1].signal,requests[0].signal);
+ requests[1].finish();
+ await first;
+ assert.equal(sources.length,1);
+ const stopped=voice.speak({i:0},'Hello again','hello');
+ voice.stop();
+ requests[2].miss();
+ await stopped;
+ assert.equal(requests.length,3);
+ assert.equal(sources.length,1);
 });
 
 test('authored audio skips the quiet prefix and advances the mouth clock with the same buffer',async t=>{

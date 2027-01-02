@@ -5,17 +5,26 @@ import {actor,clipPath} from './voice-cast.js';
 // speaker on each device, which can differ with crowd size or obstructions.
 let opening;
 const OPENING_GRACE_MS=650;
+export const openingResidents={boston:0,'fall-river':1,'new-bedford':2};
+const packedHellos=typeof __SPINDLE_PACKED_HELLOS__==='undefined'?{}:__SPINDLE_PACKED_HELLOS__;
 export function warmOpening(city){
- const id={boston:0,'fall-river':1,'new-bedford':2}[city];
+ const id=openingResidents[city];
  if(Number.isInteger(id)){
   const place=city.replace('-','');
   const keys=['hello','greeting','neighborhood',place,'drive','name-'+place,'food','mood','hobby','joke','bye','thanks','unsure'];
   opening={id,clips:new Map(keys.map(key=>[key,openingClip(id,key)]))};
  }
 }
-function fetchClip(id,key,priority,signal,cache){
- const url=new URL(clipPath(id,key),import.meta.url);
- return fetch(url,{priority,signal,cache}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+async function fetchClip(id,key,priority,signal,cache){
+ const request=path=>fetch(new URL(path,import.meta.url),{priority,signal,cache})
+  .then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+ // The demand retry can use the original URL if the packed route stalls.
+ const packed=key==='hello'&&cache!=='no-store'&&packedHellos[id];
+ if(packed){
+  const bytes=await request(packed);
+  if(bytes||signal.aborted)return bytes;
+ }
+ return request(clipPath(id,key));
 }
 function openingClip(id,key){
  const controller=new AbortController(),clip={controller};
