@@ -94,14 +94,14 @@ function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,re
   requests.push([url,mode]);
   modes.push(options?.mode);
   if(offline)throw new Error('Offline');
-  if(reply)return reply;
+  if(reply)return typeof reply==='function'?reply(options):reply;
   const code=mode==='only-if-cached'?(cacheOnlyStatus??(cacheOnlyMiss?504:status)):status;
   return {status:code,type:'basic',
-   clone:()=>({url,headers:new Headers({'content-length':'100'})})};
+   clone:()=>({url,headers:new Headers({'content-length':'100'}),arrayBuffer:async()=>new ArrayBuffer(0)})};
  };
  const source=script('sw.js');
  const staged=playerArchive?source.replace("const PLAYER_ARCHIVE='';",`const PLAYER_ARCHIVE=${JSON.stringify(playerArchive)};`):source;
- runInNewContext(staged,{self,caches,location:new URL(scope),URL,fetch,
+ runInNewContext(staged,{self,caches,location:new URL(scope),URL,fetch,AbortController,
   setTimeout:(fn,delay)=>{timers.set(fn,now+delay);return fn},
   clearTimeout:fn=>timers.delete(fn),
  });
@@ -110,7 +110,7 @@ function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,re
   for(const [fn,at] of timers)if(at<=now){timers.delete(fn);fn()}
  }
  function dispatch(path,options={}){
-  const request={url:new URL(path,scope).href,headers:new Headers(),method:'GET',cache:'default',...options};
+  const request={url:new URL(path,scope).href,headers:new Headers(),method:'GET',cache:'default',signal:new AbortController().signal,...options};
   const tasks=[];
   let response;
   events.fetch({request,respondWith:p=>response=p,waitUntil:p=>tasks.push(p)});
@@ -249,7 +249,11 @@ test('a temporary server error can use an existing game shell',async()=>{
 
 test('slow navigation serves the cached shell before the origin and keeps it after a late deploy response',async()=>{
  const origin=Promise.withResolvers();
- const {dispatch,advance,cache,requests}=worker({reply:origin.promise});
+ let aborted=false;
+ const {dispatch,advance,cache,requests}=worker({reply:({signal})=>{
+  signal.addEventListener('abort',()=>{aborted=true;origin.reject(signal.reason)});
+  return origin.promise;
+ }});
  cache.set(scope+'index.html','known playable shell');
  const visit=dispatch('?city=boston',{mode:'navigate',cache:'reload'});
  let settled=false;
@@ -261,12 +265,66 @@ test('slow navigation serves the cached shell before the origin and keeps it aft
  assert.equal(await visit.response,'known playable shell');
  assert.deepEqual(requests,[[scope+'?city=boston','reload']]);
 
- let canceled=false;
- origin.resolve({type:'basic',status:200,clone:()=>'new shell with different bundle',
-  body:{cancel:()=>{canceled=true}}});
  await visit.complete();
- assert.ok(canceled);
+ assert.ok(aborted);
  assert.equal(cache.get(scope+'index.html'),'known playable shell');
+});
+
+test('fast navigation headers cannot strand a cached shell behind a stalled body',async()=>{
+ let reading=false,aborted=false;
+ const {dispatch,advance,cache}=worker({reply:({signal})=>({
+  status:200,type:'basic',clone:()=>({arrayBuffer:()=>{
+   reading=true;
+   return new Promise((resolve,reject)=>signal.addEventListener('abort',()=>{
+    aborted=true;reject(signal.reason);
+   }));
+  }}),
+ })});
+ cache.set(scope+'index.html','playable shell');
+ const visit=dispatch('?city=boston',{mode:'navigate'});
+ let settled=false;
+ visit.response.then(()=>{settled=true});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.ok(reading);
+ assert.equal(settled,false);
+ advance(750);
+ assert.equal(await visit.response,'playable shell');
+ await visit.complete();
+ assert.ok(aborted);
+ assert.equal(cache.get(scope+'index.html'),'playable shell');
+});
+
+test('a complete fresh shell replaces the cached shell and a broken body falls back',async()=>{
+ for(const broken of [false,true]){
+  const body=Promise.withResolvers();
+  const fresh={status:200,type:'basic',clone:()=>({arrayBuffer:()=>body.promise})};
+  const {dispatch,cache}=worker({reply:fresh});
+  cache.set(scope+'index.html','playable shell');
+  const visit=dispatch('?city=boston',{mode:'navigate'});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(cache.get(scope+'index.html'),'playable shell');
+  if(broken){
+   cache.delete(scope+'index.html');
+   body.reject(Error('truncated body'));
+  }else body.resolve(new ArrayBuffer(0));
+  assert.equal(await visit.response,broken?'playable shell':fresh);
+  await visit.complete();
+  if(broken)assert.equal(cache.has(scope+'index.html'),false);
+  else assert.equal(typeof cache.get(scope+'index.html').arrayBuffer,'function');
+ }
+});
+
+test('a canceled navigation still aborts its original request',async()=>{
+ const client=new AbortController();
+ let origin;
+ const {dispatch}=worker({reply:({signal})=>{
+  origin=signal;
+  return new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason)));
+ }});
+ const visit=dispatch('?city=boston',{mode:'navigate',signal:client.signal});
+ client.abort();
+ await assert.rejects(visit.response,{name:'AbortError'});
+ assert.ok(origin.aborted);
 });
 
 test('a slow cache miss and a no-store request both await the original navigation',async()=>{
