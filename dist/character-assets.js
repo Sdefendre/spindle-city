@@ -9,13 +9,31 @@ const canonical=path=>new URL(path,import.meta.url).href;
 const compact=new Set([walkerAsset,workwearAsset,playerAsset].map(canonical));
 // The packer supplies the content-addressed asset to the Pages bundle.
 const packedPlayer=typeof __SPINDLE_PACKED_PLAYER__==='string'?__SPINDLE_PACKED_PLAYER__:null;
+// Slow links can take longer than this to finish a healthy archive.
+const PACKED_PLAYER_IDLE_MS=4500;
 
 // Decode the precompressed, self-contained GLB only when needed. Some hosts
 // already expand .gz at the HTTP layer, so check the gzip signature first.
-async function compactBytes(url){
- const response=await fetch(url.href,{priority:'high'});
- if(!response.ok)return null;
- const bytes=await response.arrayBuffer(),header=new Uint8Array(bytes);
+async function compactBytes(url,watchProgress=false){
+ const origin=watchProgress?new AbortController():null;
+ let timer,bytes;
+ function expectBytes(){
+  clearTimeout(timer);
+  timer=setTimeout(()=>origin.abort(),PACKED_PLAYER_IDLE_MS);
+ }
+ try{
+  if(origin)expectBytes();
+  const response=await fetch(url.href,{priority:'high',signal:origin?.signal});
+  if(!response.ok)return null;
+  const body=origin&&response.body?new Response(response.body.pipeThrough(new TransformStream({
+   transform(chunk,stream){
+    if(chunk.byteLength)expectBytes();
+    stream.enqueue(chunk);
+   }
+  }))):response;
+  bytes=await body.arrayBuffer();
+ }finally{clearTimeout(timer)}
+ const header=new Uint8Array(bytes);
  if(header[0]!==31||header[1]!==139)return bytes;
  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
  return new Response(stream).arrayBuffer();
@@ -24,7 +42,7 @@ async function compactBytes(url){
 async function transfer(path){
  if(packedPlayer&&path===canonical(playerAsset)){
   try{
-   const bytes=await compactBytes(new URL(packedPlayer,import.meta.url));
+   const bytes=await compactBytes(new URL(packedPlayer,import.meta.url),true);
    if(bytes)return unpackPlayer(new Uint8Array(bytes)).buffer;
   }catch{/* A retired or invalid packed asset can use the standard GLB archive. */}
  }
