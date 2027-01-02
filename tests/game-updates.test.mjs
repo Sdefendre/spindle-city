@@ -102,7 +102,7 @@ function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,re
     if(entries===assets&&assetWrite)await assetWrite(id);
     entries.delete(id);
     entries.set(id,value);
-    if(name===shellName)activation.push(['store',id]);
+    if(name===shellName||name===assetName)activation.push(['store',id]);
    },match:key=>entries.get(keyOf(key)),
    keys:()=>[...entries.keys()].map(url=>({url})),delete:key=>entries.delete(keyOf(key))};
   },
@@ -219,6 +219,50 @@ test('ordinary navigation and code requests revalidate the HTTP cache, including
  assert.ok(cache.has(scope+'route-planner.js'));
  await load('app.js',{cache:'reload'});
  assert.equal(requests.at(-1)[1],'reload');
+});
+
+test('activation carries only the exact current player rig from retired asset caches',async()=>{
+ const player='spindle-player-ea6aec00518da87b.glb.gz',url=scope+player;
+ const oldPlayer=scope+'spindle-player-ea6aec00518da87c.glb.gz';
+ const valid={status:200,type:'basic',headers:new Headers({'content-length':'1652755'})};
+ const newer={...valid,status:206};
+ const regular=scope+'assets/models/compact/fall-river-player.glb.gz';
+ const prior='spindle-city-assets-old';
+ const {activate,assets,requests,stores,activation}=worker({
+  playerArchive:player,
+  retiredCaches:[
+   [prior,new Map([[url,valid],[oldPlayer,valid],[regular,valid]])],
+   ['spindle-city-assets-recent',new Map([[url,newer],[url+'?older',valid]])],
+   ['spindle-city-shell-old',new Map([[url,{...valid,wrongCache:true}]])],
+   ['tesla-city-drive-assets-old',new Map([[url,{...valid,wrongCache:true}]])],
+   ['other-cache',new Map([[url,valid]])],
+  ],
+ });
+ await activate();
+ assert.deepEqual([...assets],[[url,valid]]);
+ assert.deepEqual(activation[0],['store',url]);
+ assert.equal(activation.at(-1),'claim');
+ assert.equal(stores.has(prior),false);
+ assert.equal(stores.has('other-cache'),true);
+ assert.deepEqual(requests,[]);
+});
+
+test('activation leaves the active player untouched and skips oversized or retired rig URLs',async()=>{
+ const url=scope+'spindle-player-ea6aec00518da87b.glb.gz';
+ const newer='spindle-player-ea6aec00518da87c.glb.gz';
+ const valid={status:200,type:'basic',headers:new Headers({'content-length':'100'})};
+ const oversized={...valid,headers:new Headers({'content-length':String(5*1024*1024)})};
+ const retiredCaches=[['spindle-city-assets-old',new Map([[url,oversized]])]];
+ for(const file of [url.slice(scope.length),newer,undefined]){
+  const {assets,activate,requests}=worker({playerArchive:file,retiredCaches});
+  await activate();
+  assert.equal(assets.size,0);
+  assert.deepEqual(requests,[]);
+ }
+ const {assets,activate}=worker({playerArchive:url.slice(scope.length),retiredCaches});
+ assets.set(url,valid);
+ await activate();
+ assert.deepEqual([...assets],[[url,valid]]);
 });
 
 test('a hashed player archive reuses HTTP cache on the first controlled request and stays in bounded asset storage',async()=>{
