@@ -101,13 +101,52 @@ test('a packed game retry skips both packed requests for one matching document',
  preparePackedEntry(packedGame,resumed.globals,resumed.doc)();
  assert.deepEqual(resumed.head,[]);
  assert.deepEqual(resumed.body.map(node=>node.src),['./entry3d.js']);
- assert.equal(resumed.globals.useRawGameOnRetry,undefined);
+ // The raw fallback stays retryable until entry3d.js runs.
+ assert.equal(typeof resumed.globals.useRawGameOnRetry,'function');
  assert.equal(entries.size,0);
 
  const repeat=entryFixture(entries);
  preparePackedEntry(packedGame,repeat.globals,repeat.doc)();
  assert.equal(repeat.head[0].href,packedGame);
  assert.equal(repeat.body[0].src,packedGame);
+});
+
+test('a second Retry during the raw fallback stays raw instead of reloading the stalled bundle',()=>{
+ const entries=new Map();
+ const old=entryFixture(entries);
+ preparePackedEntry(packedGame,old.globals,old.doc)();
+ old.globals.useRawGameOnRetry();
+ assert.equal(entries.size,1);
+
+ // The raw fallback is still loading when the player presses Retry again.
+ const resumed=entryFixture(entries);
+ preparePackedEntry(packedGame,resumed.globals,resumed.doc)();
+ assert.deepEqual(resumed.body.map(node=>node.src),['./entry3d.js']);
+ resumed.globals.useRawGameOnRetry();
+ assert.equal(entries.size,1);
+
+ // The next document must also stay raw, and must not preload the bundle.
+ const again=entryFixture(entries);
+ preparePackedEntry(packedGame,again.globals,again.doc)();
+ assert.deepEqual(again.head,[]);
+ assert.deepEqual(again.body.map(node=>node.src),['./entry3d.js']);
+
+ // entry3d.js clears the hint once it finishes, so a later retry is packed again.
+ delete again.globals.useRawGameOnRetry;
+ const later=entryFixture(entries);
+ preparePackedEntry(packedGame,later.globals,later.doc)();
+ assert.equal(later.head[0].href,packedGame);
+});
+
+test('the raw entry releases the retry hint whether it loads or fails',()=>{
+ // A Retry pressed while the raw modules are still downloading must stay raw,
+ // so the hint cannot be cleared at the top of entry3d.js.
+ const source=script('entry3d.js');
+ assert.doesNotMatch(source,/^delete window\.useRawGameOnRetry;$/m);
+ assert.match(source,/boot\(\)\.then\(/);
+ // A failed raw load must also release it, or Retry stays pinned to the raw path.
+ const catchBlock=source.slice(source.indexOf('.catch('));
+ assert.match(catchBlock,/delete window\.useRawGameOnRetry;/);
 });
 
 test('a changed address or bundle uses the regular packed entry',()=>{

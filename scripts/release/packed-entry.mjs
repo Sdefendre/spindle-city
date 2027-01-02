@@ -19,9 +19,12 @@ export function preparePackedEntry(bundle,globals=window,doc=document){
   doc.body.append(script);
  }
  const loadRaw=()=>load('./entry3d.js',()=>globals.failStartup());
- if(retryRaw)return loadRaw;
-
  const useRaw=()=>{try{globals.sessionStorage.setItem(ENTRY_RETRY,target)}catch{}};
+ // The raw fallback stays retryable. A second Retry pressed while the larger
+ // unbundled module graph is still loading must skip the stalled bundle again
+ // instead of bouncing back to it. entry3d.js removes the hint once it runs.
+ if(retryRaw){globals.useRawGameOnRetry=useRaw;return loadRaw}
+
  globals.useRawGameOnRetry=useRaw;
  const preload=doc.createElement('link');
  preload.rel='modulepreload';
