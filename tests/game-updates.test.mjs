@@ -69,24 +69,35 @@ test('an explicit failure keeps its message and retry even on an older shell',()
  assert.ok(!shell.hidden.has('hidden'));
 });
 
-function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,reply,playerArchive,assetWrite}={}){
+function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,reply,playerArchive,assetWrite,startupMaps,retiredCaches=[],unreadableCache}={}){
  const requests=[],modes=[],cache=new Map(),assets=new Map(),events={};
  const timers=new Map();
+ const source=script('sw.js'),version=source.match(/VERSION='([^']+)'/)[1];
+ const shellName='spindle-city-shell-'+version,assetName='spindle-city-assets-'+version;
+ const stores=new Map([...retiredCaches,[shellName,cache],[assetName,assets]]),activation=[];
  let now=0;
- const self={registration:{scope},addEventListener:(name,fn)=>events[name]=fn};
+ const self={registration:{scope},addEventListener:(name,fn)=>events[name]=fn,
+  clients:{claim:async()=>activation.push('claim')}};
  const keyOf=key=>typeof key==='string'?key:key.url;
  const caches={
   open:async name=>{
-   const entries=name.includes('shell-')?cache:assets;
+   const entries=stores.get(name)??new Map();
+   stores.set(name,entries);
    return {put:async(key,value)=>{
     const id=keyOf(key);
     if(entries===assets&&assetWrite)await assetWrite(id);
     entries.delete(id);
     entries.set(id,value);
+    if(name===shellName)activation.push(['store',id]);
    },match:key=>entries.get(keyOf(key)),
    keys:()=>[...entries.keys()].map(url=>({url})),delete:key=>entries.delete(keyOf(key))};
   },
-  match:async(key,{cacheName})=>cacheName.includes('shell-')?cache.get(key):undefined,
+  match:async(key,{cacheName})=>{
+   if(cacheName===unreadableCache)throw Error('Cache unreadable');
+   return stores.get(cacheName)?.get(keyOf(key));
+  },
+  keys:async()=>[...stores.keys()],
+  delete:async key=>{activation.push(['delete',key]);return stores.delete(key)},
  };
  const fetch=async(request,options)=>{
   const url=typeof request==='string'?request:request.url;
@@ -99,8 +110,9 @@ function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,re
   return {status:code,type:'basic',
    clone:()=>({url,headers:new Headers({'content-length':'100'}),arrayBuffer:async()=>new ArrayBuffer(0)})};
  };
- const source=script('sw.js');
- const staged=playerArchive?source.replace("const PLAYER_ARCHIVE='';",`const PLAYER_ARCHIVE=${JSON.stringify(playerArchive)};`):source;
+ let staged=source;
+ if(playerArchive)staged=staged.replace("const PLAYER_ARCHIVE='';",`const PLAYER_ARCHIVE=${JSON.stringify(playerArchive)};`);
+ if(startupMaps)staged=staged.replace('const STARTUP_MAPS=[];',`const STARTUP_MAPS=${JSON.stringify(startupMaps)};`);
  runInNewContext(staged,{self,caches,location:new URL(scope),URL,fetch,AbortController,
   setTimeout:(fn,delay)=>{timers.set(fn,now+delay);return fn},
   clearTimeout:fn=>timers.delete(fn),
@@ -127,8 +139,62 @@ function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,re
   events.message({data,waitUntil:task=>tasks.push(task)});
   await Promise.all(tasks);
  }
- return {load,dispatch,advance,requests,modes,cache,assets,message};
+ async function activate(){
+  const tasks=[];
+  events.activate({waitUntil:task=>tasks.push(task)});
+  await Promise.all(tasks);
+ }
+ return {load,dispatch,advance,requests,modes,cache,assets,message,activate,stores,activation};
 }
+
+test('activation keeps only exact current maps from prior game shell caches',async()=>{
+ const boston='boston-map-ea6aec00518da87b.js';
+ const fallRiver='fall-river-map-ea6aec00518da87b.js';
+ const newBedford='new-bedford-map-ea6aec00518da87b.js';
+ const retiredBoston='boston-map-ea6aec00518da87c.js';
+ const valid={status:200,type:'basic'};
+ const first='spindle-city-shell-v1',second='spindle-city-shell-v2',unreadable='spindle-city-shell-v3';
+ const {cache,stores,requests,activate,activation}=worker({
+  startupMaps:[boston,fallRiver,newBedford],
+  unreadableCache:unreadable,
+  retiredCaches:[
+   [first,new Map([[scope+boston,valid],[scope+retiredBoston,valid],
+    [scope+'index.html',valid],[scope+'game-ABCD2345.js',valid],[scope+newBedford+'?old=1',valid]])],
+   [second,new Map([[scope+boston,{status:206,type:'basic'}],[scope+newBedford,{...valid,redirected:true}]])],
+   [unreadable,new Map()],
+   ['spindle-city-assets-v2',new Map([[scope+newBedford,valid]])],
+   ['tesla-city-drive-shell-v0',new Map([[scope+newBedford,valid]])],
+   ['other-cache',new Map([[scope+newBedford,valid]])],
+  ],
+ });
+ const current={...valid,current:true};
+ cache.set(scope+fallRiver,current);
+ await activate();
+ assert.deepEqual([...cache],[[scope+fallRiver,current],[scope+boston,valid]]);
+ assert.equal(stores.has(first),false);
+ assert.equal(stores.has(second),false);
+ assert.equal(stores.has('spindle-city-assets-v2'),false);
+ assert.equal(stores.has('tesla-city-drive-shell-v0'),false);
+ assert.equal(stores.has('other-cache'),true);
+ assert.deepEqual(activation[0],['store',scope+boston]);
+ assert.equal(activation.at(-1),'claim');
+ assert.deepEqual(requests,[]);
+});
+
+test('activation ignores an older map hash and raw releases still clean up normally',async()=>{
+ const file='boston-map-ea6aec00518da87b.js';
+ const outdated='boston-map-ea6aec00518da87c.js';
+ const previous='spindle-city-shell-v1';
+ for(const [startupMaps,saved] of [[[file],outdated],[undefined,file]]){
+  const {cache,activate,stores,requests}=worker({
+   startupMaps,retiredCaches:[[previous,new Map([[scope+saved,{status:200,type:'basic'}]])]],
+  });
+  await activate();
+  assert.equal(cache.size,0);
+  assert.equal(stores.has(previous),false);
+  assert.deepEqual(requests,[]);
+ }
+});
 
 test('ordinary navigation and code requests revalidate the HTTP cache, including non-precached scripts',async()=>{
  const {load,requests,cache}=worker();
