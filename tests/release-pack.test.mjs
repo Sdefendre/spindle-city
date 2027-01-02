@@ -1,12 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {cpSync,mkdtempSync,readFileSync,rmSync,writeFileSync,appendFileSync} from 'node:fs';
+import {cpSync,existsSync,mkdtempSync,readFileSync,rmSync,appendFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
+// pack.mjs needs the pinned build-only esbuild. CI installs it for the bundle
+// step, which also runs pack.mjs, so skip here when it is not present yet.
+const hasEsbuild=existsSync(join(root,'scripts/release/node_modules/esbuild'));
+const skip=hasEsbuild?false:'run npm ci --prefix scripts/release first';
 
 // pack.mjs writes the Pages staging tree. It must give every changed release a
 // distinct cache VERSION, otherwise the service worker rewrites the live shell
@@ -21,7 +25,7 @@ function pack(t,{edit}={}){
 }
 const version=sw=>/VERSION='([^']+)'/.exec(sw)?.[1];
 
-test('the packed service worker keeps the hand-written version and adds a release digest',t=>{
+test('the packed service worker keeps the hand-written version and adds a release digest',{skip},t=>{
  const {sw}=pack(t);
  const source=readFileSync(join(root,'dist/sw.js'),'utf8');
  const base=/VERSION='([^']+)'/.exec(source)[1];
@@ -33,11 +37,11 @@ test('the packed service worker keeps the hand-written version and adds a releas
  assert.doesNotMatch(sw,/const PLAYER_ARCHIVE='';/);
 });
 
-test('an identical rebuild produces an identical version',t=>{
+test('an identical rebuild produces an identical version',{skip},t=>{
  assert.equal(version(pack(t).sw),version(pack(t).sw));
 });
 
-test('a changed shell file changes the version so the old cache is retired',t=>{
+test('a changed shell file changes the version so the old cache is retired',{skip},t=>{
  const base=version(pack(t).sw);
  for(const file of ['app.js','style.css','index.html']){
   const changed=version(pack(t,{edit:{file,text:'\n/* release probe */\n'}}).sw);
