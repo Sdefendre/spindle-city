@@ -138,12 +138,15 @@ test('a second Retry during the raw fallback stays raw instead of reloading the 
  assert.equal(later.head[0].href,packedGame);
 });
 
-test('the raw entry releases the retry hint only after it finishes loading',()=>{
+test('the raw entry releases the retry hint whether it loads or fails',()=>{
  // A Retry pressed while the raw modules are still downloading must stay raw,
  // so the hint cannot be cleared at the top of entry3d.js.
  const source=script('entry3d.js');
  assert.doesNotMatch(source,/^delete window\.useRawGameOnRetry;$/m);
  assert.match(source,/boot\(\)\.then\(/);
+ // A failed raw load must also release it, or Retry stays pinned to the raw path.
+ const catchBlock=source.slice(source.indexOf('.catch('));
+ assert.match(catchBlock,/delete window\.useRawGameOnRetry;/);
 });
 
 test('a changed address or bundle uses the regular packed entry',()=>{

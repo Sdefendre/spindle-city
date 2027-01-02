@@ -20,6 +20,9 @@ boot().then(()=>{
  // load. Clearing it any earlier would lose a Retry pressed mid-download.
  delete window.useRawGameOnRetry;
 }).catch(error=>{
+ // The raw path failed too. Drop the hint as well so the offered Retry returns
+ // to a normal packed load instead of being pinned to a broken raw graph.
+ delete window.useRawGameOnRetry;
  console.error(error);
  window.failStartup('The game couldn’t finish loading. Try loading again.');
 });
