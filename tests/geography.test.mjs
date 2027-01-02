@@ -152,3 +152,35 @@ test('prepared map paths preserve order, bounds and open or closed outlines',()=
  assert.deepEqual(geo.waterAll[0].path.points,[[103,0],[103,256],[-7000,256],[-7000,0]]);
  assert.equal(geo.waterAll[0].path.closed,true);
 });
+
+test('streets in southern New Bedford stay on dry land',()=>{
+ const window={};
+ runInNewContext(readFileSync(new URL('../dist/assets/new-bedford-map.js',import.meta.url),'utf8'),{window});
+ const {city,width,height,coast,water,roads}=window.NEW_BEDFORD_DATA;
+ const {geo}=geography({city,width,height,coast,water});
+ let total=0,flooded=0;
+ for(const r of roads){
+  if(r.bridge!=='no'||!r.name)continue;
+  for(const [x,y] of r.p){
+   if(x<20||y<20||x>width-20||y>height-20)continue;
+   total++;
+   if(geo.blocked(x,y))flooded++;
+  }
+ }
+ assert.ok(total>1000);
+ assert.ok(flooded<total*.02,`${flooded} of ${total} street points are under water`);
+ // Purchase Street in the South End, and the bay off the south-east shore.
+ assert.equal(geo.blocked(2390,4126.9),false);
+ assert.equal(geo.blocked(3830,4800),true);
+ // The closing edges stay outside the map and never cross the shore.
+ const sea=geo.waterAll.at(-1),ring=[...sea.p,sea.p[0]];
+ const side=(a,b,c)=>Math.sign((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]));
+ for(let i=sea.coastPoints;i<ring.length;i++){
+  const a=ring[i-1],b=ring[i];
+  assert.ok(a[0]>width||a[1]>height);
+  for(let j=1;j<sea.coastPoints;j++){
+   const c=ring[j-1],e=ring[j];
+   assert.ok(!(side(a,b,c)*side(a,b,e)<0&&side(c,e,a)*side(c,e,b)<0),'closing edge crosses the shore');
+  }
+ }
+});
