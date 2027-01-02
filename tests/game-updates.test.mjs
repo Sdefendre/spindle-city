@@ -797,6 +797,23 @@ test('a reported corrupt startup file is dropped from both caches',async()=>{
  assert.ok(requests.length>=1);
 });
 
+test('an evicted startup file is revalidated instead of replayed from the HTTP cache',async()=>{
+ const {cache,message,load,requests}=worker();
+ const bundle='game-ABCD2345.js';
+ cache.set(scope+bundle,{status:200,type:'basic'});
+ await message({type:'FORGET_CACHED_URL',url:bundle});
+ assert.equal(cache.has(scope+bundle),false);
+
+ // A normal immutable miss uses the HTTP cache; this one must not.
+ await load(bundle);
+ assert.deepEqual(requests.at(-1),[scope+bundle,'no-cache']);
+ assert.ok(cache.has(scope+bundle),'the fresh response is stored again');
+
+ // Once a good copy is stored the URL is trusted again.
+ await load(bundle);
+ assert.equal(requests.length,1,'the stored copy is served without another fetch');
+});
+
 test('a startup map cache miss leaves the normal immutable path available',async()=>{
  const {load,requests,cache,message}=worker({cacheOnlyMiss:true});
  const map='boston-map-ea6aec00518da87b.js';

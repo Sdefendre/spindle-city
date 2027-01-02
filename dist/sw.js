@@ -51,6 +51,10 @@ const GAME_BUNDLE=/^game-[A-Z0-9]{8}\.js$/;
 const PACKED_HELLO=/^opening-0[0-2]-[a-f0-9]{16}\/hello\.mp3$/;
 const RECORDED_LINE=/^assets\/voices\/\d{2}\/[A-Za-z-]+\.mp3$/;
 const PACKED_PLAYER=/^spindle-player-[a-f0-9]{16}\.glb\.gz$/;
+// A URL that failed to boot in this tab is revalidated instead of trusted.
+// Deleting its Cache Storage copy is not enough: a complete but broken 200 can
+// also sit in the HTTP cache, which force-cache would replay.
+const untrusted=new Set();
 self.addEventListener('message',event=>{
  const {type,map,bundle}=event.data||{};
  if(type==='ACTIVATE_UPDATE')event.waitUntil(self.skipWaiting());
@@ -67,6 +71,7 @@ async function forgetCached(name){
  const file=String(name).slice(String(name).lastIndexOf('/')+1);
  if(!GAME_BUNDLE.test(file)&&!COMPACT_MAP.test(file)&&!PACKED_HELLO.test(file)&&!PACKED_PLAYER.test(file))return;
  const url=new URL(name,SCOPE).href;
+ untrusted.add(url);
  await Promise.all([SHELL_CACHE,ASSET_CACHE].map(key=>caches.open(key)
   .then(cache=>cache.delete(url)).catch(()=>false)));
 }
@@ -112,12 +117,17 @@ function revalidate(request,signal){
 }
 // The first uncontrolled page can leave a hashed file in the HTTP cache.
 // Reuse it even on reload: its content changes only when its URL changes.
+// A URL that failed to boot in this tab is revalidated instead of trusted.
 async function immutable(event,request){
  const hit=await caches.match(request.url,{cacheName:SHELL_CACHE});
  if(hit)return hit;
- const cache=request.cache==='no-store'||request.cache==='only-if-cached'?request.cache:'force-cache';
+ const cache=request.cache==='no-store'||request.cache==='only-if-cached'?request.cache
+  :untrusted.has(request.url)?'no-cache':'force-cache';
  const response=await fetch(request,{cache});
- if(storable(response))event.waitUntil(putShell(request.url,response.clone()));
+ if(storable(response)){
+  untrusted.delete(request.url);
+  event.waitUntil(putShell(request.url,response.clone()));
+ }
  return response;
 }
 async function navigationResponse(request,readCached){
