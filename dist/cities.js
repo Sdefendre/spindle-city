@@ -12,7 +12,9 @@ window.CITY_CONFIGS={
  },
  newBedford:{
   id:'new-bedford',short:'NB',name:'New Bedford',state:'MASSACHUSETTS',brand:'HARBOR CITY',mapKey:'NEW_BEDFORD_DATA',
-  mapAsset:'assets/new-bedford-map.js',fallbackSpawn:[2280,1340],spawnPlace:'New Bedford City Hall',highway:/John F\. Kennedy Highway|Route 18/i,highwayLabel:'Route 18 access',
+  mapAsset:'assets/new-bedford-map.js',fallbackSpawn:[2280,1340],spawnPlace:'New Bedford City Hall',
+  // The southbound John F. Kennedy Highway. The northbound side only leaves the map.
+  highwayRoadId:'9082822',highwayLabel:'Route 18 access',
   districts:'Historic district and working waterfront',
   intro:'Real New Bedford streets, the historic district and working waterfront.',welcome:'WELCOME TO NEW BEDFORD',
   places:[
