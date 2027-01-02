@@ -1,6 +1,6 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270101-retain-player-rig';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270102-recover-stalled-title';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
@@ -64,9 +64,9 @@ async function putAsset(request,response){try{
 }catch{}}
 // Versioned Cache Storage does not invalidate the browser's HTTP cache. Revalidate
 // even within the host's max-age so unchanged scripts can still use a 304.
-function revalidate(request){
- if(request.cache==='reload'||request.cache==='no-store')return fetch(request);
- return fetch(request,{cache:'no-cache'});
+function revalidate(request,signal){
+ if(request.cache==='reload'||request.cache==='no-store')return signal?fetch(request,{signal}):fetch(request);
+ return fetch(request,{cache:'no-cache',signal});
 }
 // The first uncontrolled page can leave a hashed file in the HTTP cache.
 // Reuse it even on reload: its content changes only when its URL changes.
@@ -78,27 +78,39 @@ async function immutable(event,request){
  if(storable(response))event.waitUntil(putShell(request.url,response.clone()));
  return response;
 }
-function navigationResponse(event,request,readCached){
- const network=revalidate(request).then(response=>({response,fromNetwork:true}));
- let timer;
- const cached=new Promise(resolve=>{timer=setTimeout(resolve,750)}).then(async()=>{
-  const response=await readCached().catch(()=>undefined);
-  return response?{response,fromNetwork:false}:network;
+async function navigationResponse(request,readCached){
+ const origin=new AbortController(),signal=request.signal;
+ const abort=()=>origin.abort(signal.reason);
+ if(signal.aborted)abort();
+ else signal.addEventListener('abort',abort,{once:true});
+ const saved=readCached().catch(()=>null);
+ const fresh=revalidate(request,origin.signal).then(async response=>{
+  // Headers can arrive promptly while the HTML stalls. With a playable
+  // fallback, confirm the small shell is complete before handing it over.
+  if(storable(response)&&await saved)await response.clone().arrayBuffer();
+  return {response,fromNetwork:true};
+ }).catch(async error=>{
+  const response=await saved;
+  if(!response)throw error;
+  return {response,fromNetwork:false};
  });
- const chosen=Promise.race([network,cached]).finally(()=>clearTimeout(timer));
- // Let revalidation reach the response headers. A late page might reference
- // files this worker has never served, so keep the cached playable shell.
- event.waitUntil(chosen.then(result=>{
-  if(!result.fromNetwork)return network.then(({response})=>response.body?.cancel());
- }).catch(()=>{}));
- return chosen;
+ let timer;
+ const deadline=new Promise(resolve=>{timer=setTimeout(resolve,750)}).then(async()=>{
+  const response=await saved;
+  return response?{response,fromNetwork:false}:fresh;
+ });
+ try{
+  const chosen=await Promise.race([fresh,deadline]);
+  if(!chosen.fromNetwork)origin.abort();
+  return chosen;
+ }finally{clearTimeout(timer)}
 }
 async function networkFirst(event,request,key){
  const readCached=()=>caches.match(key,{cacheName:SHELL_CACHE,ignoreSearch:true});
  try{
   const navigation=request.mode==='navigate';
   const {response,fromNetwork}=navigation&&request.cache!=='no-store'
-   ?await navigationResponse(event,request,readCached)
+   ?await navigationResponse(request,readCached)
    :{response:await revalidate(request),fromNetwork:true};
   if(!fromNetwork)return response;
   if(navigation&&response.status>=500&&response.status<600){
