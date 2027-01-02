@@ -1,6 +1,6 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270102-retain-current-game-bundle';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270102-empty-bundle-recovery';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
@@ -51,12 +51,35 @@ const GAME_BUNDLE=/^game-[A-Z0-9]{8}\.js$/;
 const PACKED_HELLO=/^opening-0[0-2]-[a-f0-9]{16}\/hello\.mp3$/;
 const RECORDED_LINE=/^assets\/voices\/\d{2}\/[A-Za-z-]+\.mp3$/;
 const PACKED_PLAYER=/^spindle-player-[a-f0-9]{16}\.glb\.gz$/;
+// A URL that failed to boot in this tab is revalidated instead of trusted.
+// Deleting its Cache Storage copy is not enough: a complete but broken 200 can
+// also sit in the HTTP cache, which force-cache would replay.
+const untrusted=new Set();
+// Pending shell writes, so an eviction can wait for and then undo a late put.
+const shellWrites=new Set();
 self.addEventListener('message',event=>{
  const {type,map,bundle}=event.data||{};
  if(type==='ACTIVATE_UPDATE')event.waitUntil(self.skipWaiting());
  if(type==='CACHE_STARTUP_MAP'&&typeof map==='string'&&COMPACT_MAP.test(map))event.waitUntil(cacheStartupFile(map));
  if(type==='CACHE_STARTUP_BUNDLE'&&typeof bundle==='string'&&GAME_BUNDLE.test(bundle))event.waitUntil(cacheStartupFile(bundle));
+ // A stored 200 can still be empty or truncated. The page reports the failure
+ // so the next load fetches a fresh copy instead of replaying the broken one.
+ const url=event.data?.url;
+ if(type==='FORGET_CACHED_URL'&&typeof url==='string')event.waitUntil(forgetCached(url));
 });
+
+async function forgetCached(name){
+ // Only this app's own hashed startup files can be evicted this way.
+ const file=String(name).slice(String(name).lastIndexOf('/')+1);
+ if(!GAME_BUNDLE.test(file)&&!COMPACT_MAP.test(file)&&!PACKED_HELLO.test(file)&&!PACKED_PLAYER.test(file))return;
+ const url=new URL(name,SCOPE).href;
+ untrusted.add(url);
+ // A write already in flight for this URL can land after the delete below and
+ // store the same bad response again, so settle those first and delete after.
+ if(shellWrites.size)await Promise.allSettled([...shellWrites]);
+ await Promise.all([SHELL_CACHE,ASSET_CACHE].map(key=>caches.open(key)
+  .then(cache=>cache.delete(url)).catch(()=>false)));
+}
 
 async function cacheStartupFile(name){
  const url=new URL(name,SCOPE).href;
@@ -69,6 +92,7 @@ async function cacheStartupFile(name){
 }
 
 async function putShell(key,response){try{const cache=await caches.open(SHELL_CACHE);await cache.put(key,response)}catch{}}
+
 function trimAssets(cache){
  // Slow response bodies can finish independently. Trim each completed
  // write against the latest keys, even when several writes finish together.
@@ -99,12 +123,21 @@ function revalidate(request,signal){
 }
 // The first uncontrolled page can leave a hashed file in the HTTP cache.
 // Reuse it even on reload: its content changes only when its URL changes.
+// A URL that failed to boot in this tab is revalidated instead of trusted.
 async function immutable(event,request){
  const hit=await caches.match(request.url,{cacheName:SHELL_CACHE});
  if(hit)return hit;
- const cache=request.cache==='no-store'||request.cache==='only-if-cached'?request.cache:'force-cache';
+ const cache=request.cache==='no-store'||request.cache==='only-if-cached'?request.cache
+  :untrusted.has(request.url)?'no-cache':'force-cache';
  const response=await fetch(request,{cache});
- if(storable(response))event.waitUntil(putShell(request.url,response.clone()));
+ if(storable(response)){
+  untrusted.delete(request.url);
+  // Remember the write so an eviction that arrives first cannot be undone by
+  // this put storing the same bad response afterwards.
+  const write=putShell(request.url,response.clone()).finally(()=>shellWrites.delete(write));
+  shellWrites.add(write);
+  event.waitUntil(write);
+ }
  return response;
 }
 async function navigationResponse(request,readCached){

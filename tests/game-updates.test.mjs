@@ -110,6 +110,30 @@ test('a packed game retry skips both packed requests for one matching document',
  assert.equal(repeat.body[0].src,packedGame);
 });
 
+test('a bundle that loads without booting falls back to the raw entry and drops its cache copy',()=>{
+ const entries=new Map(),forgotten=[];
+ const fixture=entryFixture(entries);
+ fixture.globals.navigator={serviceWorker:{controller:{postMessage:message=>forgotten.push(message)}}};
+ preparePackedEntry(packedGame,fixture.globals,fixture.doc)();
+ // An empty or truncated 200 fires load without running the module.
+ fixture.body[0].onload();
+ assert.deepEqual(fixture.body.map(node=>node.src),[packedGame,'./entry3d.js']);
+ assert.deepEqual(forgotten,[{type:'FORGET_CACHED_URL',url:packedGame}]);
+ assert.equal(fixture.globals.useRawGameOnRetry,undefined);
+ assert.equal(fixture.failures,0);
+});
+
+test('a bundle that boots normally is left alone',()=>{
+ const entries=new Map(),forgotten=[];
+ const fixture=entryFixture(entries);
+ fixture.globals.navigator={serviceWorker:{controller:{postMessage:message=>forgotten.push(message)}}};
+ fixture.globals.__spindleEntryBooted=true;
+ preparePackedEntry(packedGame,fixture.globals,fixture.doc)();
+ fixture.body[0].onload();
+ assert.deepEqual(fixture.body.map(node=>node.src),[packedGame]);
+ assert.deepEqual(forgotten,[]);
+});
+
 test('a changed address or bundle uses the regular packed entry',()=>{
  for(const [asset,location] of [[packedGame,scope+'?city=fall-river'],['game-DCBA5432.js',undefined]]){
   const entries=new Map();
@@ -129,6 +153,8 @@ test('packed success and settled failure clear the pending retry hook',()=>{
  Object.defineProperty(healthy.globals,'sessionStorage',{get(){throw Error('Storage denied')}});
  preparePackedEntry(packedGame,healthy.globals,healthy.doc)();
  assert.doesNotThrow(healthy.globals.useRawGameOnRetry);
+ // A real boot sets this marker at the top of entry3d.js before load fires.
+ healthy.globals.__spindleEntryBooted=true;
  healthy.body[0].onload();
  assert.equal(healthy.globals.useRawGameOnRetry,undefined);
  assert.equal(healthy.body.length,1);
@@ -152,7 +178,7 @@ test('an explicit failure keeps its message and retry even on an older shell',()
  assert.ok(!shell.hidden.has('hidden'));
 });
 
-function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,reply,playerArchive,assetWrite,startupFiles,retiredCaches=[],unreadableCache}={}){
+function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,reply,playerArchive,assetWrite,writeGate,startupFiles,retiredCaches=[],unreadableCache}={}){
  const requests=[],modes=[],cache=new Map(),assets=new Map(),events={};
  const timers=new Map();
  const source=script('sw.js'),version=source.match(/VERSION='([^']+)'/)[1];
@@ -169,6 +195,7 @@ function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,re
    return {put:async(key,value)=>{
     const id=keyOf(key);
     if(entries===assets&&assetWrite)await assetWrite(id);
+    if(entries===cache&&writeGate)await writeGate(id);
     entries.delete(id);
     entries.set(id,value);
     if(name===shellName||name===assetName)activation.push(['store',id]);
@@ -744,6 +771,64 @@ test('the startup map message copies only published city map hashes from the HTT
  }
  assert.deepEqual(requests,maps.map(file=>[scope+file,'only-if-cached']));
  assert.deepEqual(modes,maps.map(()=>'same-origin'));
+});
+
+test('a reported corrupt startup file is dropped from both caches',async()=>{
+ const {cache,assets,message,load,requests}=worker();
+ const bundle='game-ABCD2345.js',map='boston-map-ea6aec00518da87b.js';
+ // Simulate an empty or truncated 200 stored by the immutable path.
+ cache.set(scope+bundle,{status:200,type:'basic'});
+ assets.set(scope+bundle,{status:200,type:'basic'});
+ cache.set(scope+map,{status:200,type:'basic'});
+
+ await message({type:'FORGET_CACHED_URL',url:bundle});
+ assert.equal(cache.has(scope+bundle),false);
+ assert.equal(assets.has(scope+bundle),false);
+ assert.equal(cache.has(scope+map),true,'unrelated entries stay');
+
+ // Only this app's hashed startup files can be evicted.
+ for(const name of ['https://another.example/'+map,'assets/'+map,map+'?old=1','entry3d.js','index.html','sw.js',null]){
+  await message({type:'FORGET_CACHED_URL',url:name});
+ }
+ assert.equal(cache.has(scope+map),true);
+
+ // The next load goes back to the network instead of the broken copy.
+ const response=await load(bundle);
+ assert.equal(response.status,200);
+ assert.ok(requests.length>=1);
+});
+
+test('an evicted startup file is revalidated instead of replayed from the HTTP cache',async()=>{
+ const {cache,message,load,requests}=worker();
+ const bundle='game-ABCD2345.js';
+ cache.set(scope+bundle,{status:200,type:'basic'});
+ await message({type:'FORGET_CACHED_URL',url:bundle});
+ assert.equal(cache.has(scope+bundle),false);
+
+ // A normal immutable miss uses the HTTP cache; this one must not.
+ await load(bundle);
+ assert.deepEqual(requests.at(-1),[scope+bundle,'no-cache']);
+ assert.ok(cache.has(scope+bundle),'the fresh response is stored again');
+
+ // Once a good copy is stored the URL is trusted again.
+ await load(bundle);
+ assert.equal(requests.length,1,'the stored copy is served without another fetch');
+});
+
+test('an eviction that races a pending cache write still wins',async()=>{
+ const bundle='game-ABCD2345.js';
+ let releaseWrite;
+ const gate=new Promise(resolve=>{releaseWrite=resolve});
+ // Hold the shell write open so the eviction arrives while it is in flight.
+ const {cache,message,dispatch}=worker({assetWrite:null,writeGate:()=>gate});
+ const pending=dispatch(bundle);
+ await pending.response;
+ // The eviction runs while the put is still pending.
+ const evicting=message({type:'FORGET_CACHED_URL',url:bundle});
+ releaseWrite();
+ await pending.complete();
+ await evicting;
+ assert.equal(cache.has(scope+bundle),false,'the late write must not restore the evicted copy');
 });
 
 test('a startup map cache miss leaves the normal immutable path available',async()=>{
