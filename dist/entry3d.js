@@ -1,8 +1,6 @@
 import {prepareCity} from './load-map.js';
 import './startup-shell.js';
 const city=window.activeCity;
-// The raw fallback has now run, so a later Retry starts a normal packed load.
-delete window.useRawGameOnRetry;
 async function boot(){
  try{await (window.cityPreparation??prepareCity(city))}
  catch(error){
@@ -17,7 +15,11 @@ async function boot(){
  actors.warmCharacters(city.id);
  await import('./play3d.js');
 }
-boot().catch(error=>{
+boot().then(()=>{
+ // The raw fallback finished loading, so a later Retry starts a normal packed
+ // load. Clearing it any earlier would lose a Retry pressed mid-download.
+ delete window.useRawGameOnRetry;
+}).catch(error=>{
  console.error(error);
  window.failStartup('The game couldn’t finish loading. Try loading again.');
 });

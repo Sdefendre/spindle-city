@@ -131,11 +131,19 @@ test('a second Retry during the raw fallback stays raw instead of reloading the 
  assert.deepEqual(again.head,[]);
  assert.deepEqual(again.body.map(node=>node.src),['./entry3d.js']);
 
- // entry3d.js clears the hint once it runs, so a later retry is packed again.
+ // entry3d.js clears the hint once it finishes, so a later retry is packed again.
  delete again.globals.useRawGameOnRetry;
  const later=entryFixture(entries);
  preparePackedEntry(packedGame,later.globals,later.doc)();
  assert.equal(later.head[0].href,packedGame);
+});
+
+test('the raw entry releases the retry hint only after it finishes loading',()=>{
+ // A Retry pressed while the raw modules are still downloading must stay raw,
+ // so the hint cannot be cleared at the top of entry3d.js.
+ const source=script('entry3d.js');
+ assert.doesNotMatch(source,/^delete window\.useRawGameOnRetry;$/m);
+ assert.match(source,/boot\(\)\.then\(/);
 });
 
 test('a changed address or bundle uses the regular packed entry',()=>{
