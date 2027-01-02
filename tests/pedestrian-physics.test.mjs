@@ -15,3 +15,26 @@ test('a struck pedestrian becomes articulated, falls under gravity and settles w
  assert.ok(meshes.reduce((sum,m)=>sum+m.position.y,0)/meshes.length<.8,'fallen body settles below standing height');
  assert.ok(Number.isFinite(person.x)&&Number.isFinite(person.y));
 });
+
+// Knock a pedestrian east toward a building whose west wall is at x=503.
+function knockTowardWall(p){
+ const scene=new T.Scene(),building={p,box:{x:503,y:480,r:543,b:520}};
+ const physics=createPedestrianPhysics(scene,{buildings:[building]});
+ const person={id:1,x:500,y:500,scale:1,variant:{},c:{root:new T.Group()}};scene.add(person.c.root);
+ physics.knock(person,1,0,12);
+ for(let i=0;i<240;i++)physics.update(1/60,null,[person],{x:500,y:500});
+ return {x:person.x,y:person.y};
+}
+
+test('every side of an open building outline stops a knocked pedestrian',()=>{
+ // Boston outlines list each corner once, so the last side closes the ring.
+ const corners=[[503,520],[543,520],[543,480],[503,480]];
+ const closed=knockTowardWall([...corners,corners[0]]);
+ assert.ok(closed.x<503,'a closed outline stops the body outside the wall');
+ for(let turn=0;turn<4;turn++){
+  const open=[...corners.slice(turn),...corners.slice(0,turn)];
+  const rest=knockTowardWall(open);
+  assert.ok(rest.x<503,`the body passed through the wall to x=${rest.x.toFixed(1)}`);
+ }
+ assert.deepEqual(knockTowardWall(corners),closed,'closing the ring adds the same wall');
+});
