@@ -3,15 +3,19 @@
 export function encounters(){
  const visits=new Map(),inside=new Set();
  let talkingTo=null,nextGreeting=0;
- function update(people,player,time,blocked,warmVoice=false){
+ function update(people,player,time,blocked,warmVoice=false,fastCheck=false){
+  const focusRange=5.5;
   let near=null,best=4.9,approaching=null,approachDistance=10;
   for(const p of people){
    const distance=Math.hypot(player.x-p.x,player.y-p.y);
-   if(!p.active||p.knocked||distance>10){inside.delete(p.id);continue}
    // Keep a greeted resident in focus while passersby cross the view.
    const focused=p===talkingTo&&inside.has(p.id);
+   // Between HUD checks, a momentarily unplaced resident can still finish
+   // an ongoing greeting. Injury, departure and blocked sight stay decisive.
+   const keepFocus=fastCheck&&focused&&distance<=focusRange;
+   if((!p.active&&!keepFocus)||p.knocked||distance>10){inside.delete(p.id);continue}
    if(p.crossing||p.flee>0)continue;
-   const outside=distance>(focused?5.5:best);
+   const outside=distance>(focused?focusRange:best);
    if(outside&&(!warmVoice||near||distance>=approachDistance))continue;
    let clear=true;
    for(const t of [.25,.5,.75])if(blocked(player.x+(p.x-player.x)*t,player.y+(p.y-player.y)*t)){clear=false;break}

@@ -150,7 +150,7 @@ function greet(checkApproach){
  }
  const prior=locals.near;
  const warmVoice=checkApproach&&soundOn&&!voice.muted&&inputFocused&&!document.hidden;
- const {near,greet,approaching}=locals.update(crowd.pedestrians,player,elapsed,Geo.blocked,warmVoice);
+ const {near,greet,approaching}=locals.update(crowd.pedestrians,player,elapsed,Geo.blocked,warmVoice,!checkApproach);
  if(prior&&prior!==near)voice.stop();
  if(approaching)voice.prepareHello(approaching.id);
  const hidden=!near;
