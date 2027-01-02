@@ -464,10 +464,11 @@ export function drawDrivingDisplay(c,w,h,{player,cars=[],people=[],Geo,route=nul
  let flash=-1;
  const drawCar=(right,forward,wx,wy,carHeading,own,police)=>{
   const angle=carHeading-heading,ca=Math.cos(angle),sa=Math.sin(angle);
+  // A positive turn points left on screen, matching right=-dx*cos+dz*sin below.
   const wCa=.94*ca,wSa=.94*sa,lCa=2.36*ca,lSa=2.36*sa;
   for(let k=0;k<4;k++){
    const sx=k===1||k===2?-1:1,sz=k>=2?1:-1;
-   const rk=right+sx*wCa+sz*lSa,fk=forward-sx*wSa+sz*lCa;
+   const rk=right+sx*wCa-sz*lSa,fk=forward+sx*wSa+sz*lCa;
    const sk=wScale/(1+(fk>-8?fk:-8)*.032);
    const hk=elev?elev(px+(fk*sin-rk*cos)*INV_S,py+(fk*cos+rk*sin)*INV_S)-baseHeight:0;
    const baseY=base-fk*sk*.58-hk*sk;
