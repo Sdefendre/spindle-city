@@ -82,6 +82,25 @@ test('an unavailable packed hello retries the raw clip unless the turn was cance
  assert.equal(sources.length,1);
 });
 
+test('a stalled packed hello outside the opening preload still falls back to the recording',async t=>{
+ const path='opening-01-ea6aec00518da87b/hello.mp3';
+ globalThis.__SPINDLE_PACKED_HELLOS__={1:path};
+ let api;
+ try{api=await import('../dist/npc-voice.js?packed-hello-stall')}
+ finally{delete globalThis.__SPINDLE_PACKED_HELLOS__}
+ // No warmOpening(): the player starts with sound off, then turns it on.
+ const {voice,sources,requests}=setup(t,null,api);
+ const hello=voice.speak({i:1},'Hello','hello');
+ assert.ok(requests[0].url.pathname.endsWith('/'+path));
+ // The packed response answers headers and then stalls the body.
+ await new Promise(resolve=>setTimeout(resolve,700));
+ assert.match(requests[1]?.url.pathname??'',/\/assets\/voices\/01\/hello\.mp3$/);
+ requests[1].finish();
+ await hello;
+ assert.equal(sources.length,1);
+ assert.ok(voice.speaking);
+});
+
 test('authored audio skips the quiet prefix and advances the mouth clock with the same buffer',async t=>{
  const {voice,engine,sources,requests}=setup(t);
  const samples=new Float32Array(450);
