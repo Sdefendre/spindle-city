@@ -138,22 +138,23 @@ function isBlocked(x,y,radius=.35){let r=radius*1.5;if([[0,0],[r,0],[-r,0],[0,r]
 function move(dx,dy,radius=.35){const sx=player.x,sy=player.y,steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/.5));for(let i=0;i<steps;i++){if(!isBlocked(player.x+dx/steps,player.y,radius))player.x+=dx/steps;if(!isBlocked(player.x,player.y+dy/steps,radius))player.y+=dy/steps}return Math.hypot(player.x-sx,player.y-sy)>1e-9}
 function nearestCar(){let best=null,dist=7*1.5;for(let c of cars){if(c.police)continue;let d=Math.hypot(player.x-c.x,player.y-c.y);if(d<dist){dist=d;best=c}}return best}
 const locals=encounters(),voice=makeVoice(audioEngine),brain=makeBrain();
-let speaker=null,chatTime=0,previousFov=68;
+let speaker=null,chatTime=0,previousFov=68,encounterTimer=0;
 const talkButton=$('talkButton');
 function speak(person,text,key){
  if(soundOn&&audioEngine.mix.master>0&&inputFocused&&!document.hidden)voice.speak(person,text,key);
 }
-function greet(){
+function greet(checkApproach){
  if(vehicle){
   if(locals.near){locals.leave();voice.stop();talkButton.hidden=true}
   return;
  }
  const prior=locals.near;
- const warmVoice=soundOn&&!voice.muted&&inputFocused&&!document.hidden;
+ const warmVoice=checkApproach&&soundOn&&!voice.muted&&inputFocused&&!document.hidden;
  const {near,greet,approaching}=locals.update(crowd.pedestrians,player,elapsed,Geo.blocked,warmVoice);
  if(prior&&prior!==near)voice.stop();
  if(approaching)voice.prepareHello(approaching.id);
- talkButton.hidden=!near;
+ const hidden=!near;
+ if(talkButton.hidden!==hidden)talkButton.hidden=hidden;
  if(!near)return;
  if(greet||talkButton.dataset.speaker!==String(near.id)||talkButton.dataset.key!==keyName('t')){
   talkButton.dataset.key=keyName('t');
@@ -321,7 +322,13 @@ function update(dt){phase+=dt;elapsed+=dt;let forward=(keys.w||keys.arrowup?1:0)
  const trafficNear=Math.sqrt(nearestMovingSq);
  audioEngine.update({speed:vehicle?.velocity||0,throttle:forward,brake:padBrake>.02?padBrake:0,acceleration:vehicle?.drive?.acceleration||0,lateral:vehicle?.drive?.lateral||0,driving:!!vehicle,walking:!vehicle&&moving,running,x:player.x,y:player.y,nearTraffic:Math.max(0,1-trafficNear/35),inside:firstPerson&&!!vehicle,quality:extrasContext.quality,hour:extrasContext.extras?.state.hour,roadType:currentRoadType,rough:roughSurface,electric:!!vehicle?.evId,dt});
  nearest=null;for(const p of places){let d=Math.hypot(player.x-p.x,player.y-p.y);p.marker.rotation.y=phase;p.marker.position.y=2.7+Math.sin(phase*2)*.15;if(d<28){nearest=p;if(!found.has(p.name)){found.add(p.name);save();refresh();toast(discoveryNotice(config,found,p.name))}}}
- uiTimer+=dt;if(uiTimer>.18){uiTimer=0;greet();settings.captions(cars,vehicle,player,S);document.body.classList.toggle('driving',!!vehicle);document.body.classList.toggle('first-person',!!vehicle&&firstPerson);
+ uiTimer+=dt;encounterTimer+=dt;
+ const refreshHUD=uiTimer>.18;
+ // Check walking distance between HUD refreshes. Keep speculative audio at its existing cadence.
+ if(refreshHUD||(!vehicle&&encounterTimer>=.05)){
+  encounterTimer=0;greet(refreshHUD);
+ }
+ if(refreshHUD){uiTimer=0;settings.captions(cars,vehicle,player,S);document.body.classList.toggle('driving',!!vehicle);document.body.classList.toggle('first-person',!!vehicle&&firstPerson);
   setText($('boostStatus'),boosting?'BOOST ACTIVE':(vehicle?.boostCharge??1)>.95?'BOOST READY':'BOOST RECHARGING');$('boostCharge').value=vehicle?.boostCharge??1;setText($('interactTouch'),vehicle?'EXIT':'DRIVE');
   let nearbyRoad=Geo.nearestRoad(player.x,player.y,true),near=Geo.nearestRoad(player.x,player.y,true,true);currentRoadType=nearbyRoad.r?.type||'';roughSurface=nearbyRoad.distance>(nearbyRoad.r?.width||0)/2;setText($('district'),near.r?.name||config.name.toUpperCase());
   if(autoRoute){
