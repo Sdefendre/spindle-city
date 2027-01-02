@@ -101,13 +101,41 @@ test('a packed game retry skips both packed requests for one matching document',
  preparePackedEntry(packedGame,resumed.globals,resumed.doc)();
  assert.deepEqual(resumed.head,[]);
  assert.deepEqual(resumed.body.map(node=>node.src),['./entry3d.js']);
- assert.equal(resumed.globals.useRawGameOnRetry,undefined);
+ // The raw fallback stays retryable until entry3d.js runs.
+ assert.equal(typeof resumed.globals.useRawGameOnRetry,'function');
  assert.equal(entries.size,0);
 
  const repeat=entryFixture(entries);
  preparePackedEntry(packedGame,repeat.globals,repeat.doc)();
  assert.equal(repeat.head[0].href,packedGame);
  assert.equal(repeat.body[0].src,packedGame);
+});
+
+test('a second Retry during the raw fallback stays raw instead of reloading the stalled bundle',()=>{
+ const entries=new Map();
+ const old=entryFixture(entries);
+ preparePackedEntry(packedGame,old.globals,old.doc)();
+ old.globals.useRawGameOnRetry();
+ assert.equal(entries.size,1);
+
+ // The raw fallback is still loading when the player presses Retry again.
+ const resumed=entryFixture(entries);
+ preparePackedEntry(packedGame,resumed.globals,resumed.doc)();
+ assert.deepEqual(resumed.body.map(node=>node.src),['./entry3d.js']);
+ resumed.globals.useRawGameOnRetry();
+ assert.equal(entries.size,1);
+
+ // The next document must also stay raw, and must not preload the bundle.
+ const again=entryFixture(entries);
+ preparePackedEntry(packedGame,again.globals,again.doc)();
+ assert.deepEqual(again.head,[]);
+ assert.deepEqual(again.body.map(node=>node.src),['./entry3d.js']);
+
+ // entry3d.js clears the hint once it runs, so a later retry is packed again.
+ delete again.globals.useRawGameOnRetry;
+ const later=entryFixture(entries);
+ preparePackedEntry(packedGame,later.globals,later.doc)();
+ assert.equal(later.head[0].href,packedGame);
 });
 
 test('a changed address or bundle uses the regular packed entry',()=>{

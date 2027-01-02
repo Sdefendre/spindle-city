@@ -1,6 +1,8 @@
 import {prepareCity} from './load-map.js';
 import './startup-shell.js';
 const city=window.activeCity;
+// The raw fallback has now run, so a later Retry starts a normal packed load.
+delete window.useRawGameOnRetry;
 async function boot(){
  try{await (window.cityPreparation??prepareCity(city))}
  catch(error){

@@ -97,6 +97,37 @@ test('a retry during a pending compact map takes the raw path once in the next d
  assert.equal(old.useRawMapOnRetry,undefined);
 });
 
+test('a second retry during the raw map stays raw instead of returning to the stalled compact map',async()=>{
+ const {entries,sessionStorage,location}=retryFixture();
+ const first={sessionStorage,location};
+ loadMap(city,first,()=>new Promise(()=>{}));
+ await Promise.resolve();
+ first.useRawMapOnRetry();
+ assert.equal(entries.size,1);
+
+ // The raw map is still loading when the player presses Retry again.
+ const requests=[],raw=Promise.withResolvers();
+ const second={sessionStorage,location};
+ const pending=loadMap(city,second,src=>{requests.push(src);return raw.promise});
+ await Promise.resolve();
+ assert.deepEqual(requests,[city.mapAsset]);
+ assert.equal(typeof second.useRawMapOnRetry,'function');
+ second.useRawMapOnRetry();
+ assert.equal(entries.size,1);
+
+ // The next document must also skip the stalled compact URL.
+ const again=[];
+ const third={sessionStorage,location};
+ const result=loadMap(city,third,async src=>{again.push(src);third.BOSTON_DATA=fixture});
+ assert.deepEqual(again,[city.mapAsset]);
+ assert.equal(await result,fixture);
+ assert.equal(entries.size,0);
+
+ raw.resolve();
+ second.BOSTON_DATA=fixture;
+ assert.equal(await pending,fixture);
+});
+
 test('a retry marker cannot skip a changed city, address, or compact hash',async()=>{
  for(const [target,changedLocation] of [
   [{...city,id:'new-bedford'},null],

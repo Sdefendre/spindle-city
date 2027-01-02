@@ -31,14 +31,19 @@ export async function loadMap(city,globals=window,load=insert){
  // A different city, address, or build still takes its normal compact path.
  const target=JSON.stringify([city.id,city.compactMap,globals.location?.href]);
  const retry=takeMapRetry(globals,target);
+ const useRaw=()=>{try{globals.sessionStorage.setItem(MAP_RETRY,target)}catch{}};
  if(!read()&&city.compactMap&&!retry){
-  const useRaw=()=>{try{globals.sessionStorage.setItem(MAP_RETRY,target)}catch{}};
   globals.useRawMapOnRetry=useRaw;
   try{await load(city.compactMap)}catch{/* retry below */}
   finally{if(globals.useRawMapOnRetry===useRaw)delete globals.useRawMapOnRetry}
  }
+ // The raw fallback stays retryable. A second Retry pressed while the larger
+ // raw map is still loading must skip the stalled compact URL again instead of
+ // bouncing back to it, so keep the hint armed until the raw map arrives.
+ if(retry&&!read())globals.useRawMapOnRetry=useRaw;
  if(!read())await load(city.mapAsset);
  if(!read())throw Error('Missing map data for '+city.name);
+ if(globals.useRawMapOnRetry===useRaw)delete globals.useRawMapOnRetry;
  return read();
 }
 
