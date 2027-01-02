@@ -15,9 +15,10 @@ export const bitmap = (bytes, type = 'image/webp') => createImageBitmap(new Blob
 
 const cache = new Map();
 const queue = [];
-let active = 0;
+let active = 0, lanes = 2;
+export const setBackgroundLanes = (n) => { lanes = n; };
 function pump() {
-  while (active < 2 && queue.length) {
+  while (active < lanes && queue.length) {
     const job = queue.shift();
     active++;
     job.run().then(job.resolve, job.reject).finally(() => { active--; pump(); });

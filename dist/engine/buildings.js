@@ -176,7 +176,8 @@ export function addBuilding(m, d, src, geo, cityId, signs) {
             for (let i = 0; i < panels; i++) {
               const t = e.len * (i + 0.5) / panels, row = (c.index + i) % 8;
               d.mat('#ffffff', 0, K.sign);
-              wall(d, e, 3.32, 3.8, 0, (row + 0.97) / 8, 1, (row + 0.03) / 8, 0.14, t - half, t + half);
+              // The shader samples v as 1 - v, so the bottom edge takes the larger v.
+              wall(d, e, 3.32, 3.8, 0, 1 - (row + 0.97) / 8, 1, 1 - (row + 0.03) / 8, 0.14, t - half, t + half);
             }
           }
         }

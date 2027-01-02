@@ -141,12 +141,13 @@ void main(){
   vec3 c=t*t*light;
 #if !defined(LITE)||defined(WET)
   vec3 nz=texture(uTex,vec3((vRel.xz+uEye.xz)*.013,L_NOISE)).rgb;
-  c*=.78+.44*nz.r;
+  c*=.86+.28*nz.r;
 #endif
 #ifdef WET
   float puddle=uEnv.y*vAmb.w*(.4+.6*smoothstep(.35,.65,nz.b));
   float f=1.-clamp(-vRel.y/d,0.,1.);f*=f;f*=f;
-  c=mix(c,uFogCol*uFog.z*.9,clamp((.04+f*.7)*puddle,0.,.55))*(1.-.4*uEnv.y*vAmb.w*(1.-f));
+  c*=1.-.45*uEnv.y*vAmb.w;
+  c=mix(c,uFogCol*uFog.z*.6,clamp((.02+f*.4)*puddle,0.,.3));
 #endif
 #endif
 #ifdef LAMPS
@@ -258,7 +259,7 @@ layout(location=5) in vec4 iPos;  // x,y,z,yaw
 layout(location=6) in vec4 iCol;  // r,g,b,scale
 layout(location=7) in vec4 iAux;  // pitch,roll,brake,spin
 uniform vec4 uHubs;               // x,y,front z,rear z
-uniform vec4 uStretch;
+uniform vec4 uStretch;            // scale xyz, front wheel steer
 `;
 
 const WORLD_VS = XFORM + `
@@ -288,7 +289,9 @@ void main(){
   if(part>0){
     vec3 hub=vec3(part<3?-uHubs.x:uHubs.x,uHubs.y,(part&1)==1?uHubs.w:uHubs.z);
     vec3 q=p-hub;float c=cos(iAux.w),s=sin(iAux.w);
-    mat2 W=mat2(c,s,-s,c);p=hub+vec3(q.x,W*q.yz);n.yz=W*n.yz;
+    mat2 W=mat2(c,s,-s,c);q=vec3(q.x,W*q.yz);n.yz=W*n.yz;
+    if((part&1)==0&&uStretch.w!=0.){float k=cos(uStretch.w),j=sin(uStretch.w);mat2 T=mat2(k,-j,j,k);q.xz=T*q.xz;n.xz=T*n.xz;}
+    p=hub+q;
   }else if(iAux.x!=0.||iAux.y!=0.){
     float cp=cos(iAux.x),sp=sin(iAux.x),cr=cos(iAux.y),sr=sin(iAux.y);
     p.y-=.45;p.xy=mat2(cr,sr,-sr,cr)*p.xy;p.yz=mat2(cp,sp,-sp,cp)*p.yz;p.y+=.45;
@@ -535,13 +538,13 @@ void main(){
   vec2 a=texture(uTex,vec3(p*.045+vec2(t*.012,t*.008),L_NOISE)).gb-.5;
   vec2 b=texture(uTex,vec3(p*.13-vec2(t*.02,-t*.015),L_NOISE)).bg-.5;
   float fade=mix(1.,.25,smoothstep(40.,420.,dist));
-  vec3 N=normalize(vec3((a.x+b.x)*.35*fade,1.,(a.y+b.y)*.35*fade));
+  vec3 N=normalize(vec3((a.x+b.x)*.14*fade,1.,(a.y+b.y)*.14*fade));
   float ndv=max(dot(N,V),.001),fr=.025+.975*pow(1.-ndv,4.6);
   vec3 base=mix(mix(vec3(.012,.032,.055),vec3(.032,.105,.145),day),mix(vec3(.022,.055,.082),vec3(.068,.185,.225),day),.5+.3*a.x);
   vec3 R=reflect(-V,N);
-  vec3 refl=mix(uFogCol*1.15,mix(vec3(.08,.12,.25),vec3(.47,.68,.94),day)*(.3+.7*day),pow(clamp(R.y*1.45,0.,1.),.65));
+  vec3 refl=mix(uFogCol*.85,mix(vec3(.08,.12,.25),vec3(.47,.68,.94),day)*(.3+.7*day),pow(clamp(R.y*1.45,0.,1.),.65));
   float sp=max(dot(R,uLight),0.);
-  vec3 c=mix(base,refl,clamp(fr*.86+.08,0.,.94))+uSun*(pow(sp,220.)*2.+pow(sp,28.)*.15);
+  vec3 c=mix(base,refl,clamp(fr*.75+.06,0.,.8))+uSun*(pow(sp,220.)*2.+pow(sp,28.)*.15);
   o=vec4(tonemap(mix(c,uFogCol,smoothstep(uFog.x,uFog.y,dist))*uFog.z),1.);
 }`;
 

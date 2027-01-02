@@ -10,9 +10,9 @@ const INST = 12; // floats per instance
 const FX = 12;
 
 export const TIERS = {
-  high: { shadow: 2048, detail: 260, props: 420, small: 160, wires: 260, rain: 2400, mirror: 0.15, soft: true },
-  balanced: { shadow: 1536, detail: 180, props: 300, small: 110, wires: 180, rain: 1200, mirror: 0.3, soft: false },
-  mobile: { shadow: 1024, detail: 120, props: 200, small: 70, wires: 0, rain: 600, mirror: 0.6, soft: false },
+  high: { samples: 4, shadow: 2048, detail: 260, props: 420, small: 160, wires: 260, rain: 2400, mirror: 0.15, soft: true },
+  balanced: { samples: 2, shadow: 1536, detail: 180, props: 300, small: 110, wires: 180, rain: 1200, mirror: 0.3, soft: false },
+  mobile: { samples: 2, shadow: 1024, detail: 120, props: 200, small: 70, wires: 0, rain: 600, mirror: 0.6, soft: false },
 };
 const SMALL = new Set(['bench', 'bin', 'hydrant', 'stop']);
 const SHADOW_RANGE = 80;
@@ -204,7 +204,7 @@ export function createRenderer(canvas) {
   function makeTarget(w, h, mips = false) {
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texStorage2D(gl.TEXTURE_2D, mips ? 6 : 1, gl.RGBA8, w, h);
+    gl.texStorage2D(gl.TEXTURE_2D, mips ? Math.min(6, Math.floor(Math.log2(Math.max(w, h))) + 1) : 1, gl.RGBA8, w, h);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -218,7 +218,20 @@ export function createRenderer(canvas) {
     gl.bindTexture(gl.TEXTURE_2D, null);
     return { tex, depth, fb, w, h };
   }
-  const freeTarget = (t) => { if (t) { gl.deleteTexture(t.tex); gl.deleteRenderbuffer(t.depth); gl.deleteFramebuffer(t.fb); } };
+  // Multisampled target for anti-aliasing; resolved into `scene` before post.
+  function makeMultisampled(w, h, samples) {
+    const fb = gl.createFramebuffer(), color = gl.createRenderbuffer(), depth = gl.createRenderbuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    for (const [rb, format, at] of [[color, gl.RGBA8, gl.COLOR_ATTACHMENT0], [depth, gl.DEPTH24_STENCIL8, gl.DEPTH_STENCIL_ATTACHMENT]]) {
+      gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, w, h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, rb);
+    }
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { fb, color, depth, samples, ok };
+  }
+  const freeTarget = (t) => { if (t) { if (t.tex) gl.deleteTexture(t.tex); if (t.color) gl.deleteRenderbuffer(t.color); gl.deleteRenderbuffer(t.depth); gl.deleteFramebuffer(t.fb); } };
+  let msaa = null;
   let scene = null, mirror = null, mirrorAt = -1;
 
   // ---------- frame ----------
@@ -324,11 +337,12 @@ export function createRenderer(canvas) {
     gl.clear(keep ? gl.STENCIL_BUFFER_BIT : gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
 
     // Characters and vehicles first: they cover the most expensive pixels.
-    if (F.people.length) {
+    if (F.people.length && !(isMirror && software)) {
       const un = use(prog('skin', shadowOn ? [] : ['NOSHADOW']));
       common(un, cam);
       for (const p of F.people) {
         if (!sphereVisible(planes, p.x, 1, p.z, 1.5)) continue;
+        if (isMirror && Math.hypot(p.x - ex, p.z - ez) > 40) continue;
         const m = p.model;
         gl.uniform3f(un.uMin, m.box[0], m.box[1], m.box[2]);
         gl.uniform3f(un.uSize, m.box[3] - m.box[0], m.box[4] - m.box[1], m.box[5] - m.box[2]);
@@ -340,7 +354,7 @@ export function createRenderer(canvas) {
         if (p.far && m.far) draw(m.mesh, m.near, m.far); else draw(m.mesh, 0, m.near);
       }
     }
-    gatherProps(ex, ez, isMirror ? 120 : Math.min(tier.props, far), true);
+    gatherProps(ex, ez, isMirror ? (software ? 60 : 120) : Math.min(tier.props, far), true);
     const groups = [[], [], [], []];
     for (const k in propBatch) if (propBatch[k].count) groups[k.startsWith('tree') ? 3 : 0].push(propBatch[k]);
     for (const bt of F.batches) if (bt.count) groups[bt.atlas ? 1 : bt.tint ? 2 : 0].push(bt);
@@ -349,7 +363,7 @@ export function createRenderer(canvas) {
       const un = use(prog('world', g ? [...fl, g] : fl));
       common(un, cam);
       for (const bt of groups[i]) {
-        gl.uniform4fv(un.uHubs, bt.hubs); gl.uniform4f(un.uStretch, bt.stretch[0], bt.stretch[1], bt.stretch[2], 0);
+        gl.uniform4fv(un.uHubs, bt.hubs); gl.uniform4f(un.uStretch, bt.stretch[0], bt.stretch[1], bt.stretch[2], bt.steer || 0);
         if (bt.atlas) { bind(5, bt.atlas); gl.uniform1f(un.uCond, bt.cond); }
         drawBatch(bt);
       }
@@ -372,7 +386,7 @@ export function createRenderer(canvas) {
     gl.stencilFunc(gl.NOTEQUAL, 1, 0xff);
     gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
     const ground = visible.filter((c) => c.ground && boxVisible(planes, c.ground.box));
-    const layer = (l) => { for (const c of ground) { if (l === 4 && c.d > (isMirror ? 80 : 260)) continue; draw(c.ground, c.ranges[l * 2], c.ranges[l * 2 + 1]); } };
+    const layer = (l) => { for (const c of ground) { if (l === 4 && c.d > (isMirror ? 60 : 260)) continue; draw(c.ground, c.ranges[l * 2], c.ranges[l * 2 + 1]); } };
     const lamps = (F.lights && A.night > 0.01) || (F.beam && F.beam.strength > 0.01);
     un = use(prog('ground', [...fl, 'MARKS', ...(lamps ? ['LAMPS'] : [])]));
     common(un, cam);
@@ -410,7 +424,7 @@ export function createRenderer(canvas) {
       gl.uniform4f(un.uColor, 0.11, 0.12, 0.14, 0.7);
       for (const c of visible) if (c.wires && c.d < tier.wires) { gl.bindVertexArray(c.wires.vao); gl.drawArrays(gl.LINES, 0, c.wires.count); stats.calls++; }
     }
-    if (fx.count || glow.count) {
+    if ((fx.count || glow.count) && !(isMirror && software)) {
       un = use(prog('fx'));
       common(un, cam);
       gl.uniform3fv(un.uRight, r); gl.uniform3fv(un.uUp, u);
@@ -442,7 +456,9 @@ export function createRenderer(canvas) {
     const L3 = a.light;
     gl.uniform3f(un.uSunLocal, L3[0] * c - L3[2] * s, L3[1], L3[0] * s + L3[2] * c);
     gl.uniform3fv(un.uSun, a.sun);
-    gl.uniform3f(un.uAmb, a.ambSky[0] * 1.6 + 0.03, a.ambSky[1] * 1.6 + 0.035, a.ambSky[2] * 1.6 + 0.045);
+    // Cabin fill light is mostly neutral so dark trim does not turn blue.
+    const fill = (a.ambSky[0] + a.ambSky[1] + a.ambSky[2]) / 3, cab1 = (v) => (v * 0.3 + fill * 0.7) * 2.6 + 0.04;
+    gl.uniform3f(un.uAmb, cab1(a.ambSky[0]), cab1(a.ambSky[1]), cab1(a.ambSky[2]));
     gl.uniform1f(un.uNight, a.night);
     gl.uniform1f(un.uExposure, a.exposure * EXPOSURE / 1.6667);
     bind(5, cab.screen || black); bind(6, mirror ? mirror.tex : black);
@@ -456,7 +472,7 @@ export function createRenderer(canvas) {
     const w = Math.max(1, Math.round(innerWidth * opts.ratio)), h = Math.max(1, Math.round(innerHeight * opts.ratio));
     if (w === width && h === height && canvas.width === w) return;
     width = canvas.width = w; height = canvas.height = h;
-    freeTarget(scene); scene = null;
+    freeTarget(scene); scene = null; freeTarget(msaa); msaa = null;
   }
 
   const api = {
@@ -564,18 +580,22 @@ export function createRenderer(canvas) {
       bind(0, texArr, gl.TEXTURE_2D_ARRAY); bind(1, maskArr, gl.TEXTURE_2D_ARRAY); bind(2, shadow.tex); bind(3, lampMap); bind(4, signs);
       const far = Math.min(opts.far, a.far + 20);
       if (F.cabin) {
-        mirror ||= makeTarget(384, 64);
+        mirror ||= software ? makeTarget(288, 48) : makeTarget(384, 64);
         if (F.time - mirrorAt > tier.mirror || F.time < mirrorAt || F.cabin.snap) {
           mirrorAt = F.time;
           bind(6, null);
           gl.bindFramebuffer(gl.FRAMEBUFFER, mirror.fb); gl.viewport(0, 0, mirror.w, mirror.h);
           const e = F.cam.eye, h = F.cabin.heading;
-          renderWorld({ eye: e, target: [e[0] - Math.sin(h) * 10, e[1] - 0.55, e[2] - Math.cos(h) * 10], fov: 26 }, 6, 240, true);
+          renderWorld({ eye: e, target: [e[0] - Math.sin(h) * 10, e[1] - 0.55, e[2] - Math.cos(h) * 10], fov: 26 }, 6, software ? 140 : 240, true);
         }
       }
       const post = opts.post && !software;
-      if (post) scene ||= makeTarget(width, height, true);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, post ? scene.fb : null);
+      if (post) {
+        scene ||= makeTarget(width, height, true);
+        if (msaa && msaa.samples !== tier.samples) { freeTarget(msaa); msaa = null; }
+        msaa ||= makeMultisampled(width, height, tier.samples);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, post ? (msaa.ok ? msaa.fb : scene.fb) : null);
       gl.viewport(0, 0, width, height);
       const aspect = innerWidth / innerHeight;
       if (F.cabin) {
@@ -590,6 +610,10 @@ export function createRenderer(canvas) {
         gl.depthRange(0, 1);
       } else renderWorld(F.cam, aspect, far, false);
       if (post) {
+        if (msaa.ok) {
+          gl.bindFramebuffer(gl.READ_FRAMEBUFFER, msaa.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, scene.fb);
+          gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        }
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.disable(gl.DEPTH_TEST);
         const un = use(prog('post'));

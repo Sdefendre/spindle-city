@@ -43,6 +43,7 @@ test('the player EV draws at once and swaps to the baked body when it arrives',a
  assert.equal(seen.length,1);
  const [real]=drawn(view,[car]);
  assert.notEqual(real,stand);assert.deepEqual(real.items[0].slice(0,4),[2,.02,4,1]);
+ car.steer=.3;assert.equal(drawn(view,[car])[0].steer,.3,'front wheels follow the steering');
 });
 
 test('wheels roll forward and back, and damage dims paint until a garage respray',()=>{

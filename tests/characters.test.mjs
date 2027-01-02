@@ -1,10 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createActor,createCast,decodeAnim,samplePose,NPC_MODELS,PLAYER_LOOK} from '../dist/engine/actors.js';
-import {createCrowdView,modelFor} from '../dist/engine/crowd.js';
+import {createCrowdView,modelFor,castOrder} from '../dist/engine/crowd.js';
 import {BONES,proceduralGait} from '../dist/engine/models.js';
 import {ASSETS} from '../dist/engine/manifest.js';
-import {actor} from '../dist/voice-cast.js';
 import {fakeRenderer} from './helpers/fake-renderer.mjs';
 import {pack,raw,serveAssets} from './helpers/maps.mjs';
 
@@ -58,7 +57,7 @@ test('character loads share one transfer and a failed download can be retried',a
  assert.ok(await cast.load('hiker'));
 });
 
-test('detailed models go to the nearest walkers and residents keep a voice-matched look',async t=>{
+test('detailed models go to the nearest walkers and each resident keeps one look',async t=>{
  serveAssets(t);
  const r=fakeRenderer(),cast=createCast(r),view=createCrowdView(r,cast,'boston');
  await cast.load('womanCasual');
@@ -67,7 +66,9 @@ test('detailed models go to the nearest walkers and residents keep a voice-match
  assert.deepEqual(out.map(a=>a.model.id||'stand-in'),['stand-in','womanCasual','stand-in','womanCasual']);
  assert.equal(out[0].far,true);
  assert.equal(view.speaker(people[0],0,.016,true,.5,.1).model.id,'womanCasual');
- for(const city of ['boston','fall-river','new-bedford'])for(let id=0;id<24;id++){
-  assert.equal(['womanCasual','dogWalker'].includes(modelFor(id,city)),actor(id).voice.startsWith('af'));
+ for(const city of ['boston','fall-river','new-bedford']){
+  assert.equal(modelFor(5,city,5),castOrder(city)[0]);
+  assert.equal(new Set(Array.from({length:7},(_,id)=>modelFor(id,city,5))).size,7);
  }
+ assert.equal(castOrder('new-bedford')[0],'manWorkwear');
 });

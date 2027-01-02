@@ -217,7 +217,7 @@ export function createCityGen(geo, cityId) {
       if (a.p.length > 2) g.area.poly(a.p.map(([x, y]) => [x * S, y * S]), 0);
     }
     for (const s of c.segs) {
-      const { r, ax, az, bx, bz } = s, w = r.width * S, ww = (r.width + (r.drive ? 6 : 2)) * S;
+      const { r, ax, az, bx, bz } = s, w = r.width * S, ww = (r.width + (r.drive ? (r.width >= 21 && !/motorway|trunk/.test(r.type) ? 10 : 6) : 2)) * S;
       g.walk.mat('#e6e4dc', L.sidewalk, K.ground);
       g.walk.strip(ax, az, bx, bz, ww, 0, 0, 1, 0, 1, ww * 0.13);
       const surf = r.drive ? g.road.mat('#ffffff', L.asphalt, K.road) : g.path.mat('#f2ecdc', L.sidewalk, K.ground);

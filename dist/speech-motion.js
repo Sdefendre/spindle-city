@@ -12,6 +12,4 @@ export function mouthOpening(buffer,elapsed){
  return Math.sqrt(Math.min(1,Math.max(0,(level-.008)/.115)));
 }
 
-// Local-space landmarks on the three MakeHuman skins, before height scaling.
-// Coordinates mark the lip seam, depth of the lips and jaw travel in metres.
 // Lip weights are baked into each character by scripts/bake/characters.mjs.

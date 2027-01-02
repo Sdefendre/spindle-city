@@ -76,7 +76,7 @@ export function createFleetView(renderer) {
       c.spin = ((c.spin || 0) + (c.velocity ?? c.v ?? 0) * dt / 0.35) % 6.2832;
       const brake = health < 40 ? 0 : u.brake;
       let b, col;
-      if (c.evId) { b = evs.get(c.evId) || standIn(c.evId); col = rgb(RESPRAY[c.paint || 0] || EV_PAINT[c.evId]).map((v) => v / 255 * cond); }
+      if (c.evId) { b = evs.get(c.evId) || standIn(c.evId); b.steer = c.steer || 0; col = rgb(RESPRAY[c.paint || 0] || EV_PAINT[c.evId]).map((v) => v / 255 * cond); }
       else if (traffic) {
         const t = traffic[c.variant];
         b = d > 70 ? t.far : t.near;

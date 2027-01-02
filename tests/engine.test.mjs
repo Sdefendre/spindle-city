@@ -5,12 +5,13 @@ import {mat4,perspective,multiply,viewFromBasis,basis,frustum,boxVisible,sphereV
 import {lighting,clockLabel,createClock} from '../dist/engine/atmosphere.js';
 import {startScale,createScaler,BUDGETS} from '../dist/engine/quality.js';
 import {createMesh,STRIDE} from '../dist/engine/mesh.js';
-import {edgesOf,wall} from '../dist/engine/buildings.js';
+import {edgesOf,wall,addBuilding} from '../dist/engine/buildings.js';
 import {readPack,gunzip} from '../dist/engine/pack.js';
 import {loadAsset} from '../dist/engine/assets.js';
 import {ASSETS} from '../dist/engine/manifest.js';
 import {TIERS} from '../dist/engine/renderer.js';
 import {SHADERS} from '../dist/engine/shaders.js';
+import {K} from '../dist/engine/layers.js';
 import {snapWaypoint} from '../dist/engine/features.js';
 import {stepWeather} from '../dist/weather.js';
 import {serveAssets,raw} from './helpers/maps.mjs';
@@ -102,6 +103,27 @@ test('wall textures read left to right for either footprint winding',()=>{
   const right=cross([-e.nx,0,-e.nz],[0,1,0]);
   const along=dot([f[7]-f[0],0,f[9]-f[2]],right);
   assert.ok(along*(f[10]-f[3])>0);
+ }
+});
+
+test('shop signs are upright and read left to right',()=>{
+ assert.match(SHADERS.build(['DETAIL'])[0],/vec4\(aUv\.x,1\.-aUv\.y,/);
+ const p=[[1900,4000],[1940,4000],[1940,4030],[1900,4030]];
+ for(const ring of [p,[...p].reverse()]){
+  const d=createMesh(64);
+  addBuilding(createMesh(64),d,{index:3,p:ring,box:{x:1900,y:4000,r:1940,b:4030}},{W:5000,H:6000},'fall-river',[]);
+  const buf=d.finish().vertices,f=new Float32Array(buf),u8=new Uint8Array(buf),i8=new Int8Array(buf);
+  let found=0;
+  for(let i=0;i<buf.byteLength/STRIDE;i++){
+   if(u8[i*STRIDE+27]!==K.sign)continue;
+   const o=i*7,b=i*STRIDE;found++;
+   assert.ok(f[o+15]>f[o+1]);
+   assert.ok(1-f[o+18]<1-f[o+11],'the top of the sign samples the top of its text row');
+   const right=cross([-i8[b+20],0,-i8[b+22]],[0,1,0]);
+   assert.ok(dot([f[o+7]-f[o],0,f[o+9]-f[o+2]],right)*(f[o+10]-f[o+3])>0);
+   i+=3;
+  }
+  assert.ok(found>=4);
  }
 });
 

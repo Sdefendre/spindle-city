@@ -1,7 +1,6 @@
 // Draws residents, hands detailed models to the nearest ones, and handles
 // knockdowns and umbrellas.
 import { createActor, NPC_MODELS } from './actors.js';
-import { actor as voiceOf } from '../voice-cast.js';
 import { smooth } from './math.js';
 
 const S = 1 / 1.5;
@@ -54,34 +53,40 @@ export function createKnockdowns(geo, cap = 6) {
   };
 }
 
-// Each resident keeps one look, matched to their voice.
-const FEMININE = ['womanCasual', 'dogWalker'], MASCULINE = ['manJacket', 'manWorkwear', 'casualWalker', 'hiker', 'roadWorker'];
-export function modelFor(id, cityId) {
-  const list = voiceOf(id).voice.startsWith('af') ? FEMININE : MASCULINE;
-  return list[(id + (cityId === 'new-bedford' ? 4 : cityId === 'boston' ? 0 : 1)) % list.length];
+// The city's usual first resident leads the cast.
+export function castOrder(cityId) {
+  const first = cityId === 'new-bedford' ? 'manWorkwear' : 'womanCasual';
+  return [first, ...NPC_MODELS.filter((m) => m !== first)];
+}
+
+// Each resident keeps the same look for the whole visit.
+export function modelFor(id, cityId, opening = 0) {
+  const list = castOrder(cityId), n = list.length;
+  return list[(((id - opening) % n) + n) % n];
 }
 
 export function createCrowdView(renderer, cast, cityId) {
   const actors = new Map();
   const umbrellas = renderer.makeBatch(renderer.models.umbrella, 24);
-  const first = cityId === 'new-bedford' ? 'manWorkwear' : 'womanCasual';
+  const order = castOrder(cityId);
+  let opening = 0, available = order, warmed = 0;
   let chosen = new Set(), timer = 1;
   const actorFor = (p) => {
     let a = actors.get(p);
     if (!a) actors.set(p, (a = createActor(cast.standIn(p.variant), p.gaitOffset || 0)));
     return a;
   };
-  const pick = (p) => {
-    const want = modelFor(p.id, cityId), same = FEMININE.includes(want) ? FEMININE : MASCULINE;
-    return cast.get(want) || same.map(cast.get).find(Boolean) || cast.get(first);
-  };
+  const want = (p) => modelFor(p.id, cityId, opening);
+  // Until a resident's own model arrives, borrow one that has.
+  const pick = (p) => cast.get(want(p)) || cast.get(available[p.id % available.length]) || available.map(cast.get).find(Boolean);
   return {
     umbrellas,
-    warm(limit, opening) {
-      const order = [...new Set([modelFor(opening, cityId), first, 'manJacket', 'womanCasual', ...NPC_MODELS])];
-      for (const id of order.slice(0, limit)) cast.load(id);
+    warm(limit, first = opening) {
+      opening = first; warmed = Math.max(warmed, limit);
+      available = order.slice(0, warmed);
+      for (const id of available) cast.load(id);
     },
-    ensure(p) { return cast.load(modelFor(p.id, cityId), true); },
+    ensure(p) { return cast.load(want(p), true); },
     // The resident in conversation always gets their detailed model.
     speaker(p, yaw, dt, talking, mouth, fill) {
       const a = actorFor(p);

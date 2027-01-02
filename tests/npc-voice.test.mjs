@@ -560,3 +560,14 @@ test('unmute keeps an enabled text model usable without silently loading voice w
  assert.ok(voice.readyForChat);
  assert.equal(voice.canEnableSpeech,false);
 });
+
+test('opening lines can be warmed after startup for the resident actually met',t=>{
+ const {voice,requests}=setup(t);
+ assert.equal(requests.length,0);
+ voice.warm('fall-river',0);
+ assert.equal(requests.length,13);
+ assert.ok(requests.every(r=>/\/00\/[^/]+\.mp3$/.test(r.url.href)));
+ voice.warm('fall-river',3);
+ voice.prepareHello(0);
+ assert.equal(requests.length,13);
+});

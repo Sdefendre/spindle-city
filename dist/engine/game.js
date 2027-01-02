@@ -1,6 +1,6 @@
 // The game itself: wires input, simulation, interface and rendering together.
 import { createWorld } from './world.js';
-import { loadAsset, releaseAsset } from './assets.js';
+import { loadAsset, releaseAsset, setBackgroundLanes } from './assets.js';
 import { loadOuter } from './citymap.js';
 import { findPlaces, spawnPoint, S } from './geo.js';
 import { lighting, clockLabel, createClock } from './atmosphere.js';
@@ -98,12 +98,12 @@ export async function startGame({ config, geo: Geo, bytes, renderer, surfaces })
   const keyName = settings.key;
   renderer.warm();
 
-  const streamRadius = () => Math.min(options.far, renderer.software ? 600 : 900);
+  const streamRadius = () => Math.min(options.far, renderer.software ? 600 : 1200);
   const built = world.start(bytes, config.id, [spawn.x, spawn.y], Math.min(streamRadius(), 420));
   built.catch(() => {});
 
   const ground = createMesh(4);
-  ground.mat('#8a9a78', L.grass, K.ground);
+  ground.mat('#7d8270', L.grass, K.ground);
   ground.quad([-3000, 0, -3000], [Geo.W * S + 3000, 0, -3000], [Geo.W * S + 3000, 0, Geo.H * S + 3000], [-3000, 0, Geo.H * S + 3000]);
   renderer.setBase(ground.finish());
   renderer.setSigns(shopSigns());
@@ -790,20 +790,22 @@ export async function startGame({ config, geo: Geo, bytes, renderer, surfaces })
   }
 
   // ---------- background loading ----------
-  let outer = null, later = false;
+  let outer = null, later = false, opening = openingResidents[config.id] ?? 0;
   function needOuter(tries = 3) {
     outer ||= loadOuter(config, Geo).then((b) => { if (b) world.addOuter(b, config.id); })
       .catch((e) => { outer = null; console.warn('Outer map unavailable:', e.message); if (tries > 1) setTimeout(() => needOuter(tries - 1), 4000); });
     return outer;
   }
   function streamEarly() {
+    if (renderer.software) setBackgroundLanes(1);
     renderer.warmLater();
     cast.load('player', true).then((m) => { if (m) { avatar.setModel(m); releaseAsset('char-player'); } });
     cockpit.load(ev.evId, true);
-    if (soundOn) voice.warm(config.id);
+    opening = walkStart(crowd.pedestrians, player, isBlocked)?.ped.id ?? openingResidents[config.id] ?? 0;
+    if (soundOn) voice.warm(config.id, opening);
     needOuter();
     fleetView.loadEV(ev.evId, false).catch(() => {});
-    crowdView.warm(1, openingResidents[config.id] ?? 0);
+    crowdView.warm(1, opening);
     setTimeout(streamLater, 2500);
   }
   function streamLater() {
@@ -811,7 +813,7 @@ export async function startGame({ config, geo: Geo, bytes, renderer, surfaces })
     later = true;
     fleetView.loadTraffic();
     if (config.id === 'fall-river') loadAsset('landmarks').then((p) => p.meshes.forEach((m, i) => renderer.addStatic(expandMesh(p.views, 'm' + i, m)))).catch(() => {});
-    crowdView.warm(isMobile ? 4 : 7, openingResidents[config.id] ?? 0);
+    crowdView.warm(isMobile || renderer.software ? 4 : 7);
     if (tex && settings.tier !== 'mobile' && !renderer.software) loadAsset('surfaces-hd').then((p) => renderer.setSurfaces({ color: p.image, cols: tex.cols, pad: tex.pad })).catch(() => {});
     if (Geo.data.elevation) Geo.elevation = terrainSampler(Geo.data.elevation, Geo.W, Geo.H);
     else fetch('assets/navigation-elevation.json').then((r) => (r.ok ? r.json() : null)).then((g) => { Geo.elevation = terrainSampler(g?.[config.id], Geo.W, Geo.H); }).catch(() => { Geo.elevation = null; });
@@ -835,9 +837,8 @@ export async function startGame({ config, geo: Geo, bytes, renderer, surfaces })
     if (!paused && !renderer.lost()) draw(t, dt);
   }
 
-  // A lost GPU context cannot be rebuilt piecemeal; reload once it returns.
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); clock.save(); haltForSafety(); });
-  canvas.addEventListener('webglcontextrestored', () => location.reload());
+  // entry3d.js reloads the page once a lost GPU context returns.
+  canvas.addEventListener('webglcontextlost', () => { clock.save(); haltForSafety(); });
 
   // Read-only hook for diagnostics.
   window.spindle = { get state() { return { player: { ...player }, driving: !!vehicle, speed: vehicle?.velocity || 0, hour: clock.state.hour, weather: clock.weather.name, stats: { ...renderer.stats }, scale: scaler.scale, settled: world.settled, buildings: Geo.buildings.length, cars: cars.length }; } };
