@@ -66,6 +66,21 @@ test('a resident who stays unplaced is released instead of holding the encounter
  assert.equal(e.update([p],player,6,clear).greet,true);
 });
 
+test('a new greeting measures its own gap, not an earlier one',()=>{
+ const e=encounters(),p=local(),other={...p,id:2,x:1};
+ assert.ok(e.update([p],player,0,clear).greet);
+ // Stay unplaced past the grace so focus is really released.
+ p.active=false;
+ assert.equal(e.update([p],player,.3,clear).near,p);
+ assert.equal(e.update([p,other],player,1.5,clear).near,other);
+ p.active=true;
+ assert.equal(e.update([p],player,6,clear).greet,true);
+ // The fresh greeting gets a full grace again, not the earlier timestamp.
+ p.active=false;
+ assert.equal(e.update([p],player,6.2,clear).near,p);
+ assert.equal(e.update([p],player,6.9,clear).near,p);
+});
+
 test('a fast check still clears an unplaced speaker after injury, departure, flight, crossing or lost sight',()=>{
  for(const [change,sight] of [[{knocked:true},clear],[{x:6},clear],[{flee:1},clear],[{crossing:true},clear],[{},()=>true]]){
   const e=encounters(),p=local();
