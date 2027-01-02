@@ -12,7 +12,7 @@ import {makeSunGrid} from './sun-grid.js';
 import {planRoadRoute} from './route-planner.js';
 import {setText} from './hud.js';
 import {navOverlays} from './driving-view.js';
-import {BufferGeometry,Color,CylinderGeometry,DoubleSide,Float32BufferAttribute,Group,MaxEquation,
+import {BufferGeometry,Color,CylinderGeometry,DoubleSide,DynamicDrawUsage,Float32BufferAttribute,Group,MaxEquation,
  Mesh,MeshBasicMaterial,RingGeometry,ShaderMaterial,SpotLight,Vector3} from './vendor/three.module.js';
 
 export function initExtras(g){
@@ -294,7 +294,19 @@ export function initExtras(g){
   for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,nx=-dy/len*.7,ny=dx/len*.7;
    const q=[[a.x+nx,a.y+ny],[a.x-nx,a.y-ny],[b.x+nx,b.y+ny],[b.x-nx,b.y-ny]].map(p=>[p[0]*S,.17+gy(p[0]*S,p[1]*S),p[1]*S]);
    pos.push(...q[0],...q[1],...q[2],...q[1],...q[3],...q[2])}
-  ribbon.geometry.setAttribute('position',new Float32BufferAttribute(pos,3));ribbon.visible=pos.length>0;
+  // setAttribute swaps the BufferAttribute, so Three would allocate a fresh GPU
+  // buffer here and only free the old one on geometry.dispose(). The route is
+  // rebuilt every two seconds, so a new attribute would leak a buffer each time.
+  // Reuse one grow-only attribute instead and just move the draw range.
+  const position=ribbon.geometry.getAttribute('position');
+  if(!position||position.array.length<pos.length){
+   const array=new Float32Array(Math.max(pos.length,position?position.array.length*2:256));
+   ribbon.geometry.setAttribute('position',new Float32BufferAttribute(array,3).setUsage(DynamicDrawUsage));
+  }
+  const attribute=ribbon.geometry.getAttribute('position');
+  attribute.array.set(pos);attribute.needsUpdate=true;
+  ribbon.geometry.setDrawRange(0,pos.length/3);
+  ribbon.visible=pos.length>0;
  }
  function setTarget(point,label){
   const clear=$('waypointClear');if(clear)clear.hidden=!waypoint;
