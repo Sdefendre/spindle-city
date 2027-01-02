@@ -231,10 +231,10 @@ function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,re
 }
 
 test('activation keeps only exact current maps from prior game shell caches',async()=>{
- const boston='boston-map-ea6aec00518da87b.js';
- const fallRiver='fall-river-map-ea6aec00518da87b.js';
- const newBedford='new-bedford-map-ea6aec00518da87b.js';
- const retiredBoston='boston-map-ea6aec00518da87c.js';
+ const boston='assets/pack/map-boston.ea6aec00518b.bin';
+ const fallRiver='assets/pack/map-fall-river.ea6aec00518b.bin';
+ const newBedford='assets/pack/map-new-bedford.ea6aec00518b.bin';
+ const retiredBoston='assets/pack/map-boston.ea6aec00518c.bin';
  const valid={status:200,type:'basic'};
  const first='spindle-city-shell-v1',second='spindle-city-shell-v2',unreadable='spindle-city-shell-v3';
  const {cache,stores,requests,activate,activation}=worker({
@@ -289,8 +289,8 @@ test('activation keeps the exact released bundle in the shell without fetching i
 });
 
 test('activation ignores an older map hash and raw releases still clean up normally',async()=>{
- const file='boston-map-ea6aec00518da87b.js';
- const outdated='boston-map-ea6aec00518da87c.js';
+ const file='assets/pack/map-boston.ea6aec00518b.bin';
+ const outdated='assets/pack/map-boston.ea6aec00518c.bin';
  const previous='spindle-city-shell-v1';
  for(const [startupFiles,saved] of [[[file],outdated],[undefined,file]]){
   const {cache,activate,stores,requests}=worker({
@@ -315,8 +315,8 @@ test('ordinary navigation and code requests revalidate the HTTP cache, including
 });
 
 test('activation carries only the exact current player rig from retired asset caches',async()=>{
- const player='spindle-player-ea6aec00518da87b.glb.gz',url=scope+player;
- const oldPlayer=scope+'spindle-player-ea6aec00518da87c.glb.gz';
+ const player='assets/pack/char-player.ea6aec00518b.bin',url=scope+player;
+ const oldPlayer=scope+'assets/pack/char-player.ea6aec00518c.bin';
  const valid={status:200,type:'basic',headers:new Headers({'content-length':'1652755'})};
  const newer={...valid,status:206};
  const regular=scope+'assets/models/compact/fall-river-player.glb.gz';
@@ -341,8 +341,8 @@ test('activation carries only the exact current player rig from retired asset ca
 });
 
 test('activation leaves the active player untouched and skips oversized or retired rig URLs',async()=>{
- const url=scope+'spindle-player-ea6aec00518da87b.glb.gz';
- const newer='spindle-player-ea6aec00518da87c.glb.gz';
+ const url=scope+'assets/pack/char-player.ea6aec00518b.bin';
+ const newer='assets/pack/char-player.ea6aec00518c.bin';
  const valid={status:200,type:'basic',headers:new Headers({'content-length':'100'})};
  const oversized={...valid,headers:new Headers({'content-length':String(5*1024*1024)})};
  const retiredCaches=[['spindle-city-assets-old',new Map([[url,oversized]])]];
@@ -360,7 +360,7 @@ test('activation leaves the active player untouched and skips oversized or retir
 
 test('a hashed player archive reuses HTTP cache on the first controlled request and stays in bounded asset storage',async()=>{
  const {load,requests,assets}=worker();
- const file='spindle-player-0123456789abcdef.glb.gz',url=scope+file;
+ const file='assets/pack/char-player.0123456789af.bin',url=scope+file;
  for(let i=0;i<48;i++)assets.set(scope+'street-'+i+'.png',i);
  assert.equal((await load(file)).status,200);
  assert.deepEqual(requests,[[url,'only-if-cached']]);
@@ -375,12 +375,12 @@ test('a hashed player archive reuses HTTP cache on the first controlled request 
 
 test('legacy archives and similar filenames still revalidate, while failed player archive responses stay uncached',async()=>{
  const {load,requests}=worker();
- const nested='assets/spindle-player-0123456789abcdef.glb.gz';
+ const nested='assets/assets/pack/char-player.0123456789af.bin';
  const legacy='assets/models/compact/fall-river-player.glb.gz';
- const query='spindle-player-0123456789abcdef.glb.gz?refresh=1';
+ const query='assets/pack/char-player.0123456789af.bin?refresh=1';
  for(const path of [nested,legacy,query])await load(path);
  assert.deepEqual(requests,[nested,legacy,query].map(path=>[scope+path,'no-cache']));
- const file='spindle-player-0123456789abcdef.glb.gz',url=scope+file;
+ const file='assets/pack/char-player.0123456789af.bin',url=scope+file;
  for(const cacheOnlyStatus of [404,504]){
   const uncached=worker({cacheOnlyStatus});
   assert.equal((await uncached.load(file)).status,200);
@@ -395,8 +395,8 @@ test('legacy archives and similar filenames still revalidate, while failed playe
 });
 
 test('only the released player archive survives pressure inside the 48-entry asset cap',async()=>{
- const active='spindle-player-0123456789abcdef.glb.gz';
- const old='spindle-player-1111111111111111.glb.gz';
+ const active='assets/pack/char-player.0123456789af.bin';
+ const old='assets/pack/char-player.111111111111.bin';
  const {load,assets,requests}=worker({playerArchive:active});
  for(const path of [active,old])assert.equal((await load(path)).status,200);
  for(let i=0;i<47;i++)await load('assets/street-'+i+'.png');
@@ -416,8 +416,8 @@ test('only the released player archive survives pressure inside the 48-entry ass
 });
 
 test('a late older rig write cannot displace the released rig or grow the asset cache',async()=>{
- const active='spindle-player-0123456789abcdef.glb.gz';
- const old='spindle-player-1111111111111111.glb.gz';
+ const active='assets/pack/char-player.0123456789af.bin';
+ const old='assets/pack/char-player.111111111111.bin';
  const slowWrite=Promise.withResolvers();
  const {dispatch,load,assets}=worker({playerArchive:active,
   assetWrite:url=>url===scope+old?slowWrite.promise:undefined});
@@ -613,7 +613,7 @@ test('first install never reloads, then a release at the title screen activates 
 });
 
 test('the first active worker receives the downloaded startup map and bundle',async()=>{
- const map='boston-map-ea6aec00518da87b.js',bundle='game-ABCD2345.js';
+ const map='assets/pack/map-boston.ea6aec00518b.bin',bundle='game-ABCD2345.js';
  const g=await game({controlled:false,compactMap:map,bundle});
  assert.deepEqual(g.events,[]);
  g.install();g.activate();
@@ -679,14 +679,14 @@ test('immutable bundles can reuse the HTTP cache before populating the shell cac
 test('only a matching immutable city map can skip revalidation',async()=>{
  const {load,cache,requests}=worker();
  for(const city of ['boston','fall-river','new-bedford']){
-  const current=city+'-map-ea6aec00518da87b.js';
+  const current='assets/pack/map-'+city+'.ea6aec00518b.bin';
   cache.set(scope+current,city);
   assert.equal(await load(current),city);
  }
  assert.deepEqual(requests,[]);
- await load('new-bedford-map-ea6aec00518da87c.js');
+ await load('assets/pack/map-new-bedford.ea6aec00518c.bin');
  await load('assets/city-map.js');
- await load('unknown-city-map-ea6aec00518da87c.js');
+ await load('assets/pack/map-boston.bin');
  assert.deepEqual(requests.map(([,mode])=>mode),['force-cache','no-cache','no-cache']);
 });
 
@@ -694,7 +694,7 @@ test('only a matching immutable city map can skip revalidation',async()=>{
 test('immutable misses preserve explicit no-store and cache-only fetches',async()=>{
  const {load,requests}=worker();
  await load('game-ABCD2345.js',{cache:'no-store'});
- await load('boston-map-ea6aec00518da87b.js',{cache:'only-if-cached'});
+ await load('assets/pack/map-boston.ea6aec00518b.bin',{cache:'only-if-cached'});
  assert.deepEqual(requests.map(([,mode])=>mode),['no-store','only-if-cached']);
 });
 
@@ -731,12 +731,12 @@ test('packed opening hellos reuse HTTP then the versioned cache and honor active
 
 test('the startup map message copies only published city map hashes from the HTTP cache',async()=>{
  const {requests,modes,cache,message}=worker();
- const map='boston-map-ea6aec00518da87b.js';
- for(const name of ['assets/'+map,'https://another.example/'+map,map+'?old=1','boston-map.js','unknown-city-map-ea6aec00518da87b.js','game-ABCD2345.js',null]){
+ const map='assets/pack/map-boston.ea6aec00518b.bin';
+ for(const name of ['assets/'+map,'https://another.example/'+map,map+'?old=1','boston-map.js','assets/pack/map-unknown-city.ea6aec00518b.bin','game-ABCD2345.js',null]){
   await message({type:'CACHE_STARTUP_MAP',map:name});
  }
  assert.equal(requests.length,0);
- const maps=[map,'fall-river-map-ea6aec00518da87b.js','new-bedford-map-ea6aec00518da87b.js'];
+ const maps=[map,'assets/pack/map-fall-river.ea6aec00518b.bin','assets/pack/map-new-bedford.ea6aec00518b.bin'];
  for(const file of maps){
   await message({type:'CACHE_STARTUP_MAP',map:file});
   await message({type:'CACHE_STARTUP_MAP',map:file});
@@ -748,7 +748,7 @@ test('the startup map message copies only published city map hashes from the HTT
 
 test('a startup map cache miss leaves the normal immutable path available',async()=>{
  const {load,requests,cache,message}=worker({cacheOnlyMiss:true});
- const map='boston-map-ea6aec00518da87b.js';
+ const map='assets/pack/map-boston.ea6aec00518b.bin';
  await message({type:'CACHE_STARTUP_MAP',map});
  assert.equal(cache.has(scope+map),false);
  const response=await load(map);
@@ -769,4 +769,24 @@ test('the first worker copies only a hashed game bundle already in the HTTP cach
  assert.deepEqual(requests,[[scope+bundle,'only-if-cached']]);
  assert.deepEqual(modes,['same-origin']);
  assert.equal(cache.get(scope+bundle).status,200);
+});
+
+test('the world worker bundle and outer maps are immutable and survive an update',async()=>{
+ const files=['world-ABCD2345.js','assets/pack/map-boston-outer.ea6aec00518b.bin'];
+ const valid={status:200,type:'basic'};
+ const {cache,requests,activate,load}=worker({startupFiles:files,
+  retiredCaches:[['spindle-city-shell-old',new Map(files.map(f=>[scope+f,valid]))]]});
+ await activate();
+ for(const f of files)assert.equal(await load(f),valid);
+ assert.equal(cache.size,2);
+ assert.deepEqual(requests,[]);
+});
+
+test('the first worker also copies the world worker and surfaces from the HTTP cache',async()=>{
+ const bundle='game-ABCD2345.js',world='world-ABCD2345.js',surfaces='assets/pack/surfaces.ea6aec00518b.bin';
+ const {requests,cache,message}=worker({startupFiles:['assets/pack/map-boston.ea6aec00518b.bin',surfaces,bundle,world]});
+ await message({type:'CACHE_STARTUP_BUNDLE',bundle});
+ assert.deepEqual(requests.map(([u])=>u.slice(scope.length)),[bundle,surfaces,world]);
+ assert.ok(requests.every(([,mode])=>mode==='only-if-cached'));
+ assert.equal(cache.size,3);
 });

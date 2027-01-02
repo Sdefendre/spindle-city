@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {solarCycle,makeSky} from '../dist/sky.js';
-import {Scene} from '../dist/vendor/three.module.js';
+import {solarCycle} from '../dist/sky.js';
+import {lighting} from '../dist/engine/atmosphere.js';
+import {stepWeather} from '../dist/weather.js';
 
 test('solar cycle fills the same output object across lighting changes',()=>{
  const output={};
@@ -25,6 +26,6 @@ test('noon, sunset and moonlight have distinct intensity and exposure',()=>{
  assert.equal(noon.day,1);assert.equal(night.day,0);
  assert.ok(noon.intensity>night.intensity&&night.intensity>dusk.intensity);
  assert.ok(night.exposure>noon.exposure);assert.ok(dusk.low>.99);
- const scene=new Scene();makeSky(scene);
- assert.equal(scene.children.length,1);assert.equal(scene.children[0].material.depthWrite,false);
+ const clear=stepWeather(null,'clear'),a=lighting(12,clear,900),b=lighting(0,clear,900);
+ assert.ok(a.sun[0]>b.sun[0]&&a.ambSky[1]>b.ambSky[1]);assert.equal(a.beam,0);assert.equal(b.beam,1);
 });

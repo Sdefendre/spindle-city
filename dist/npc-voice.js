@@ -227,7 +227,8 @@ export function makeVoice(engine){
   if(failed)return 'AI voice unavailable';
   return reply?'Voicing reply…':'';
  }
- return {speak,stop,prepareHello,prepareReply,enable,status,destroy(){stop();reset()},get speaking(){return !!playing},
+ // warm() fetches the opening lines after the first frame is on screen.
+ return {warm(city){if(first)return;warmOpening(city);first=opening;opening=undefined},speak,stop,prepareHello,prepareReply,enable,status,destroy(){stop();reset()},get speaking(){return !!playing},
   get muted(){return engine.muted||!engine.mix.master},
   get canEnableSpeech(){return !worker&&!this.muted},
   get readyForChat(){return !loading||this.muted},

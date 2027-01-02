@@ -125,6 +125,6 @@ for i, hue in enumerate([(.09,.23,.19), (.38,.15,.08), (.08,.15,.28), (.40,.32,.
 
 image = bpy.data.images.new("Stores", width=2*size, height=2*size)
 image.pixels.foreach_set(atlas.ravel())
-image.filepath_raw = str(Path('dist/assets/materials/storefronts.jpg').resolve())
+image.filepath_raw = str(Path('sources/materials/storefronts.jpg').resolve())
 image.file_format = 'JPEG'
 image.save()

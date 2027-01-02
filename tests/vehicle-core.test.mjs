@@ -2,26 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {classes,hit,service,driveInput,speedLimit} from '../dist/vehicle-core.js';
 import {stepDriving} from '../dist/driving.js';
-import {Scene} from '../dist/vendor/three.module.js';
+import {makeCivilian,createFleetView} from '../dist/engine/fleet.js';
+import {fakeRenderer} from './helpers/fake-renderer.mjs';
 
-test('civilian batches share geometry by class, not brake, paint or tilt state',async()=>{
- globalThis.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})};
- try{
-  const {makeCivilian}=await import('../dist/fleet.js');
-  const city={scene:new Scene()};
-  for(let i=0;i<classes.length;i++){
-   const a=makeCivilian(city,i).root,b=makeCivilian(city,i+classes.length).root;
-   const meshes=root=>{const list=[];root.traverse(m=>{if(m.isMesh)list.push(m)});return list};
-   const parts=meshes(a),other=meshes(b);
-   assert.equal(parts.length,8);
-   for(const [n,m] of parts.entries())if(!m.material.transparent)assert.equal(m.geometry,other[n].geometry);
-   assert.notEqual(a.userData.paint,b.userData.paint);
-   a.userData.setBrake(1);assert.ok(a.userData.tail.emissiveIntensity>b.userData.tail.emissiveIntensity);
-   a.userData.setTilt(.02,.04);
-   assert.equal(parts.find(m=>m.material===a.userData.paint).parent.rotation.z,.04);
-   assert.equal(parts.filter(m=>m.parent===a&&!m.material.transparent).length,2);
-  }
- }finally{delete globalThis.document}
+test('civilian batches share geometry by class, not brake, paint or tilt state',()=>{
+ const r=fakeRenderer(),view=createFleetView(r),atmo={light:[0,1,0],day:1,night:0,cloud:0};
+ for(let i=0;i<classes.length;i++){
+  const a=Object.assign(makeCivilian(i),{x:0,y:0,heading:0}),b=Object.assign(makeCivilian(i+classes.length),{x:10,y:0,heading:0,paint:2});
+  a.root.userData.setBrake(1);a.root.userData.setTilt(.02,.04);
+  const drawn=view.draw([a,b],[0,2,0],.016,100,null,atmo).filter(x=>x.count);
+  assert.equal(drawn.length,1);
+  const [p,q]=drawn[0].items;
+  assert.deepEqual(p.slice(8,11),[.02,.04,1]);assert.deepEqual(q.slice(8,11),[0,0,0]);
+  assert.notDeepEqual(p.slice(4,7),q.slice(4,7));
+ }
 });
 
 test('each class has distinct acceleration, cornering, mass and speed',()=>{

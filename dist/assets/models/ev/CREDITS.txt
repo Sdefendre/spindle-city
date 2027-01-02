@@ -20,6 +20,6 @@ https://huggingface.co/datasets/allenai/objaverse
 
 Changes to each model include scaling, mesh simplification, grouping by
 finish, removal of interior or hidden detail where applicable, reuse of one
-wheel across the four hubs, and replacement of materials for game lighting,
-damage and paint. These are community models. This independent game is
+wheel across the four hubs, replacement of materials for game lighting,
+damage and paint, and conversion to a quantized single-mesh format. These are community models. This independent game is
 not sponsored or endorsed by Tesla or the artists.

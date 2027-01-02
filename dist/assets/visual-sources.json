@@ -30,8 +30,7 @@
       "author": "Rob Tuytel",
       "license": "CC0",
       "files": [
-        "materials/brick-color.jpg",
-        "materials/brick-normal.jpg"
+        "sources/materials/brick-color.jpg"
       ]
     },
     {
@@ -40,7 +39,7 @@
       "author": "Rob Tuytel",
       "license": "CC0",
       "files": [
-        "materials/asphalt-color.jpg"
+        "sources/materials/asphalt-color.jpg"
       ]
     },
     {
@@ -48,24 +47,15 @@
       "source": "https://polyhaven.com/a/concrete_floor_02",
       "license": "CC0",
       "files": [
-        "materials/concrete-color.jpg"
+        "sources/materials/concrete-color.jpg"
       ]
-    },
-    {
-      "asset": "Venice Sunset HDRI",
-      "source": "https://polyhaven.com/a/venice_sunset",
-      "license": "CC0",
-      "files": [
-        "materials/sunset.hdr"
-      ],
-      "usage": "Lighting and material reflections only; the game sky is generated and foreign architecture is not used as the background."
     }
   ],
   "vehicle": {
     "model": "White Electric SUV",
-    "source": "../vehicles.js",
+    "source": "../engine/models.js",
     "license": "MIT",
-    "modeled": "Original procedural electric SUV with an upright hatch, roof rails and paired corner lamps."
+    "modeled": "Original procedural stand-in bodies shown while the detailed models load."
   },
   "character": {
     "asset": "Generated rigged character and in-place Idle, Walk and Run animations",
@@ -73,7 +63,7 @@
     "source": "https://github.com/olatunde85/3d-gen",
     "base": "MakeHuman assets, CC0 1.0",
     "animation": "Walk and Run derived from CMU Graphics Lab Motion Capture Database; the data may not be resold on its own. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.",
-    "notes": "A generated character inspired by the supplied reference, not an exact likeness. Runtime material tint gives the outfit a tan palette. See models/PLAYER-LICENSE.txt."
+    "notes": "A generated character inspired by the supplied reference, not an exact likeness. See models/PLAYER-LICENSE.txt."
   },
   "additional_landmarks": [
     {
@@ -91,5 +81,6 @@
     "source": "https://github.com/olatunde85/3d-gen",
     "license": "MakeHuman-derived CC0 assets with CMU motion capture; see models/npcs/LICENSE.txt",
     "modeled": "Three generated rigged pedestrian models plus varied original procedural figures."
-  }
+  },
+  "baked": "Materials, vehicles and characters ship as derivatives in assets/pack/. Source paths refer to the repository."
 }

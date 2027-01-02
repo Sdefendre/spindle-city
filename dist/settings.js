@@ -10,7 +10,8 @@ export function wireBinding(select,action,current,save){
  select.onblur=()=>{initial=null};
  select.onchange=()=>save(bindKey(initial||current(),action,select.value));
 }
-export function initSettings(city,presentation,driveFeel,coarse){
+// `host` receives quality changes: setQuality(options,prefs), configure(prefs), right() and stats().
+export function initSettings(host,coarse){
  let storage;
  try{storage=window.localStorage}catch{}
  const prefs=loadSettings(storage),panel=$('pauseOverlay'),hud=$('perfHud');
@@ -26,11 +27,10 @@ export function initSettings(city,presentation,driveFeel,coarse){
  function apply(adapting=false){
   const options=renderOptions(prefs,coarse,drops,devicePixelRatio||1);
   tier=options.tier;spotlight=options.spotlight;
-  city.scene.userData.streetTier=tier;
-  presentation.setQuality(options,city.sun);
+  host.setQuality(options,prefs);
   $('renderStatus').textContent=`${title(tier)} · ${options.far} m · Shadows ${options.shadows?'on':'off'}`;
   if(adapting)return;
-  driveFeel.configure(prefs);
+  host.configure(prefs);
   document.body.classList.toggle('high-contrast',prefs.contrast==='high');
   if(prefs.captions==='off')$('soundCaption').textContent='';
   for(const action of Object.keys(actions))keyControls[action].value=prefs.bindings[action];
@@ -99,7 +99,7 @@ export function initSettings(city,presentation,driveFeel,coarse){
   speed:v=>speedValue(v,prefs.units)+' '+prefs.units.toUpperCase(),
   captions(cars,vehicle,player,scale){
    if(prefs.captions==='off')return;
-   const view=city.camera.matrixWorld.elements,el=$('soundCaption');
+   const view=host.right(),el=$('soundCaption');
    const text=soundCaption(cars,vehicle,player,view[0],view[2],scale);
    if(text!==el.textContent)el.textContent=text;
   },
@@ -115,7 +115,7 @@ export function initSettings(city,presentation,driveFeel,coarse){
    if(!showPerf&&prefs.quality!=='auto')return;
    const sample=meter(delta,active,idle);
    if(!sample)return;
-   if(showPerf)hud.textContent=`${Math.round(1000/sample.ms)} FPS · ${sample.ms.toFixed(1)} ms · ${tier}`;
+   if(showPerf)hud.textContent=`${Math.round(1000/sample.ms)} FPS · ${sample.ms.toFixed(1)} ms · ${tier}${host.stats?.()||''}`;
    if(prefs.quality!=='auto')return;
    if(sample.drop&&drops<(coarse?2:4)){drops++;apply(true)}
    else if(sample.recover&&drops>0){drops--;apply(true)}

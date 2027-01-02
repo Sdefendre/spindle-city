@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {density} from '../dist/traffic-core.js';
 import {stepWeather} from '../dist/weather.js';
-import {Bone,Color,Group,Matrix4,PerspectiveCamera,Scene,Vector3} from '../dist/vendor/three.module.js';
-import {makeUmbrellas,umbrellaColor,umbrellaOpen} from '../dist/umbrellas.js';
+import {umbrellaColor,umbrellaOpen,createCrowdView,createKnockdowns} from '../dist/engine/crowd.js';
+import {createCast,PLAYER_LOOK} from '../dist/engine/actors.js';
+import {fakeRenderer} from './helpers/fake-renderer.mjs';
 
 test('most pedestrians carry umbrellas, with stable colors across crowd reordering',()=>{
  for(const {people} of Object.values(density)){
@@ -38,63 +39,17 @@ test('walkers open at different times and follow the smoothed front back down',(
  assert.ok(weather.wet>.5,'umbrellas close before the streets dry');
 });
 
-test('the two batches follow the current actor, tier and knock-down state',()=>{
- const scene=new Scene(),camera=new PerspectiveCamera();
- const people=[0,1,2].map((id,i)=>{
-  const root=new Group();
-  root.position.z=-[5,38,62][i];
-  return {id,c:{root},crossing:true,flee:1};
- });
- const umbrellas=makeUmbrellas(scene,camera,people);
- const [fabric,shafts]=scene.children;
- assert.equal(scene.children.length,2);
- assert.ok(fabric.isInstancedMesh&&shafts.isInstancedMesh);
- function draw(rain,tier,expected){
-  umbrellas.update(rain,tier);
-  for(const mesh of [fabric,shafts])assert.equal(mesh.visible?mesh.count:0,expected);
-  umbrellas.restoreArms();
- }
- draw(0,'high',0);
- draw(1,'high',3);
- draw(1,'balanced',2);
- draw(1,'mobile',1);
- people[0].knocked=true;
- draw(1,'mobile',0);
- people[0].knocked=false;
- people[0].c.root.visible=false;
- draw(1,'high',2);
- const root=new Group();
- root.position.set(8,0,0);
- people[0].c={root,height:1.7};
- draw(1,'mobile',1);
- const matrix=new Matrix4(),color=new Color();
- fabric.getMatrixAt(0,matrix);
- fabric.getColorAt(0,color);
- assert.ok(Math.abs(matrix.elements[12]-8)<.2);
- assert.equal(color.getHex(),umbrellaColor(0));
- camera.position.set(8,2,0);
- draw(1,'mobile',0);
-});
-
-test('carrying raises the hand only for rendering and keeps the shaft connected to the hub',()=>{
- for(const Joint of [Group,Bone]){
-  const scene=new Scene(),root=new Group(),arm=new Joint(),elbow=new Joint(),hand=new Joint();
-  root.position.z=-5;root.rotation.y=1.2;root.scale.setScalar(.9);
-  root.add(arm);arm.add(elbow);elbow.add(hand);
-  arm.position.set(-.2,1.35,0);arm.rotation.x=.35;
-  elbow.position.y=hand.position.y=hand.isBone?.26:-.35;
-  const original=[arm.quaternion.clone(),elbow.quaternion.clone()];
-  const umbrellas=makeUmbrellas(scene,new PerspectiveCamera(),[{id:0,c:{root,rightHand:hand}}]);
-  const [fabric,shafts]=scene.children,hub=new Matrix4(),pole=new Matrix4();
-  for(const rain of [.42,1,.42]){
-   umbrellas.update(rain,'high');
-   assert.ok(!arm.quaternion.equals(original[0])&&!elbow.quaternion.equals(original[1]));
-   fabric.getMatrixAt(0,hub);
-   shafts.getMatrixAt(0,pole);
-   const top=new Vector3(0,1,0).applyMatrix4(pole);
-   assert.ok(top.distanceTo(new Vector3().setFromMatrixPosition(hub))<1e-5);
-   umbrellas.restoreArms();
-   assert.ok(arm.quaternion.equals(original[0])&&elbow.quaternion.equals(original[1]));
-  }
- }
+test('the umbrella batch follows the current actor and knock-down state',()=>{
+ const r=fakeRenderer(),view=createCrowdView(r,createCast(r),'fall-river');
+ const people=[0,1,2].map((id,i)=>({id,x:0,y:[5,38,80][i]*1.5,scale:1,variant:PLAYER_LOOK,c:{root:{visible:true,rotation:{y:0}}}}));
+ const draw=rain=>{view.draw([],people,[0,2,0],.016,{limit:4,range:120,rain});return view.umbrellas.count};
+ assert.equal(draw(0),0);
+ assert.equal(draw(1),2);
+ createKnockdowns({blocked:()=>false}).knock(people[0],0,1,6);
+ assert.equal(draw(1),1);
+ people[1].x=12;
+ draw(1);
+ const [x,,,,red,g,b]=view.umbrellas.items[0],c=umbrellaColor(1);
+ assert.ok(Math.abs(x-8)<.2);
+ assert.deepEqual([red,g,b].map(v=>Math.round(v*255)),[c>>16,(c>>8)&255,c&255]);
 });

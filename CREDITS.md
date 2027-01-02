@@ -3,37 +3,8 @@
 Spindle City is MIT-licensed (see [LICENSE](LICENSE)). Third-party assets keep their own licenses, listed
 here and in the license files next to each asset.
 
-## Directional shadow stabilization
-
-[Overclock.js at `e2c84df5`](https://github.com/Cookiebubba/Overclock.js/tree/e2c84df5) by The engine contributors (MIT).
-[`dist/sun-grid.js`](dist/sun-grid.js) adapts `engine/src/render/sun-grid.js` for one
-WebGL shadow map. It follows the player in one-texel steps and keeps the map upright
-through the sun and moon handoff. The [shipped notice](dist/THIRD_PARTY_NOTICES.txt)
-contains the same license.
-
-```text
-MIT License
-
-Copyright (c) 2026 The engine contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
+The game ships pre-baked derivatives of the assets below in `dist/assets/pack/`. The originals are kept
+in `sources/` and converted by `scripts/bake/`.
 
 ## Map data
 
@@ -41,7 +12,8 @@ SOFTWARE.
 The attribution is also shown in the game itself. Compact extracts and provenance are in
 `dist/assets/city-map.js`, `dist/assets/map-source.json`, `dist/assets/new-bedford-map.js` and
 `dist/assets/new-bedford-map-source.json`; `scripts/prepare-map.py` rebuilds them from OSM API XML
-extracts. The maps are game approximations, not a navigation tool.
+extracts. The same data ships in binary form as `dist/assets/pack/map-*` under the same license.
+The maps are game approximations, not a navigation tool.
 
 ### Boston
 
@@ -56,12 +28,12 @@ The [importer](scripts/prepare-opencities.py) projects and clips outlines, separ
 ## Player vehicle
 
 The four player EVs use [attributed CC BY 4.0 community models](dist/assets/models/ev/CREDITS.txt).
-The cockpit, police cars and fallback vehicles retain their original MIT-licensed geometry.
+The cockpit and fallback vehicles retain their original MIT-licensed geometry.
 
 ## Civilian traffic and walkers
 
 Mint's [CC0 vehicle library](https://mint.gg/free-realistic-3d-car-models) supplies the models in
-`dist/assets/models/traffic/`. The game uses simplified meshes, reduced color textures, fitted
+`sources/models/traffic/`. The game uses simplified meshes, reduced color textures, fitted
 dimensions, paint tinting and brake lighting. Each car is a single rigid mesh including its wheels.
 
 - [Blue hatchback](https://mint.gg/free-3d-models/blue-hatchback-car) and [silver sedan](https://mint.gg/free-3d-models/silver-sedan-car)
@@ -71,14 +43,13 @@ dimensions, paint tinting and brake lighting. Each car is a single rigid mesh in
 
 The additional [Casual Walker](https://tevy.dev/models/casual-walker),
 [Dog Walker](https://tevy.dev/models/dog-walker), [Road Worker](https://tevy.dev/models/road-worker)
-and [Hiker](https://tevy.dev/models/hiker) in `dist/assets/models/npcs/` are by tevy, CC0 1.0.
+and [Hiker](https://tevy.dev/models/hiker) in `sources/models/npcs/` are by tevy, CC0 1.0.
 Version 1 LOD1 meshes were decompressed for the bundled loader with reduced textures and
 only the supplied idle and walk clips retained.
 
 ## Textures and environment
 
-Brick, asphalt, concrete and sidewalk materials, plus the sunset HDRI used for lighting and
-reflections, are from [Poly Haven](https://polyhaven.com/) under **CC0**. Per-asset sources, authors
+Brick, asphalt, concrete and sidewalk materials are from [Poly Haven](https://polyhaven.com/) under **CC0**. Per-asset sources, authors
 and files are listed in `dist/assets/visual-sources.json`.
 
 ## Characters
@@ -93,14 +64,14 @@ CMU's terms allow use in commercial products but not resale of the data on its o
 "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with
 funding from NSF EIA-0196217."
 
-The opening characters also ship as gzip-compressed copies under `dist/assets/models/compact/`.
-Their WebP textures use a maximum edge of 1024 pixels. The original rigs and animations are preserved.
+Characters ship as simplified meshes with a single WebP texture of at most 1024 pixels, a 22-bone
+skeleton and pre-sampled animation.
 Full notices: `dist/assets/models/PLAYER-LICENSE.txt` and `dist/assets/models/npcs/LICENSE.txt`.
 
 ## Libraries
 
-- **Three.js r180** and its GLTFLoader, HDRLoader and RGBELoader: MIT. See `dist/vendor/THREE-LICENSE.txt`.
-- **cannon-es**: MIT. See `dist/vendor/CANNON-LICENSE.txt`.
+- **earcut** by Mapbox: ISC. See `dist/vendor/EARCUT-LICENSE.txt`.
+- **Three.js r180**, **meshoptimizer** and **sharp** are used only by the offline baker in `scripts/bake/` and are not shipped.
 
 ## Audio
 
@@ -136,7 +107,7 @@ The traction motor, regenerative braking and reverse warning loops were generate
 ### City materials and electric vehicles
 
 The storefront atlas and maple canopy were baked in Blender 4.5 LTS.
-The game serves the canopy as lossless WebP, with the baked PNG as a fallback.
+Both are packed into the game's shared surface textures.
 See [Rebuilding the Blender assets](README.md#rebuilding-the-blender-assets).
 Storefront names are fictional.
 
@@ -144,21 +115,10 @@ The four vehicle GLBs are adaptations of community models by 763468712,
 Ameer Studio, Abdul.Hannan and The Exceptionist. These assets remain under
 CC BY 4.0. See [model links, licenses and changes](dist/assets/models/ev/CREDITS.txt).
 
-### Street assets for Fall River and New Bedford
+### Street materials
 
-The following [Poly Haven CC0 assets](https://polyhaven.com/license) are served locally.
-The façade pieces follow mapped footprints and approximate regional styles. They are
-not scans of these cities. Meshes were simplified with meshoptimizer, with reduced
-JPEG color maps and game materials in `dist/assets/models/street/`.
-
-| Original | Artist | Adaptation |
-| --- | --- | --- |
-| [Modular Factory Facade](https://polyhaven.com/a/modular_factory_facade) | James Ray Cock | Double window frames fitted over mill glazing in mill.glb |
-| [Modular Urban Apartments Facade](https://polyhaven.com/a/modular_urban_apartments_facade) | James Ray Cock | Upper windows and shop entries in apartment.glb and entry.glb |
-| [Tree Small 02](https://polyhaven.com/a/tree_small_02) | Rico Cilliers | Reduced branch, leaf and trunk meshes with enlarged leaf clusters in tree.glb |
-| [Street Lamp 01](https://polyhaven.com/a/street_lamp_01) | Josh Dean | Cast iron lamp with shared day/night emitter in lamp.glb |
-| [Water Manhole Cover](https://polyhaven.com/a/water_manhole_cover) | Raunox | Recessed frame and lid in cover.glb |
-| [Worn Asphalt](https://polyhaven.com/a/worn_asphalt) | Amal Kumar | Recompressed 1K color map in materials/worn.jpg blended with Asphalt 02 on mapped roads |
+[Worn Asphalt](https://polyhaven.com/a/worn_asphalt) by Amal Kumar (Poly Haven, CC0) is blended with
+Asphalt 02 on mapped roads.
 
 ## Optional on-device conversations
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Scene} from '../dist/vendor/three.module.js';
-import {weatherAt,stepWeather,visibility,makeRain} from '../dist/weather.js';
+import {TIERS} from '../dist/engine/renderer.js';
+import {weatherAt,stepWeather,visibility} from '../dist/weather.js';
 import {stepDriving} from '../dist/driving.js';
 
 test('weather schedule covers all fronts, including time skips and validated overrides',()=>{
@@ -29,15 +29,6 @@ test('fog fades before the draw limit even on the shortest night setting',()=>{
   }
  }
 });
-test('rain is batched, cheaper on mobile and hidden when dry; beads only in cockpit',()=>{
- const scene=new Scene(),update=makeRain(scene),[streaks,beads]=scene.children;
- update(.01,1,'high',false);assert.ok(streaks.visible&&!beads.visible);
- const full=streaks.geometry.drawRange.count;
- update(.01,1,'mobile',true);assert.ok(beads.visible);assert.ok(streaks.geometry.drawRange.count<full/2);
- assert.equal(beads.material.depthTest,true);
- assert.equal(beads.material.depthWrite,false);
- update(.01,0,'high',true);assert.ok(!streaks.visible&&!beads.visible);
-});
 test('rain lengthens stops for both pedal and reverse-key braking without adding speed',()=>{
  for(const input of [{brake:1},{throttle:-1}]){
   const stop=wet=>{
@@ -48,4 +39,7 @@ test('rain lengthens stops for both pedal and reverse-key braking without adding
   };
   assert.ok(stop(1)>stop(.5)&&stop(.5)>stop(0));
  }
+});
+test('rain is cheaper on mobile',()=>{
+ assert.ok(TIERS.mobile.rain<TIERS.high.rain/2&&TIERS.balanced.rain<TIERS.high.rain);
 });

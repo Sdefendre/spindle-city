@@ -1,15 +1,15 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270102-retain-current-game-bundle';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270102-engine-rewrite';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
 // Don't redownload the source module graph while the player is entering
 // the city. Code visited during play is still cached by networkFirst.
-const SHELL=['./index.html','./style.css','./app.js','./photo.css','./hud.css','./manifest.webmanifest','./umbrellas.js'];
+const SHELL=['./index.html','./style.css','./app.js','./photo.css','./hud.css','./manifest.webmanifest'];
 const CODE=/\.(?:m?js|css|html|webmanifest)$/i,ASSET=/\.(?:png|jpe?g|webp|gif|svg|ico|glb|gz|gltf|bin|ktx2|json|m4a|mp3|ogg|wav|woff2?)$/i;
 const MAX_ASSETS=48,MAX_BYTES=4*1024*1024;
-// Pages sets this to the one packed rig named by its bundle.
+// Pages sets this to the one baked player model named by its bundle.
 const PLAYER_ARCHIVE='';
 const STARTUP_FILES=[];
 const RETAINED_PLAYER=PLAYER_ARCHIVE&&new URL(PLAYER_ARCHIVE,SCOPE).href;
@@ -46,16 +46,22 @@ async function retainExact(url,destination,sources,save){
   }
  }catch{/* A cache miss or storage error falls back to normal loading. */}
 }
-const COMPACT_MAP=/^(?:boston|fall-river|new-bedford)-map-[a-f0-9]{16}\.js$/;
-const GAME_BUNDLE=/^game-[A-Z0-9]{8}\.js$/;
+const COMPACT_MAP=/^assets\/pack\/map-(?:boston|fall-river|new-bedford)(?:-outer)?\.[a-f0-9]{12}\.bin$/;
+// The first frame also needs the surface textures.
+const STARTUP_PACK=/^assets\/pack\/surfaces\.[a-f0-9]{12}\.bin$/;
+const GAME_BUNDLE=/^(?:game|world)-[A-Z0-9]{8}\.js$/;
 const PACKED_HELLO=/^opening-0[0-2]-[a-f0-9]{16}\/hello\.mp3$/;
 const RECORDED_LINE=/^assets\/voices\/\d{2}\/[A-Za-z-]+\.mp3$/;
-const PACKED_PLAYER=/^spindle-player-[a-f0-9]{16}\.glb\.gz$/;
+// Every baked pack is named by its content hash, so it never needs revalidating.
+const PACKED_PLAYER=/^assets\/pack\/[A-Za-z0-9-]+\.[a-f0-9]{12}\.(?:bin|webp)$/;
 self.addEventListener('message',event=>{
  const {type,map,bundle}=event.data||{};
  if(type==='ACTIVATE_UPDATE')event.waitUntil(self.skipWaiting());
  if(type==='CACHE_STARTUP_MAP'&&typeof map==='string'&&COMPACT_MAP.test(map))event.waitUntil(cacheStartupFile(map));
- if(type==='CACHE_STARTUP_BUNDLE'&&typeof bundle==='string'&&GAME_BUNDLE.test(bundle))event.waitUntil(cacheStartupFile(bundle));
+ if(type==='CACHE_STARTUP_BUNDLE'&&typeof bundle==='string'&&GAME_BUNDLE.test(bundle)){
+  const rest=STARTUP_FILES.filter(f=>f!==bundle&&(GAME_BUNDLE.test(f)||STARTUP_PACK.test(f)));
+  event.waitUntil(Promise.all([bundle,...rest].map(cacheStartupFile)));
+ }
 });
 
 async function cacheStartupFile(name){
@@ -181,7 +187,8 @@ self.addEventListener('fetch',event=>{const request=event.request;
  if(request.mode==='navigate'){const page=url.origin+url.pathname;if(page===SCOPE||page===INDEX)event.respondWith(networkFirst(event,request,INDEX));return}
  // Pages uses a fresh content hash for the game bundle and compact map.
  const file=url.pathname.slice(url.pathname.lastIndexOf('/')+1);
- if(GAME_BUNDLE.test(file)||COMPACT_MAP.test(file)){
+ const local=url.pathname.slice(new URL(SCOPE).pathname.length);
+ if(GAME_BUNDLE.test(file)||COMPACT_MAP.test(local)||STARTUP_PACK.test(local)){
   event.respondWith(immutable(event,request));return;
  }
  // The content hash allows a first controlled visit to reuse HTTP bytes
@@ -197,7 +204,7 @@ self.addEventListener('fetch',event=>{const request=event.request;
  }
  if(CODE.test(url.pathname))event.respondWith(networkFirst(event,request,request.url));
  else if(ASSET.test(url.pathname)){
-  const packedPlayer=!url.search&&PACKED_PLAYER.test(file)&&url.pathname===new URL(file,SCOPE).pathname;
+  const packedPlayer=!url.search&&PACKED_PLAYER.test(local);
   event.respondWith(assetResponse(event,request,packedPlayer));
  }
 });

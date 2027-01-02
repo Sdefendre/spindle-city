@@ -1,17 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as T from '../dist/vendor/three.module.js';
-import {createPedestrianPhysics} from '../dist/pedestrian-physics.js';
+import {createKnockdowns} from '../dist/engine/crowd.js';
 
-test('a struck pedestrian becomes articulated, falls under gravity and settles without non-finite transforms',()=>{
- const scene=new T.Scene(),physics=createPedestrianPhysics(scene,{buildings:[]},{mobile:true});
- const person={id:1,x:0,y:0,scale:1,variant:{},c:{root:new T.Group()}};scene.add(person.c.root);
- physics.knock(person,0,1,6);
- assert.equal(person.knocked,true);assert.equal(person.c.root.visible,false);
- const meshes=scene.children.filter(n=>n.isMesh);assert.ok(meshes.length>=8,'a person has independently moving body segments');
- const initialHeight=meshes.reduce((sum,m)=>sum+m.position.y,0);
- for(let i=0;i<240;i++)physics.update(1/60,null,[person],{x:0,y:0});
- for(const mesh of meshes){assert.ok(mesh.position.toArray().every(Number.isFinite));assert.ok(mesh.position.y>-.4&&mesh.position.y<1.5,'body segment remains near the ground');}
- assert.ok(meshes.reduce((sum,m)=>sum+m.position.y,0)/meshes.length<.8,'fallen body settles below standing height');
- assert.ok(Number.isFinite(person.x)&&Number.isFinite(person.y));
+const person=(id,x=0,y=0)=>({id,x,y,scale:1,c:{root:{visible:true}}});
+test('a struck pedestrian falls under gravity and settles without non-finite transforms',()=>{
+ const physics=createKnockdowns({blocked:()=>false});
+ const p=person(1);
+ physics.knock(p,0,1,6);
+ assert.equal(p.knocked,true);assert.equal(p.c.root.visible,false);
+ for(let i=0;i<240;i++)physics.update(1/60,null,[p],{x:0,y:0});
+ const f=p.fall;
+ assert.ok([f.x,f.y,f.z,f.tilt,p.x,p.y].every(Number.isFinite));
+ assert.equal(f.y,0);assert.ok(f.tilt>1.5,'fallen body lies flat');assert.ok(p.y>0);
+});
+test('a moving car knocks down the walker in its path, slows, and the walker recovers out of sight',()=>{
+ const physics=createKnockdowns({blocked:()=>false}),p=person(1,0,2),car={x:0,y:0,heading:0,velocity:8};
+ assert.equal(physics.update(1/60,{...car,velocity:.5},[p],car),0);
+ assert.equal(physics.update(1/60,car,[p],car),8);assert.equal(car.velocity,6);
+ for(let i=0;i<400;i++)physics.update(.05,null,[p],{x:500,y:500});
+ assert.equal(p.knocked,false);assert.equal(physics.fallen.length,0);
+});
+test('the number of fallen bodies is capped',()=>{
+ const physics=createKnockdowns({blocked:()=>false},2),all=[1,2,3].map(i=>person(i));
+ for(const p of all)physics.knock(p,1,0,5);
+ assert.equal(physics.fallen.length,2);assert.equal(all[0].knocked,false);
 });

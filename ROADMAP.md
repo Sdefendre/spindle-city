@@ -14,8 +14,8 @@ The free-roam game includes the following features.
 - Four EVs and civilian vehicles with a bicycle-model drive feel, boost and swept-box collisions.
 - Ambient traffic and pedestrians, including knock-down physics.
 - Minimap, full map and auto-drive GPS over a directed road graph.
-- Spoken local conversations, a day/night cycle and `N` to skip three hours (`extras.js`).
-- Night streetlights as a deferred screen-space pass, with `?lights=off` for comparison.
+- Spoken local conversations, a day/night cycle and `N` to skip three hours (`engine/atmosphere.js`).
+- Night streetlights, with `?lights=off` for comparison.
 - Gamepad support (Xbox and DualSense layouts via the W3C standard mapping) and touch controls.
 - PWA manifest and service worker, plus quality presets (auto, high, balanced, mobile).
 
@@ -66,10 +66,10 @@ The waves below record the original project plan. The current direction is open 
 
 These apply to contributions and to parallel work on this repo.
 
-- **The repo is public and MIT.** The game is a static Three.js/WebGL2 site and `dist/` is the source: there is no `package.json` and no bundler. Tests run with `node --test tests/*.mjs`. The live site is served from the separate `gh-pages` branch.
+- **The repo is public and MIT.** The game is a static WebGL 2 site and `dist/` is the source: there is no `package.json` and no bundler. Tests run with `node --test tests/*.mjs`. The live site is served from the separate `gh-pages` branch.
 - **Phones matter.** It must keep working on iPhone Safari with touch controls and on desktop browsers with keyboard, touch and gamepad. Target 60 fps on desktop and 30+ fps on iPhone, and scale any new cost per quality tier instead of breaking mobile.
 - **Bump `VERSION` in `dist/sw.js`** whenever shipped files change.
-- **New features go in new modules.** `play3d.js` is dense, shared by parallel work, and gets only minimal edits, for example getters added to the context passed to `extras.js`. Expect to rebase on `main`.
+- **New features go in new modules** under `dist/engine/`, with minimal edits to `engine/game.js`. Expect to rebase on `main`.
 - **No third-party trademarks or copyrighted content.** No GTA names, assets, music or logos; no real police branding; no real brand names on new vehicles. Third-party assets must be CC0, CC-BY or MIT, with source and license recorded in `CREDITS.md` or `dist/assets/visual-sources.json`.
 - **No personal details** about the owner in code, docs, commits or pull requests beyond what is already public in the repo.
 - **Never invent results.** Report only what was measured, and say how.

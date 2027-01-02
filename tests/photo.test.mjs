@@ -1,27 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PerspectiveCamera,Group,Vector3} from '../dist/vendor/three.module.js';
 import {createPhotoCamera,looks,tint,capturePhoto} from '../dist/photo.js';
 
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 for(const firstPerson of [false,true])test(`free camera restores pose, FOV and visibility (first person: ${firstPerson})`,()=>{
- const camera=new PerspectiveCamera(71,390/844,.08,900),car=new Group(),cockpit=new Group();
- car.position.set(51,.08,80);car.visible=!firstPerson;cockpit.visible=firstPerson;
- camera.position.set(51,firstPerson?1.25:2.45,firstPerson?80:86.2);camera.lookAt(51,1.45,72);
- const saved=camera.clone();
+ const camera={eye:[51,firstPerson?1.25:2.45,firstPerson?80:86.2],target:[51,1.45,72],fov:71};
+ const car={at:[51,.08,80],visible:!firstPerson},cockpit={visible:firstPerson};
+ const saved=structuredClone(camera);
  const lens=createPhotoCamera(camera,car,cockpit);
  assert.equal(car.visible,true);assert.equal(cockpit.visible,false);
- const center=new Vector3(51,1.45,80),r=camera.position.distanceTo(center);
+ const center=[51,1.45,80],r=dist(camera.eye,center);
  lens.look(.6,.2);
- assert.ok(Math.abs(camera.position.distanceTo(center)-r)<1e-6);
+ assert.ok(Math.abs(dist(camera.eye,center)-r)<1e-6);
  lens.fly(8,6,8);assert.equal(lens.orbit,false);
- const fixed=camera.position.clone();lens.look(1,1);assert.ok(camera.position.equals(fixed));
- lens.fly(0,-500,0);assert.ok(camera.position.y>0);
+ const fixed=[...camera.eye];lens.look(1,1);assert.deepEqual(camera.eye,fixed);
+ lens.fly(0,-500,0);assert.ok(camera.eye[1]>0);
  lens.toggle();assert.ok(lens.orbit);
  lens.zoom(300);assert.equal(camera.fov,95);lens.zoom(0);assert.equal(camera.fov,25);
- lens.restore();assert.ok(camera.position.equals(saved.position));assert.ok(camera.quaternion.equals(saved.quaternion));
- assert.ok(camera.projectionMatrix.equals(saved.projectionMatrix));assert.equal(camera.fov,71);
+ lens.restore();assert.deepEqual(camera,saved);
  assert.equal(car.visible,!firstPerson);assert.equal(cockpit.visible,firstPerson);
- assert.deepEqual(car.position.toArray(),[51,.08,80]);
+ assert.deepEqual(car.at,[51,.08,80]);
+});
+
+test('flying forward follows the view direction',()=>{
+ const camera={eye:[0,2,6],target:[0,2,0],fov:60};
+ const lens=createPhotoCamera(camera,{at:[0,0,0],visible:true},{visible:false});
+ lens.fly(1,0,2);
+ assert.ok(dist(camera.eye,[1,2,4])<1e-9);
 });
 
 test('filter fallback preserves alpha and produces distinct looks',()=>{
