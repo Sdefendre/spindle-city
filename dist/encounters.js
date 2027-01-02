@@ -10,9 +10,11 @@ export function encounters(){
    const distance=Math.hypot(player.x-p.x,player.y-p.y);
    // Keep a greeted resident in focus while passersby cross the view.
    const focused=p===talkingTo&&inside.has(p.id);
-   // Between HUD checks, a momentarily unplaced resident can still finish
-   // an ongoing greeting. Injury, departure and blocked sight stay decisive.
-   const keepFocus=fastCheck&&focused&&distance<=focusRange;
+   // A momentarily unplaced resident can still finish an ongoing greeting.
+   // The HUD refresh runs every ~0.18 s, so a placement gap that lands on one
+   // of those frames would otherwise cut the hello off and replay it later.
+   // Injury, departure and blocked sight stay decisive.
+   const keepFocus=focused&&distance<=focusRange;
    if((!p.active&&!keepFocus)||p.knocked||distance>10){inside.delete(p.id);continue}
    if(p.crossing||p.flee>0)continue;
    const outside=distance>(focused?focusRange:best);

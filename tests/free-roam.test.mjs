@@ -30,7 +30,7 @@ test('greetings respect line of sight, crossing, fleeing, injury and a shared co
  assert.equal(e.update([other],player,1,clear).greet,false);
  assert.ok(e.update([other],player,5,clear).greet);
 });
-test('fast checks tolerate a briefly unplaced speaker within reach until the next HUD check',()=>{
+test('a briefly unplaced speaker keeps focus and is not greeted again',()=>{
  const e=encounters(),p=local(),other={...p,id:2,x:1};
  assert.ok(e.update([p],player,0,clear).greet);
  p.active=false;
@@ -39,9 +39,17 @@ test('fast checks tolerate a briefly unplaced speaker within reach until the nex
  assert.equal(brief.greet,false);
  p.active=true;
  assert.equal(e.update([p],player,.12,clear).greet,false);
+ // A placement gap that lands on a HUD refresh must not cut the greeting off.
  p.active=false;
- assert.equal(e.update([p],player,.24,clear).near,null);
- assert.equal(e.update([p],player,.30,clear,false,true).near,null);
+ assert.equal(e.update([p],player,.24,clear).near,p);
+ p.active=true;
+ assert.equal(e.update([p],player,.30,clear).greet,false);
+ // The cooldown expiring while the player still stands there is not a replay.
+ assert.equal(e.update([p],player,5.20,clear).greet,false);
+ // Leaving the focus range still drops it.
+ p.active=false;
+ assert.equal(e.update([p],{x:20,y:0},5.30,clear).near,null);
+ assert.equal(e.update([p],player,5.40,clear,false,true).near,null);
 });
 
 test('a fast check still clears an unplaced speaker after injury, departure, flight, crossing or lost sight',()=>{
