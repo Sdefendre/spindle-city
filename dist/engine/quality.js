@@ -5,11 +5,13 @@
 export function startScale({ software, width, height, ratio }) {
   if (!software) return 1;
   // CPU rasterisers pay per pixel, so begin near 400,000 pixels.
-  const pixels = width * height * ratio * ratio;
-  return Math.min(1, Math.max(0.6, Math.sqrt(400000 / pixels)));
+  const pixels = width * height * ratio * ratio, floor = minScale(width, height);
+  return snap(Math.min(1, Math.max(floor, Math.sqrt(400000 / pixels))), floor);
 }
 // Never drop below about 250,000 pixels, which keeps phone screens legible.
 export const minScale = (width, height) => Math.min(1, Math.max(0.6, Math.sqrt(250000 / (width * height))));
+// Resizing the canvas can stall a frame, so skip changes too small to matter.
+const snap = (scale, floor) => (scale < floor * 1.1 ? floor : scale);
 
 export function createScaler(initial = 1, { min = 0.6, target = 1000 / 30 } = {}) {
   let scale = initial, time = 0, frames = 0, calm = 0, need = 4000;
@@ -24,7 +26,7 @@ export function createScaler(initial = 1, { min = 0.6, target = 1000 / 30 } = {}
       const mean = time / frames, span = time;
       time = frames = 0;
       if (mean > target * 1.6 && scale > min) {
-        scale = Math.max(min, scale * Math.max(0.7, Math.sqrt(target * 1.3 / mean)));
+        scale = snap(Math.max(min, scale * Math.max(0.7, Math.sqrt(target * 1.3 / mean))), min);
         calm = 0; need = Math.min(30000, need * 1.5);
         return true;
       }

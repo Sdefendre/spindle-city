@@ -64,7 +64,7 @@ test('lighting stays finite all day in every weather',()=>{
 
 test('auto resolution drops quickly under heavy load and recovers slowly',()=>{
  assert.equal(startScale({software:false,width:1280,height:800,ratio:1}),1);
- assert.ok(startScale({software:true,width:1280,height:800,ratio:1})<1);
+ assert.equal(startScale({software:true,width:1280,height:800,ratio:1}),.6,'starts at the floor instead of resizing at once');
  const s=createScaler(1,{min:.6});
  for(let i=0;i<60;i++)s.sample(16.7);
  assert.equal(s.scale,1);
