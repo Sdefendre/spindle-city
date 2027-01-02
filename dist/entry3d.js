@@ -1,5 +1,8 @@
 import {prepareCity} from './load-map.js';
 import './startup-shell.js';
+// A module script fires load even when its body was empty, truncated or invalid,
+// so record that this entry really ran. The packed entry checks the marker.
+window.__spindleEntryBooted=true;
 const city=window.activeCity;
 async function boot(){
  try{await (window.cityPreparation??prepareCity(city))}

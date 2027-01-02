@@ -28,5 +28,15 @@ export function preparePackedEntry(bundle,globals=window,doc=document){
  preload.href=bundle;
  doc.head.append(preload);
  const settled=()=>{if(globals.useRawGameOnRetry===useRaw)delete globals.useRawGameOnRetry};
- return ()=>load(bundle,()=>{settled();loadRaw()},settled);
+ // A module script fires load for an empty, truncated or invalid body too, and
+ // the service worker keeps such a 200 response in its shell cache. Only treat
+ // load as success when the entry actually started, then drop the bad copy.
+ const started=()=>{
+  if(globals.__spindleEntryBooted)return true;
+  settled();
+  globals.navigator?.serviceWorker?.controller?.postMessage({type:'FORGET_CACHED_URL',url:bundle});
+  loadRaw();
+  return false;
+ };
+ return ()=>load(bundle,()=>{settled();loadRaw()},()=>{if(!started())return;settled()});
 }

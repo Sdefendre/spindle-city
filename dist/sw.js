@@ -1,6 +1,6 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270102-retain-current-game-bundle';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270102-empty-bundle-recovery';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
@@ -56,7 +56,20 @@ self.addEventListener('message',event=>{
  if(type==='ACTIVATE_UPDATE')event.waitUntil(self.skipWaiting());
  if(type==='CACHE_STARTUP_MAP'&&typeof map==='string'&&COMPACT_MAP.test(map))event.waitUntil(cacheStartupFile(map));
  if(type==='CACHE_STARTUP_BUNDLE'&&typeof bundle==='string'&&GAME_BUNDLE.test(bundle))event.waitUntil(cacheStartupFile(bundle));
+ // A stored 200 can still be empty or truncated. The page reports the failure
+ // so the next load fetches a fresh copy instead of replaying the broken one.
+ const url=event.data?.url;
+ if(type==='FORGET_CACHED_URL'&&typeof url==='string')event.waitUntil(forgetCached(url));
 });
+
+async function forgetCached(name){
+ // Only this app's own hashed startup files can be evicted this way.
+ const file=String(name).slice(String(name).lastIndexOf('/')+1);
+ if(!GAME_BUNDLE.test(file)&&!COMPACT_MAP.test(file)&&!PACKED_HELLO.test(file)&&!PACKED_PLAYER.test(file))return;
+ const url=new URL(name,SCOPE).href;
+ await Promise.all([SHELL_CACHE,ASSET_CACHE].map(key=>caches.open(key)
+  .then(cache=>cache.delete(url)).catch(()=>false)));
+}
 
 async function cacheStartupFile(name){
  const url=new URL(name,SCOPE).href;
