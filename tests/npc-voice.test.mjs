@@ -230,6 +230,38 @@ test('generated answers use the same cast and discard stale worker results',asyn
  assert.ok(voice.speaking);
 });
 
+test('only one speech job is in flight so ONNX cannot be re-entered',async t=>{
+ const {voice,sources}=setup(t),old=globalThis.Worker;
+ const posted=[];
+ let worker;
+ globalThis.Worker=class {
+  constructor(){worker=this}
+  postMessage(message){if(message.text)posted.push(message.text)}
+  terminate(){}
+ };
+ t.after(()=>{if(old)globalThis.Worker=old;else delete globalThis.Worker});
+ voice.enable();
+ worker.onmessage({data:{ready:true}});
+
+ // First question starts synthesising.
+ await voice.speak({i:3},'First question.');
+ assert.deepEqual(posted,['First question.']);
+
+ // A second question while the first is still generating must queue, not post.
+ await voice.speak({i:3},'Second question.');
+ assert.deepEqual(posted,['First question.'],'a second job must not be posted while one runs');
+
+ // The first job settling releases the queued turn.
+ worker.onmessage({data:{id:1,audio:new Float32Array(2),sampling_rate:24000}});
+ assert.deepEqual(posted,['First question.','Second question.']);
+ assert.equal(sources.length,0,'the stale reply must not play over the new turn');
+
+ // And the queued job settles normally.
+ worker.onmessage({data:{id:2,audio:new Float32Array(3),sampling_rate:24000}});
+ assert.equal(sources.length,1);
+ assert.equal(sources[0].buffer.samples.length,3);
+});
+
 test('early opening clips match each spawn and are reused without refetching',async t=>{
  for(const [city,i] of [['boston',0],['fall-river',1],['new-bedford',2]]){
   await t.test(city,async sub=>{
