@@ -2,19 +2,23 @@
 // threshold prevents repeated hellos as someone moves around a local.
 export function encounters(){
  const visits=new Map(),inside=new Set();
- let talkingTo=null,nextGreeting=0;
+ let talkingTo=null,nextGreeting=0,unplacedSince=null;
  function update(people,player,time,blocked,warmVoice=false,fastCheck=false){
   const focusRange=5.5;
+  // A placement gap is bridged for a moment, not indefinitely. Past this the
+  // resident really is gone and the encounter must release.
+  const GRACE=1;
   let near=null,best=4.9,approaching=null,approachDistance=10;
   for(const p of people){
    const distance=Math.hypot(player.x-p.x,player.y-p.y);
    // Keep a greeted resident in focus while passersby cross the view.
    const focused=p===talkingTo&&inside.has(p.id);
-   // A momentarily unplaced resident can still finish an ongoing greeting.
-   // The HUD refresh runs every ~0.18 s, so a placement gap that lands on one
-   // of those frames would otherwise cut the hello off and replay it later.
+   // A briefly unplaced resident can still finish an ongoing greeting. The HUD
+   // refresh runs every ~0.18 s, so a gap that lands on one of those frames
+   // would otherwise cut the hello off and replay it later.
+   if(p===talkingTo)unplacedSince=p.active?null:(unplacedSince??time);
+   const keepFocus=focused&&!p.active&&distance<=focusRange&&time-unplacedSince<GRACE;
    // Injury, departure and blocked sight stay decisive.
-   const keepFocus=focused&&distance<=focusRange;
    if((!p.active&&!keepFocus)||p.knocked||distance>10){inside.delete(p.id);continue}
    if(p.crossing||p.flee>0)continue;
    const outside=distance>(focused?focusRange:best);

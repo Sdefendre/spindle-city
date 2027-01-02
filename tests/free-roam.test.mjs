@@ -52,6 +52,20 @@ test('a briefly unplaced speaker keeps focus and is not greeted again',()=>{
  assert.equal(e.update([p],player,5.40,clear,false,true).near,null);
 });
 
+test('a resident who stays unplaced is released instead of holding the encounter',()=>{
+ const e=encounters(),p=local(),other={...p,id:2,x:1};
+ assert.ok(e.update([p],player,0,clear).greet);
+ p.active=false;
+ // Bridged for a moment on both check kinds.
+ assert.equal(e.update([p],player,.06,clear,false,true).near,p);
+ assert.equal(e.update([p],player,.30,clear).near,p);
+ // Past the grace the hidden resident no longer wins focus over a visible one.
+ assert.equal(e.update([p,other],player,1.40,clear).near,other);
+ p.active=true;
+ // And the same resident can be greeted again after the cooldown.
+ assert.equal(e.update([p],player,6,clear).greet,true);
+});
+
 test('a fast check still clears an unplaced speaker after injury, departure, flight, crossing or lost sight',()=>{
  for(const [change,sight] of [[{knocked:true},clear],[{x:6},clear],[{flee:1},clear],[{crossing:true},clear],[{},()=>true]]){
   const e=encounters(),p=local();
