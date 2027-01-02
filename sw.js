@@ -1,6 +1,6 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270102-responsive-npc-approach';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270102-keep-unchanged-city-maps';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
@@ -11,6 +11,7 @@ const CODE=/\.(?:m?js|css|html|webmanifest)$/i,ASSET=/\.(?:png|jpe?g|webp|gif|sv
 const MAX_ASSETS=48,MAX_BYTES=4*1024*1024;
 // Pages sets this to the one packed rig named by its bundle.
 const PLAYER_ARCHIVE="spindle-player-265ba8481f184f13.glb.gz";
+const STARTUP_MAPS=["boston-map-2e540953eeaedbe3.js","fall-river-map-ee90cfc91a0aeac2.js","new-bedford-map-4d7b9fc066ca45b7.js"];
 const RETAINED_PLAYER=PLAYER_ARCHIVE&&new URL(PLAYER_ARCHIVE,SCOPE).href;
 let assetTrim=Promise.resolve();
 // Never store errors, partial (206), opaque or redirected responses (e.g. a hosting sign-in redirect).
@@ -18,7 +19,32 @@ const storable=response=>response&&response.status===200&&response.type==='basic
 
 self.addEventListener('install',event=>event.waitUntil(caches.open(SHELL_CACHE).then(cache=>Promise.all(SHELL.map(async url=>{const response=await fetch(new Request(url,{cache:'reload'}));if(!storable(response))throw new Error('shell '+url);await cache.put(new URL(url,SCOPE).href,response)})))));
 // The title screen can request activation. A drive in progress can defer its reload.
-self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>(key.startsWith(PREFIX)||key.startsWith(LEGACY_PREFIX))&&key!==SHELL_CACHE&&key!==ASSET_CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
+self.addEventListener('activate',event=>event.waitUntil(activate()));
+async function activate(){
+ const retired=(await caches.keys()).filter(key=>(key.startsWith(PREFIX)||key.startsWith(LEGACY_PREFIX))&&
+  key!==SHELL_CACHE&&key!==ASSET_CACHE);
+ await retainStartupMaps(retired);
+ await Promise.all(retired.map(key=>caches.delete(key)));
+ await self.clients.claim();
+}
+async function retainStartupMaps(retired){
+ const shells=retired.filter(key=>key.startsWith(PREFIX+'shell-')).reverse();
+ if(!shells.length)return;
+ // The build names only the maps it can open. A matching URL names the
+ // same bytes, even when the app shell changes during an update.
+ await Promise.all(STARTUP_MAPS.map(async file=>{
+  const url=new URL(file,SCOPE).href;
+  try{
+   if(await caches.match(url,{cacheName:SHELL_CACHE}))return;
+   for(const cacheName of shells){
+    const saved=await caches.match(url,{cacheName}).catch(()=>null);
+    if(!storable(saved))continue;
+    await putShell(url,saved);
+    break;
+   }
+  }catch{/* A cache miss or storage error falls back to normal loading. */}
+ }));
+}
 const COMPACT_MAP=/^(?:boston|fall-river|new-bedford)-map-[a-f0-9]{16}\.js$/;
 const GAME_BUNDLE=/^game-[A-Z0-9]{8}\.js$/;
 const PACKED_HELLO=/^opening-0[0-2]-[a-f0-9]{16}\/hello\.mp3$/;
