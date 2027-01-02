@@ -85,6 +85,7 @@ if(/<\/script/i.test(cities+geography))throw Error('A classic script contains an
 const tag='<script src="cities.js"></script><script src="geography.js"></script>';
 const shellTag='<script src="startup-shell.js"></script>';
 const styleFiles=['style.css','photo.css','hud.css'];
+const SHELL_NAMES=['./index.html','./style.css','./app.js','./photo.css','./hud.css','./manifest.webmanifest','./umbrellas.js'];
 const styles=styleFiles.map(name=>`<link rel="stylesheet" href="${name}">`).join('');
 if(!html.includes(tag)||!html.includes(styles)||!html.includes(shellTag))throw Error('Missing startup shell');
 const shell=await readFile(resolve(source,'startup-shell.js'),'utf8');
@@ -114,9 +115,24 @@ html=html.replace(tag,'').replace(styles,()=>preload+'<style>'+css+'</style>')
 const worker=await readFile(resolve(source,'sw.js'),'utf8');
 const playerArchive="const PLAYER_ARCHIVE='';",startupFiles='const STARTUP_FILES=[];';
 if(!worker.includes(playerArchive)||!worker.includes(startupFiles))throw Error('Missing startup cache entries in the service worker');
-await writeFile(resolve(dest,'sw.js'),worker.replace(playerArchive,
- ()=>`const PLAYER_ARCHIVE=${JSON.stringify(packedPlayer||'')};`).replace(startupFiles,
- ()=>`const STARTUP_FILES=${JSON.stringify([...Object.values(compactMaps),file])};`));
+// The cache names come from VERSION, so a deploy that changes a shipped file
+// without a manual bump would rewrite the live SHELL_CACHE in place and leave
+// the retired bundle, map and hello entries behind forever. Fold a digest of
+// the bytes this deploy ships into the version so each changed release gets
+// its own caches and activate() can retire the old ones.
+const startup=[...Object.values(compactMaps),file];
+const shellBytes=await Promise.all(SHELL_NAMES.map(name=>
+ readFile(resolve(dest,name.slice(2))).catch(()=>Buffer.alloc(0))));
+const releaseDigest=createHash('sha256')
+ .update(JSON.stringify({startup,player:packedPlayer||'',hellos:packedHellos}))
+ .update(Buffer.concat(shellBytes))
+ .digest('hex').slice(0,12);
+const version=/VERSION='([^']+)'/.exec(worker);
+if(!version)throw Error('Missing VERSION in the service worker');
+await writeFile(resolve(dest,'sw.js'),worker
+ .replace(playerArchive,()=>`const PLAYER_ARCHIVE=${JSON.stringify(packedPlayer||'')};`)
+ .replace(startupFiles,()=>`const STARTUP_FILES=${JSON.stringify(startup)};`)
+ .replace(version[0],()=>`VERSION='${version[1]}-${releaseDigest}'`));
 await writeFile(bundle.path,bundle.contents);
 await writeFile(resolve(dest,'index.html'),html);
 console.log(file,Object.keys(result.metafile.inputs).length,'modules,',bytes,'bytes gzipped');
