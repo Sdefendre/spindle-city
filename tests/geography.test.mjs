@@ -152,3 +152,41 @@ test('prepared map paths preserve order, bounds and open or closed outlines',()=
  assert.deepEqual(geo.waterAll[0].path.points,[[103,0],[103,256],[-7000,256],[-7000,0]]);
  assert.equal(geo.waterAll[0].path.closed,true);
 });
+
+test('a northbound coastline keeps the sea on its right, east of the shore',()=>{
+ const {geo}=geography({coast:[[[103,256],[103,0]]]});
+ assert.equal(geo.blocked(90,128),false);
+ assert.equal(geo.blocked(116,128),true);
+ assert.equal(geo.blocked(230,40),true);
+ const [sea]=geo.waterAll;
+ assert.deepEqual(sea.p.slice(0,sea.coastPoints),[[103,256],[103,0]]);
+});
+
+test('a coastline that turns a corner encloses only the water side',()=>{
+ // Heading east and then north puts the sea in the south-east corner.
+ const {geo}=geography({coast:[[[0,200],[100,200],[200,100],[200,0]]]});
+ for(const [x,y,wet] of [[220,220,true],[180,180,true],[60,150,false],[120,120,false],[150,40,false]]){
+  assert.equal(geo.blocked(x,y),wet,`${x},${y}`);
+ }
+});
+
+test('streets in southern New Bedford stay on dry land',()=>{
+ const window={};
+ runInNewContext(readFileSync(new URL('../dist/assets/new-bedford-map.js',import.meta.url),'utf8'),{window});
+ const {width,height,coast,water,roads}=window.NEW_BEDFORD_DATA;
+ const {geo}=geography({width,height,coast,water});
+ let total=0,flooded=0;
+ for(const r of roads){
+  if(r.bridge!=='no'||!r.name)continue;
+  for(const [x,y] of r.p){
+   if(x<20||y<20||x>width-20||y>height-20)continue;
+   total++;
+   if(geo.blocked(x,y))flooded++;
+  }
+ }
+ assert.ok(total>1000);
+ assert.ok(flooded<total*.02,`${flooded} of ${total} street points are under water`);
+ // Purchase Street in the South End, and the bay off the south-east shore.
+ assert.equal(geo.blocked(2390,4126.9),false);
+ assert.equal(geo.blocked(3830,4800),true);
+});

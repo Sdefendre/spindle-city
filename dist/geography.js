@@ -33,7 +33,29 @@ window.createGeography=(d=>{
  })).sort((a,b)=>Number(a.layer)-Number(b.layer));
  const buildings=prepare(d.buildings,true),areas=prepare(d.areas,true),water=prepare(d.water,true),streams=d.streams.map(openPath);
  let coast=d.coast.map(p=>p.slice());while(coast.length>1){let joined=false;outer:for(let i=0;i<coast.length;i++)for(let j=i+1;j<coast.length;j++){let a=coast[i],b=coast[j];const eq=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<1;if(eq(a.at(-1),b[0]))a=a.concat(b.slice(1));else if(eq(b.at(-1),a[0]))a=b.concat(a.slice(1));else if(eq(a.at(-1),b.at(-1)))a=a.concat(b.reverse().slice(1));else if(eq(a[0],b[0]))a=b.reverse().concat(a.slice(1));else continue;coast[i]=a;coast.splice(j,1);joined=true;break outer}if(!joined)break}
- const coastWater=coast.map(p=>{let a=p.slice();if(a[0][1]>a.at(-1)[1])a.reverse();a.push([-7000,a.at(-1)[1]],[-7000,a[0][1]]);const {path,box}=outline(a,true);return{p:a,coastPoints:p.length,path,box}});
+ // OpenStreetMap coastlines keep the sea on their right. Carry both ends out
+ // to a frame well beyond the map and follow that frame clockwise from the
+ // last point back to the first, which encloses the water side.
+ function seaEdge(points){
+  const {box}=outline(points,false,false),margin=4000;
+  const left=min(0,box.x)-margin,top=min(0,box.y)-margin,right=max(W,box.r)+margin,bottom=max(H,box.b)+margin;
+  const corners=[[left,top],[right,top],[right,bottom],[left,bottom]];
+  // Each side runs clockwise: north, east, south, west.
+  function exit([x,y]){
+   const dx=x-W/2,dy=y-H/2||(dx?0:1);
+   const tx=dx?((dx>0?right:left)-W/2)/dx:Infinity,ty=dy?((dy>0?bottom:top)-H/2)/dy:Infinity;
+   if(tx<ty)return dx>0?{side:1,along:y,point:[right,H/2+dy*tx]}:{side:3,along:-y,point:[left,H/2+dy*tx]};
+   return dy>0?{side:2,along:-x,point:[W/2+dx*ty,bottom]}:{side:0,along:x,point:[W/2+dx*ty,top]};
+  }
+  const from=exit(points.at(-1)),to=exit(points[0]),edge=[from.point];
+  let turns=(to.side-from.side+4)%4;
+  if(!turns&&to.along<from.along)turns=4;
+  for(let i=1;i<=turns;i++)edge.push(corners[(from.side+i)%4]);
+  edge.push(to.point);
+  return edge;
+ }
+ // Southbound coasts, like Fall River's, keep their original westward closure.
+ const coastWater=coast.map(p=>{let a=p.slice();if(a[0][1]>a.at(-1)[1])a.push(...seaEdge(a));else a.push([-7000,a.at(-1)[1]],[-7000,a[0][1]]);const {path,box}=outline(a,true);return{p:a,coastPoints:p.length,path,box}});
  const waterAll=[...water,...coastWater];const hit=document.createElement('canvas').getContext('2d');
  // Keep the original order for roads at equal distances. Prefix sums
  // give each cell a slice of one shared array, including empty cells.
