@@ -1,6 +1,6 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270102-driving-display-car-heading';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270102-gps-cycle-past-current-landmark';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
@@ -11,7 +11,7 @@ const CODE=/\.(?:m?js|css|html|webmanifest)$/i,ASSET=/\.(?:png|jpe?g|webp|gif|sv
 const MAX_ASSETS=48,MAX_BYTES=4*1024*1024;
 // Pages sets this to the one packed rig named by its bundle.
 const PLAYER_ARCHIVE="spindle-player-265ba8481f184f13.glb.gz";
-const STARTUP_FILES=["boston-map-2e540953eeaedbe3.js","fall-river-map-ee90cfc91a0aeac2.js","new-bedford-map-4d7b9fc066ca45b7.js","game-DA2I3ORX.js"];
+const STARTUP_FILES=["boston-map-2e540953eeaedbe3.js","fall-river-map-ee90cfc91a0aeac2.js","new-bedford-map-4d7b9fc066ca45b7.js","game-M5MTQ4NL.js"];
 const RETAINED_PLAYER=PLAYER_ARCHIVE&&new URL(PLAYER_ARCHIVE,SCOPE).href;
 let assetTrim=Promise.resolve();
 // Never store errors, partial (206), opaque or redirected responses (e.g. a hosting sign-in redirect).
