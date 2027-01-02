@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {preparePackedEntry} from '../scripts/release/packed-entry.mjs';
 
 const script=name=>readFileSync(new URL('../dist/'+name,import.meta.url),'utf8');
 const scope='https://game.example/spindle-city/';
@@ -59,18 +60,86 @@ test('the startup retry stays hidden on a fast load and disappears after a late 
  assert.equal(slow.nodes.loadStatus.textContent,'Movement controls');
 });
 
-test('Retry prepares the stalled map fallback only while the city is still starting',()=>{
+test('Retry prepares pending startup fallbacks only while the city is still starting',()=>{
  const shell=startupShell();
- let prepared=0;
- shell.window.useRawMapOnRetry=()=>prepared++;
+ const prepared=[];
+ shell.window.useRawMapOnRetry=()=>prepared.push('map');
+ shell.window.useRawGameOnRetry=()=>prepared.push('entry');
  shell.wait();
  shell.retry.onclick();
- assert.equal(prepared,1);
+ assert.deepEqual(prepared,['map','entry']);
  assert.equal(shell.reloads,1);
  shell.ready();
  shell.retry.onclick();
- assert.equal(prepared,1);
+ assert.deepEqual(prepared,['map','entry']);
  assert.equal(shell.reloads,1);
+});
+
+const packedGame='game-ABCD2345.js';
+function entryFixture(entries=new Map(),address=scope+'?city=boston#retry'){
+ const head=[],body=[];
+ let failures=0;
+ const globals={location:{href:address},sessionStorage:{
+  getItem:key=>entries.get(key)??null,
+  setItem:(key,value)=>entries.set(key,value),
+  removeItem:key=>entries.delete(key),
+ },failStartup:()=>failures++};
+ const doc={createElement:tag=>({tag}),head:{append:node=>head.push(node)},body:{append:node=>body.push(node)}};
+ return {globals,doc,head,body,get failures(){return failures}};
+}
+
+test('a packed game retry skips both packed requests for one matching document',()=>{
+ const entries=new Map();
+ const old=entryFixture(entries);
+ preparePackedEntry(packedGame,old.globals,old.doc)();
+ assert.deepEqual(old.head,[{tag:'link',rel:'modulepreload',href:packedGame}]);
+ assert.deepEqual([old.body[0].src,old.body[0].type,old.body[0].async],[packedGame,'module',false]);
+ old.globals.useRawGameOnRetry();
+ assert.equal(entries.size,1);
+
+ const resumed=entryFixture(entries);
+ preparePackedEntry(packedGame,resumed.globals,resumed.doc)();
+ assert.deepEqual(resumed.head,[]);
+ assert.deepEqual(resumed.body.map(node=>node.src),['./entry3d.js']);
+ assert.equal(resumed.globals.useRawGameOnRetry,undefined);
+ assert.equal(entries.size,0);
+
+ const repeat=entryFixture(entries);
+ preparePackedEntry(packedGame,repeat.globals,repeat.doc)();
+ assert.equal(repeat.head[0].href,packedGame);
+ assert.equal(repeat.body[0].src,packedGame);
+});
+
+test('a changed address or bundle uses the regular packed entry',()=>{
+ for(const [asset,location] of [[packedGame,scope+'?city=fall-river'],['game-DCBA5432.js',undefined]]){
+  const entries=new Map();
+  const old=entryFixture(entries);
+  preparePackedEntry(packedGame,old.globals,old.doc)();
+  old.globals.useRawGameOnRetry();
+  const next=entryFixture(entries,location);
+  preparePackedEntry(asset,next.globals,next.doc)();
+  assert.equal(next.head[0].href,asset);
+  assert.equal(next.body[0].src,asset);
+  assert.equal(entries.size,0);
+ }
+});
+
+test('packed success and settled failure clear the pending retry hook',()=>{
+ const healthy=entryFixture();
+ Object.defineProperty(healthy.globals,'sessionStorage',{get(){throw Error('Storage denied')}});
+ preparePackedEntry(packedGame,healthy.globals,healthy.doc)();
+ assert.doesNotThrow(healthy.globals.useRawGameOnRetry);
+ healthy.body[0].onload();
+ assert.equal(healthy.globals.useRawGameOnRetry,undefined);
+ assert.equal(healthy.body.length,1);
+
+ const failed=entryFixture();
+ preparePackedEntry(packedGame,failed.globals,failed.doc)();
+ failed.body[0].onerror();
+ assert.equal(failed.globals.useRawGameOnRetry,undefined);
+ assert.deepEqual(failed.body.map(node=>node.src),[packedGame,'./entry3d.js']);
+ failed.body[1].onerror();
+ assert.equal(failed.failures,1);
 });
 
 test('an explicit failure keeps its message and retry even on an older shell',()=>{

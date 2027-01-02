@@ -67,9 +67,16 @@ for(const [city,asset] of Object.entries(mapAssets)){
 let html=await readFile(resolve(source,'index.html'),'utf8');
 const boot='<script type="module" src="entry3d.js" onerror="failStartup()"></script>';
 if(!html.includes(boot))throw Error('Cannot find the entry module');
-// A cached page may refer to the previous deploy's hash. A load error
-// can still boot from the original source modules retained on Pages.
-html=html.replace(boot,`<script type="module" src="${file}" onerror="import('./entry3d.js').catch(()=>failStartup())"></script>`);
+// Select the entry before a preload can request the packed URL. The footer
+// starts only that entry after the game UI and startup error handler exist.
+html=html.replace(boot,'<script>window.startPackedGame();delete window.startPackedGame</script>');
+const entry=await build({
+ stdin:{resolveDir:fileURLToPath(new URL('.',import.meta.url)),contents:`
+  import {preparePackedEntry} from './packed-entry.mjs';
+  window.startPackedGame=preparePackedEntry(${JSON.stringify(file)});
+ `},
+ platform:'browser',bundle:true,format:'iife',target:'es2022',minify:true,write:false
+});
 // Discover the selected map before waiting on stylesheets. The classic
 // cities script only reads the URL and saved city, and needs no body nodes.
 const cities=await readFile(resolve(source,'cities.js'),'utf8');
@@ -97,7 +104,7 @@ const early=await build({
  `},
  platform:'browser',bundle:true,format:'iife',target:'es2022',minify:true,write:false
 });
-const preload=`<link rel="modulepreload" href="${file}"><script>${cities}
+const preload=`<script>${entry.outputFiles[0].text}</script><script>${cities}
 window.activeCity.compactMap=${JSON.stringify(compactMaps)}[window.activeCity.id];
 ${geography}
 ${early.outputFiles[0].text}
