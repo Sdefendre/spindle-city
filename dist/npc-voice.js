@@ -172,7 +172,7 @@ export function makeVoice(engine){
   }catch{fail()}
  }
  async function speak(person,text,key){
-  const warmed=replyHint?.id===person.i&&replyHint.key===key?replyHint.bytes:null;
+  const hint=replyHint?.id===person.i&&replyHint.key===key?replyHint:null;
   stop();
   const id=turn,bus=engine.dialogue;
   if(!bus||engine.muted||!engine.mix.master||!text)return;
@@ -187,27 +187,37 @@ export function makeVoice(engine){
   request=new AbortController();
   try{
    const signal=request.signal;
-   let bytes=warmed?.slice(0);
-   let clip;
-   let stalled=false;
+   let source=hint,clip;
    // The opening resident already has a warm reply bank. Elsewhere, request
    // only the spoken line so unused topics cannot contend with the greeting.
-   // decodeAudioData detaches its input, so copy clips held in memory.
    if(first?.id===person.i&&first.clips.has(key)){
-    clip=first.clips.get(key);
-    bytes=(await readOpening(clip,signal))?.slice(0);
+    source=clip=first.clips.get(key);
    }else if(key==='hello'&&alternate?.id===person.i){
-    bytes=alternate.bytes?.slice(0);
+    source=alternate;
    }
+   const warmed=clip?await readOpening(clip,signal):source?.bytes;
    if(signal.aborted)return;
-   if(!bytes){
-    // An old service worker fetch can keep the HTTP cache entry busy.
-    stalled=clip?.controller.signal.aborted;
-    bytes=await fetchClip(person.i,key,'high',signal,stalled?'no-store':undefined);
-   }
+   let bytes=warmed;
+   // An old service worker fetch can keep the HTTP cache entry busy.
+   let fresh=!bytes&&(clip?.needsFresh||clip?.controller.signal.aborted);
+   if(!bytes)bytes=await fetchClip(person.i,key,'high',signal,fresh?'no-store':undefined);
    if(!bytes||signal.aborted)return;
-   const buffer=await bus.context.decodeAudioData(stalled?bytes.slice(0):bytes);
-   if(stalled&&!signal.aborted)clip.bytes=bytes;
+   let buffer;
+   try{
+    // decodeAudioData detaches its input. Keep copies of reusable MP3s.
+    buffer=await bus.context.decodeAudioData(warmed||fresh&&clip?bytes.slice(0):bytes);
+   }catch{
+    if(signal.aborted||fresh)return;
+    // Successful HTTP responses can still contain invalid speech. Retry the
+    // original recording once and never retain bytes that failed to decode.
+    if(warmed&&source.bytes===warmed)source.bytes=null;
+    if(clip)clip.needsFresh=true;
+    bytes=await fetchClip(person.i,key,'high',signal,'no-store');
+    if(!bytes||signal.aborted)return;
+    fresh=true;
+    buffer=await bus.context.decodeAudioData(clip?bytes.slice(0):bytes);
+   }
+   if(fresh&&clip&&!signal.aborted)clip.bytes=bytes;
    play(id,buffer,key);
   }catch{/* A missing recording or canceled turn still has captions. */}
   finally{if(turn===id){request=null;warmReply()}}

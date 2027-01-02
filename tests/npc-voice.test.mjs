@@ -282,6 +282,47 @@ test('a stalled opening recording hands off to a single demand request',async t=
  });
 });
 
+test('a corrupt preloaded line retries once and then reuses the decoded recording',async t=>{
+ const path='opening-00-ea6aec00518da87b/hello.mp3';
+ globalThis.__SPINDLE_PACKED_HELLOS__={0:path};
+ let api;
+ try{api=await import('../dist/npc-voice.js?corrupt-packed-hello')}
+ finally{delete globalThis.__SPINDLE_PACKED_HELLOS__}
+ const {voice,engine,requests,sources}=setup(t,'boston',api);
+ const decode=engine.dialogue.context.decodeAudioData;
+ engine.dialogue.context.decodeAudioData=async bytes=>{
+  if(!bytes.length)throw Error('Empty recording');
+  return decode(bytes);
+ };
+ assert.ok(requests[0].url.pathname.endsWith('/'+path));
+ requests[0].finish([]);
+ const line=voice.speak({i:0},'Hello','hello');
+ await new Promise(setImmediate);
+ assert.equal(requests.length,14);
+ assert.match(requests[13].url.pathname,/\/assets\/voices\/00\/hello\.mp3$/);
+ assert.equal(requests[13].cache,'no-store');
+ requests[13].finish();
+ await line;
+ assert.equal(sources.length,1);
+ await voice.speak({i:0},'Hello again','hello');
+ assert.equal(requests.length,14);
+ assert.equal(sources.length,2);
+});
+
+test('a stopped turn cannot retry an invalid recording that finishes decoding later',async t=>{
+ const {voice,engine,requests,sources}=setup(t,'boston');
+ const entered=Promise.withResolvers(),decoded=Promise.withResolvers();
+ engine.dialogue.context.decodeAudioData=()=>{entered.resolve();return decoded.promise};
+ requests[0].finish([]);
+ const line=voice.speak({i:0},'Hello','hello');
+ await entered.promise;
+ voice.stop();
+ decoded.reject(Error('Invalid recording'));
+ await line;
+ assert.equal(requests.length,13);
+ assert.equal(sources.length,0);
+});
+
 test('leaving during an opening wait cancels the turn and keeps the shared clip',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});
  const {voice,requests,sources}=setup(t,'boston');
