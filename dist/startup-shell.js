@@ -12,6 +12,7 @@
   retry.onclick=()=>{
    if(canvas.dataset.ready==='true')return;
    window.useRawMapOnRetry?.();
+   window.useRawGameOnRetry?.();
    location.reload();
   };
   retry.classList.remove('hidden');
