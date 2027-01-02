@@ -9,7 +9,11 @@
    retry=document.createElement('button');retry.id='retryStartup';retry.type='button';
    retry.className='start-city';retry.textContent='Retry loading';status.after(retry);
   }
-  retry.onclick=()=>location.reload();
+  retry.onclick=()=>{
+   if(canvas.dataset.ready==='true')return;
+   window.useRawMapOnRetry?.();
+   location.reload();
+  };
   retry.classList.remove('hidden');
  }
  const slowStart=setTimeout(()=>offerStartupRetry('Still loading the city. You can wait or retry.'),12000);

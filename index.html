@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f4f4f4"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Spindle City"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314213d'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='26' fill='%23f4f4f4'%3ESC%3C/text%3E%3C/svg%3E" type="image/svg+xml"><title>Spindle City Drive</title><meta name="description" content="Walk through real mapped streets in 3D. Explore landmarks, meet locals and drive through the city."><link rel="modulepreload" href="game-E2JXK4LS.js"><script>'use strict';
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f4f4f4"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Spindle City"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314213d'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='26' fill='%23f4f4f4'%3ESC%3C/text%3E%3C/svg%3E" type="image/svg+xml"><title>Spindle City Drive</title><meta name="description" content="Walk through real mapped streets in 3D. Explore landmarks, meet locals and drive through the city."><link rel="modulepreload" href="game-5JXDFFOK.js"><script>'use strict';
 // Destinations load independently. The first five places form each passport tour.
 window.CITY_CONFIGS={
  fallRiver:{
@@ -226,7 +226,7 @@ window.createGeography=(d=>{
 // Some callers preload a map. The game normally waits for the selected city.
 if(window.CITY_DATA)window.Geo=window.createGeography(window.CITY_DATA);
 
-(()=>{function n(a){return new Promise((t,e)=>{let r=document.createElement("script");r.src=a,r.onload=t,r.onerror=()=>e(new Error("Failed to load "+a)),document.head.append(r)})}async function c(a,t=window,e=n){function r(){let i=t[a.mapKey];if(!(!i||(i.city??"fall-river")!==a.id)&&Number.isFinite(i.width)&&Number.isFinite(i.height)&&Array.isArray(i.roads)&&Array.isArray(i.buildings))return i}if(!r()&&a.compactMap)try{await e(a.compactMap)}catch{}if(r()||await e(a.mapAsset),!r())throw Error("Missing map data for "+a.name);return r()}async function o(a,t=window,e=n){let r=await c(a,t,e);t.CITY_DATA=r,t.Geo?.data!==r&&(t.Geo=t.createGeography(r))}window.cityPreparation=o(window.activeCity);window.cityPreparation.catch(()=>{});})();
+(()=>{function c(r){return new Promise((t,n)=>{let e=document.createElement("script");e.src=r,e.onload=t,e.onerror=()=>n(new Error("Failed to load "+r)),document.head.append(e)})}var i="spindle-city-raw-map-retry-v1";function d(r,t){try{let n=r.sessionStorage,e=n.getItem(i);return e!==null&&n.removeItem(i),e===t}catch{return!1}}async function w(r,t=window,n=c){function e(){let a=t[r.mapKey];if(!(!a||(a.city??"fall-river")!==r.id)&&Number.isFinite(a.width)&&Number.isFinite(a.height)&&Array.isArray(a.roads)&&Array.isArray(a.buildings))return a}let o=JSON.stringify([r.id,r.compactMap,t.location?.href]),s=d(t,o);if(!e()&&r.compactMap&&!s){let a=()=>{try{t.sessionStorage.setItem(i,o)}catch{}};t.useRawMapOnRetry=a;try{await n(r.compactMap)}catch{}finally{t.useRawMapOnRetry===a&&delete t.useRawMapOnRetry}}if(e()||await n(r.mapAsset),!e())throw Error("Missing map data for "+r.name);return e()}async function p(r,t=window,n=c){let e=await w(r,t,n);t.CITY_DATA=e,t.Geo?.data!==e&&(t.Geo=t.createGeography(e))}window.cityPreparation=p(window.activeCity);window.cityPreparation.catch(()=>{});})();
 
 </script><style>:root{
  --ink:#171a20;
@@ -837,7 +837,11 @@ body:has(#scConversation[open]) #driveHud{display:none}
    retry=document.createElement('button');retry.id='retryStartup';retry.type='button';
    retry.className='start-city';retry.textContent='Retry loading';status.after(retry);
   }
-  retry.onclick=()=>location.reload();
+  retry.onclick=()=>{
+   if(canvas.dataset.ready==='true')return;
+   window.useRawMapOnRetry?.();
+   location.reload();
+  };
   retry.classList.remove('hidden');
  }
  const slowStart=setTimeout(()=>offerStartupRetry('Still loading the city. You can wait or retry.'),12000);
@@ -899,5 +903,5 @@ window.failStartup??=()=>{
  retry.classList.remove('hidden');
 };
 </script>
-<script type="module" src="game-E2JXK4LS.js" onerror="import('./entry3d.js').catch(()=>failStartup())"></script><script src="app.js" defer></script>
+<script type="module" src="game-5JXDFFOK.js" onerror="import('./entry3d.js').catch(()=>failStartup())"></script><script src="app.js" defer></script>
 </body></html>

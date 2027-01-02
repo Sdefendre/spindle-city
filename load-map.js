@@ -10,6 +10,15 @@ function insert(src){
  });
 }
 
+const MAP_RETRY='spindle-city-raw-map-retry-v1';
+function takeMapRetry(globals,target){
+ try{
+  const storage=globals.sessionStorage,saved=storage.getItem(MAP_RETRY);
+  if(saved!==null)storage.removeItem(MAP_RETRY);
+  return saved===target;
+ }catch{return false}
+}
+
 export async function loadMap(city,globals=window,load=insert){
  function read(){
   const data=globals[city.mapKey];
@@ -18,8 +27,15 @@ export async function loadMap(city,globals=window,load=insert){
   if(Number.isFinite(data.width)&&Number.isFinite(data.height)&&
      Array.isArray(data.roads)&&Array.isArray(data.buildings))return data;
  }
- if(!read()&&city.compactMap){
+ // A retry can skip a stalled compact URL once without changing the link.
+ // A different city, address, or build still takes its normal compact path.
+ const target=JSON.stringify([city.id,city.compactMap,globals.location?.href]);
+ const retry=takeMapRetry(globals,target);
+ if(!read()&&city.compactMap&&!retry){
+  const useRaw=()=>{try{globals.sessionStorage.setItem(MAP_RETRY,target)}catch{}};
+  globals.useRawMapOnRetry=useRaw;
   try{await load(city.compactMap)}catch{/* retry below */}
+  finally{if(globals.useRawMapOnRetry===useRaw)delete globals.useRawMapOnRetry}
  }
  if(!read())await load(city.mapAsset);
  if(!read())throw Error('Missing map data for '+city.name);
