@@ -8,7 +8,9 @@ export function createPedestrianPhysics(scene,Geo,{mobile=false}={}){
  const vehicle=new C.Body({mass:0,type:C.Body.KINEMATIC,shape:new C.Box(new C.Vec3(.96,.63,2.38))});vehicle.position.set(0,-100,0);world.addBody(vehicle);
  const fallen=[],walls=[];let lastImpact=0;
  function clear(record){for(const j of record.joints)world.removeConstraint(j);for(const part of record.parts){world.removeBody(part.body);scene.remove(part.mesh);part.mesh.geometry.dispose();part.mesh.material.dispose();}record.person.knocked=false;}
- function addWalls(x,z){for(const b of Geo.buildings){if(x<b.box.x*S-35||x>b.box.r*S+35||z<b.box.y*S-35||z>b.box.b*S+35)continue;if(walls.some(w=>w._b===b))continue;for(let i=1;i<b.p.length;i++){const a=b.p[i-1],q=b.p[i],dx=(q[0]-a[0])*S,dz=(q[1]-a[1])*S,len=Math.hypot(dx,dz);if(len<.1)continue;const wall=new C.Body({mass:0,shape:new C.Box(new C.Vec3(.1,3,len/2))});wall._b=b;wall.position.set((a[0]+q[0])*S/2,3,(a[1]+q[1])*S/2);wall.quaternion.setFromEuler(0,Math.atan2(dx,dz),0);world.addBody(wall);walls.push(wall);}}}
+ // Boston outlines list each corner once, so also build the closing side.
+ // Outlines that repeat their first corner get a zero-length side, which is skipped.
+ function addWalls(x,z){for(const b of Geo.buildings){if(x<b.box.x*S-35||x>b.box.r*S+35||z<b.box.y*S-35||z>b.box.b*S+35)continue;if(walls.some(w=>w._b===b))continue;for(let i=1;i<=b.p.length;i++){const a=b.p[i-1],q=b.p[i%b.p.length],dx=(q[0]-a[0])*S,dz=(q[1]-a[1])*S,len=Math.hypot(dx,dz);if(len<.1)continue;const wall=new C.Body({mass:0,shape:new C.Box(new C.Vec3(.1,3,len/2))});wall._b=b;wall.position.set((a[0]+q[0])*S/2,3,(a[1]+q[1])*S/2);wall.quaternion.setFromEuler(0,Math.atan2(dx,dz),0);world.addBody(wall);walls.push(wall);}}}
  function knock(person,dx,dz,speed){
   if(person.knocked)return;const cap=mobile?3:6;if(fallen.length>=cap){const old=fallen.shift();clear(old);}
   person.knocked=true;person.c.root.visible=false;const scale=person.scale||1,x=person.x*S,z=person.y*S,parts=[],joints=[],byName={};addWalls(x,z);
