@@ -105,10 +105,11 @@ ${early.outputFiles[0].text}
 html=html.replace(tag,'').replace(styles,()=>preload+'<style>'+css+'</style>')
  .replace(shellTag,()=>'<script>'+shell+'</script>');
 const worker=await readFile(resolve(source,'sw.js'),'utf8');
-const playerArchive="const PLAYER_ARCHIVE='';";
-if(!worker.includes(playerArchive))throw Error('Missing player cache entry in the service worker');
+const playerArchive="const PLAYER_ARCHIVE='';",startupMaps='const STARTUP_MAPS=[];';
+if(!worker.includes(playerArchive)||!worker.includes(startupMaps))throw Error('Missing startup cache entries in the service worker');
 await writeFile(resolve(dest,'sw.js'),worker.replace(playerArchive,
- ()=>`const PLAYER_ARCHIVE=${JSON.stringify(packedPlayer||'')};`));
+ ()=>`const PLAYER_ARCHIVE=${JSON.stringify(packedPlayer||'')};`).replace(startupMaps,
+ ()=>`const STARTUP_MAPS=${JSON.stringify(Object.values(compactMaps))};`));
 await writeFile(bundle.path,bundle.contents);
 await writeFile(resolve(dest,'index.html'),html);
 console.log(file,Object.keys(result.metafile.inputs).length,'modules,',bytes,'bytes gzipped');
