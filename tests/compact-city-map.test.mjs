@@ -64,6 +64,74 @@ test('preloaded, compact and local maps each initialize only once',async()=>{
  }
 });
 
+function retryFixture(){
+ const entries=new Map();
+ const sessionStorage={
+  getItem:key=>entries.get(key)??null,
+  setItem:(key,value)=>entries.set(key,value),
+  removeItem:key=>entries.delete(key),
+ };
+ const location={href:'https://game.example/?city=boston&weather=rain#park'};
+ return {entries,sessionStorage,location};
+}
+
+test('a retry during a pending compact map takes the raw path once in the next document',async()=>{
+ const {entries,sessionStorage,location}=retryFixture();
+ const old={sessionStorage,location},compact=Promise.withResolvers();
+ const first=loadMap(city,old,()=>compact.promise);
+ old.useRawMapOnRetry();
+ assert.equal(entries.size,1);
+ const requests=[];
+ async function open(){
+  const globals={sessionStorage,location};
+  const result=await loadMap(city,globals,async src=>{requests.push(src);globals.BOSTON_DATA=fixture});
+  assert.equal(result,fixture);
+ }
+ await open();
+ assert.equal(entries.size,0);
+ await open();
+ assert.deepEqual(requests,[city.mapAsset,city.compactMap]);
+ old.BOSTON_DATA=fixture;
+ compact.resolve();
+ assert.equal(await first,fixture);
+ assert.equal(old.useRawMapOnRetry,undefined);
+});
+
+test('a retry marker cannot skip a changed city, address, or compact hash',async()=>{
+ for(const [target,changedLocation] of [
+  [{...city,id:'new-bedford'},null],
+  [city,{href:'https://game.example/?city=boston&weather=clear'}],
+  [{...city,compactMap:'new-compact.js'},null],
+ ]){
+  const {entries,sessionStorage,location}=retryFixture();
+  const old={sessionStorage,location};
+  const first=loadMap(city,old,async()=>{old.BOSTON_DATA=fixture});
+  old.useRawMapOnRetry();
+  assert.equal(await first,fixture);
+  const globals={sessionStorage,location:changedLocation??location};
+  const requests=[];
+  const result=await loadMap(target,globals,async src=>{
+   requests.push(src);globals.BOSTON_DATA={...fixture,city:target.id};
+  });
+  assert.equal(result.city,target.id);
+  assert.deepEqual(requests,[target.compactMap]);
+  assert.equal(entries.size,0);
+ }
+});
+
+test('a compact failure clears the retry hint before the ordinary raw fallback',async()=>{
+ const globals={get sessionStorage(){throw Error('Storage denied')}};
+ const compact=Promise.withResolvers(),raw=Promise.withResolvers();
+ const first=loadMap(city,globals,src=>src===city.compactMap?compact.promise:raw.promise);
+ assert.doesNotThrow(globals.useRawMapOnRetry);
+ compact.reject(Error('Missing compact file'));
+ await Promise.resolve();
+ assert.equal(globals.useRawMapOnRetry,undefined);
+ globals.BOSTON_DATA=fixture;
+ raw.resolve();
+ assert.equal(await first,fixture);
+});
+
 test('a stale or empty compact response falls back to the original',async()=>{
  for(const empty of [true,false]){
   const globals={},requests=[];
