@@ -190,3 +190,19 @@ test('streets in southern New Bedford stay on dry land',()=>{
  assert.equal(geo.blocked(2390,4126.9),false);
  assert.equal(geo.blocked(3830,4800),true);
 });
+
+test('coast ends leave by the nearest side without crossing the shore',()=>{
+ // Both ends are nearest the east side, around a bay that opens east.
+ const {geo}=geography({coast:[[[256,200],[150,200],[150,60],[256,60]]]});
+ assert.equal(geo.blocked(200,130),true);
+ assert.equal(geo.blocked(100,130),false);
+ assert.equal(geo.blocked(200,230),false);
+ // The last point is closest to the east side, but the shore wraps around it.
+ const hook=[[128,256],[128,100],[230,100],[230,40],[100,40],[100,20],[245,20],[245,110],[240,105]];
+ const wrapped=geography({coast:[hook]}).geo;
+ assert.equal(wrapped.blocked(200,200),true);
+ assert.equal(wrapped.blocked(60,200),false);
+ const sea=wrapped.waterAll[0];
+ assert.equal(sea.p[sea.coastPoints][0],240);
+ assert.ok(sea.p[sea.coastPoints][1]>256);
+});
