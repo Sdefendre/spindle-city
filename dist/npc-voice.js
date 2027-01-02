@@ -21,10 +21,24 @@ async function fetchClip(id,key,priority,signal,cache){
  // The demand retry can use the original URL if the packed route stalls.
  const packed=key==='hello'&&cache!=='no-store'&&packedHellos[id];
  if(packed){
-  const bytes=await request(packed);
+  const bytes=await settleOrGrace(request(packed),signal);
   if(bytes||signal.aborted)return bytes;
  }
  return request(clipPath(id,key));
+}
+// A packed URL can answer headers and then stall the body. Wait only the same
+// short grace the opening preload uses, then let the original recording load.
+function settleOrGrace(pending,signal){
+ let timer,onAbort;
+ const grace=new Promise(resolve=>{
+  onAbort=()=>resolve(null);
+  signal.addEventListener('abort',onAbort,{once:true});
+  timer=setTimeout(resolve,OPENING_GRACE_MS);
+ });
+ return Promise.race([pending,grace]).finally(()=>{
+  clearTimeout(timer);
+  signal.removeEventListener('abort',onAbort);
+ });
 }
 function openingClip(id,key){
  const controller=new AbortController(),clip={controller};
