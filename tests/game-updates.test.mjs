@@ -59,6 +59,20 @@ test('the startup retry stays hidden on a fast load and disappears after a late 
  assert.equal(slow.nodes.loadStatus.textContent,'Movement controls');
 });
 
+test('Retry prepares the stalled map fallback only while the city is still starting',()=>{
+ const shell=startupShell();
+ let prepared=0;
+ shell.window.useRawMapOnRetry=()=>prepared++;
+ shell.wait();
+ shell.retry.onclick();
+ assert.equal(prepared,1);
+ assert.equal(shell.reloads,1);
+ shell.ready();
+ shell.retry.onclick();
+ assert.equal(prepared,1);
+ assert.equal(shell.reloads,1);
+});
+
 test('an explicit failure keeps its message and retry even on an older shell',()=>{
  const shell=startupShell({legacy:true});
  shell.window.failStartup('The city map couldn’t load.');
