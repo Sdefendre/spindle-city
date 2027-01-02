@@ -30,6 +30,29 @@ test('greetings respect line of sight, crossing, fleeing, injury and a shared co
  assert.equal(e.update([other],player,1,clear).greet,false);
  assert.ok(e.update([other],player,5,clear).greet);
 });
+test('fast checks tolerate a briefly unplaced speaker within reach until the next HUD check',()=>{
+ const e=encounters(),p=local(),other={...p,id:2,x:1};
+ assert.ok(e.update([p],player,0,clear).greet);
+ p.active=false;
+ const brief=e.update([p,other],player,.06,clear,false,true);
+ assert.equal(brief.near,p);
+ assert.equal(brief.greet,false);
+ p.active=true;
+ assert.equal(e.update([p],player,.12,clear).greet,false);
+ p.active=false;
+ assert.equal(e.update([p],player,.24,clear).near,null);
+ assert.equal(e.update([p],player,.30,clear,false,true).near,null);
+});
+
+test('a fast check still clears an unplaced speaker after injury, departure, flight, crossing or lost sight',()=>{
+ for(const [change,sight] of [[{knocked:true},clear],[{x:6},clear],[{flee:1},clear],[{crossing:true},clear],[{},()=>true]]){
+  const e=encounters(),p=local();
+  assert.ok(e.update([p],player,0,clear).greet);
+  Object.assign(p,{active:false},change);
+  assert.equal(e.update([p],player,.06,sight,false,true).near,null);
+ }
+});
+
 test('start on foot faces a reachable walker and avoids a blocked stretch',()=>{
  const p=local();
  const start=walkStart([p],player,x=>x>3);
