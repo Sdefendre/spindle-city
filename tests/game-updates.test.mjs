@@ -547,6 +547,18 @@ test('immutable misses preserve explicit no-store and cache-only fetches',async(
  assert.deepEqual(requests.map(([,mode])=>mode),['no-store','only-if-cached']);
 });
 
+test('a fresh voice retry bypasses a stored canonical recording',async()=>{
+ const file='assets/voices/00/returnHello.mp3';
+ const {assets,load,requests}=worker();
+ const saved={status:200,type:'basic',saved:true};
+ assets.set(scope+file,saved);
+ const response=await load(file,{cache:'no-store'});
+ assert.equal(response.status,200);
+ assert.notEqual(response,saved);
+ assert.deepEqual(requests,[[scope+file,'no-store']]);
+ assert.equal(assets.get(scope+file),saved);
+});
+
 test('packed opening hellos reuse HTTP then the versioned cache and honor active retries',async()=>{
  const {load,cache,assets,requests}=worker();
  const file='opening-00-ea6aec00518da87b/hello.mp3',url=scope+file;
