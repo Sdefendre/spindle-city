@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/Sdefendre/spindle-city/actions/workflows/ci.yml/badge.svg)](https://github.com/Sdefendre/spindle-city/actions/workflows/ci.yml)
 
-![Spindle City: driving down South Main Street in Fall River](docs/evidence/rewrite-from-scratch/after/desktop.png)
+![Spindle City: driving down South Main Street in Fall River](docs/evidence/rewrite-from-scratch/after/desktop-gpu-path.png)
 
 Spindle City is a static WebGL 2 game set on real OpenStreetMap streets in Fall River, New Bedford and Boston, Massachusetts. Walk the sidewalks, choose one of four EVs, drive the mapped roads, follow a GPS route, meet locals and watch the city go from daylight to streetlights. Any static file host can serve `dist/` directly. The Pages workflow also bundles the game modules to reduce startup requests.
 
@@ -134,7 +134,7 @@ Everything runs client-side. There is no backend, no account and no telemetry.
 
 `dist/` is both the source and the deployable site. `index.html` loads the classic scripts `cities.js`, `startup-shell.js` and `app.js`, then `entry3d.js` as a module.
 
-Only three things are needed before the first frame: the game code, the buildings around the spawn point and a low-resolution texture set. Characters, vehicles, the cockpit, the rest of the map and voice clips stream in afterwards. Simple stand-in models fill the gap.
+Only three things are needed before the first frame: the game code, the road network with the buildings around the spawn point, and a low-resolution texture set. Characters, vehicles, the cockpit, the rest of the map and voice clips stream in afterwards. Simple stand-in models fill the gap.
 
 | Module | Responsibility |
 | --- | --- |

@@ -26,8 +26,8 @@ node --test tests/*.mjs
 
 Pages uses a pinned esbuild package under `scripts/release/` to reduce requests on a cold visit.
 The release tool writes content-hashed game and worker bundles, then updates the staged
-HTML. Chat and speech weights stay outside the bundle. CI checks the compressed size and compares
-all decoded map data with the source. To preview the same packaging, run
+HTML. Chat and speech weights stay outside the bundle. CI checks the compressed size, and the unit
+tests compare decoded map data with the source. To preview the same packaging, run
 
 ```sh
 stage=$(mktemp -d)
