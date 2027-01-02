@@ -178,7 +178,7 @@ test('an explicit failure keeps its message and retry even on an older shell',()
  assert.ok(!shell.hidden.has('hidden'));
 });
 
-function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,reply,playerArchive,assetWrite,startupFiles,retiredCaches=[],unreadableCache}={}){
+function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,reply,playerArchive,assetWrite,writeGate,startupFiles,retiredCaches=[],unreadableCache}={}){
  const requests=[],modes=[],cache=new Map(),assets=new Map(),events={};
  const timers=new Map();
  const source=script('sw.js'),version=source.match(/VERSION='([^']+)'/)[1];
@@ -195,6 +195,7 @@ function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,re
    return {put:async(key,value)=>{
     const id=keyOf(key);
     if(entries===assets&&assetWrite)await assetWrite(id);
+    if(entries===cache&&writeGate)await writeGate(id);
     entries.delete(id);
     entries.set(id,value);
     if(name===shellName||name===assetName)activation.push(['store',id]);
@@ -812,6 +813,22 @@ test('an evicted startup file is revalidated instead of replayed from the HTTP c
  // Once a good copy is stored the URL is trusted again.
  await load(bundle);
  assert.equal(requests.length,1,'the stored copy is served without another fetch');
+});
+
+test('an eviction that races a pending cache write still wins',async()=>{
+ const bundle='game-ABCD2345.js';
+ let releaseWrite;
+ const gate=new Promise(resolve=>{releaseWrite=resolve});
+ // Hold the shell write open so the eviction arrives while it is in flight.
+ const {cache,message,dispatch}=worker({assetWrite:null,writeGate:()=>gate});
+ const pending=dispatch(bundle);
+ await pending.response;
+ // The eviction runs while the put is still pending.
+ const evicting=message({type:'FORGET_CACHED_URL',url:bundle});
+ releaseWrite();
+ await pending.complete();
+ await evicting;
+ assert.equal(cache.has(scope+bundle),false,'the late write must not restore the evicted copy');
 });
 
 test('a startup map cache miss leaves the normal immutable path available',async()=>{

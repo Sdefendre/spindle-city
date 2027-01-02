@@ -55,6 +55,8 @@ const PACKED_PLAYER=/^spindle-player-[a-f0-9]{16}\.glb\.gz$/;
 // Deleting its Cache Storage copy is not enough: a complete but broken 200 can
 // also sit in the HTTP cache, which force-cache would replay.
 const untrusted=new Set();
+// Pending shell writes, so an eviction can wait for and then undo a late put.
+const shellWrites=new Set();
 self.addEventListener('message',event=>{
  const {type,map,bundle}=event.data||{};
  if(type==='ACTIVATE_UPDATE')event.waitUntil(self.skipWaiting());
@@ -72,6 +74,9 @@ async function forgetCached(name){
  if(!GAME_BUNDLE.test(file)&&!COMPACT_MAP.test(file)&&!PACKED_HELLO.test(file)&&!PACKED_PLAYER.test(file))return;
  const url=new URL(name,SCOPE).href;
  untrusted.add(url);
+ // A write already in flight for this URL can land after the delete below and
+ // store the same bad response again, so settle those first and delete after.
+ if(shellWrites.size)await Promise.allSettled([...shellWrites]);
  await Promise.all([SHELL_CACHE,ASSET_CACHE].map(key=>caches.open(key)
   .then(cache=>cache.delete(url)).catch(()=>false)));
 }
@@ -87,6 +92,7 @@ async function cacheStartupFile(name){
 }
 
 async function putShell(key,response){try{const cache=await caches.open(SHELL_CACHE);await cache.put(key,response)}catch{}}
+
 function trimAssets(cache){
  // Slow response bodies can finish independently. Trim each completed
  // write against the latest keys, even when several writes finish together.
@@ -126,7 +132,11 @@ async function immutable(event,request){
  const response=await fetch(request,{cache});
  if(storable(response)){
   untrusted.delete(request.url);
-  event.waitUntil(putShell(request.url,response.clone()));
+  // Remember the write so an eviction that arrives first cannot be undone by
+  // this put storing the same bad response afterwards.
+  const write=putShell(request.url,response.clone()).finally(()=>shellWrites.delete(write));
+  shellWrites.add(write);
+  event.waitUntil(write);
  }
  return response;
 }
