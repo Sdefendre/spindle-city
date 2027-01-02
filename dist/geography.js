@@ -33,7 +33,13 @@ window.createGeography=(d=>{
  })).sort((a,b)=>Number(a.layer)-Number(b.layer));
  const buildings=prepare(d.buildings,true),areas=prepare(d.areas,true),water=prepare(d.water,true),streams=d.streams.map(openPath);
  let coast=d.coast.map(p=>p.slice());while(coast.length>1){let joined=false;outer:for(let i=0;i<coast.length;i++)for(let j=i+1;j<coast.length;j++){let a=coast[i],b=coast[j];const eq=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<1;if(eq(a.at(-1),b[0]))a=a.concat(b.slice(1));else if(eq(b.at(-1),a[0]))a=b.concat(a.slice(1));else if(eq(a.at(-1),b.at(-1)))a=a.concat(b.reverse().slice(1));else if(eq(a[0],b[0]))a=b.reverse().concat(a.slice(1));else continue;coast[i]=a;coast.splice(j,1);joined=true;break outer}if(!joined)break}
- const coastWater=coast.map(p=>{let a=p.slice();if(a[0][1]>a.at(-1)[1])a.reverse();a.push([-7000,a.at(-1)[1]],[-7000,a[0][1]]);const {path,box}=outline(a,true);return{p:a,coastPoints:p.length,path,box}});
+ // Fall River's water lies west of its shore. New Bedford's coastline runs
+ // from south of the map to east of it, with the sea to the south-east, so
+ // close that one around the outside of the map's south-east corner.
+ const coastWater=coast.map(p=>{let a=p.slice();
+  if(d.city==='new-bedford')a.push([12000,a.at(-1)[1]],[12000,16000],[a[0][0],16000]);
+  else{if(a[0][1]>a.at(-1)[1])a.reverse();a.push([-7000,a.at(-1)[1]],[-7000,a[0][1]])}
+  const {path,box}=outline(a,true);return{p:a,coastPoints:p.length,path,box}});
  const waterAll=[...water,...coastWater];const hit=document.createElement('canvas').getContext('2d');
  // Keep the original order for roads at equal distances. Prefix sums
  // give each cell a slice of one shared array, including empty cells.
