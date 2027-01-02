@@ -1,52 +1,47 @@
-import {Vector3,Euler,MathUtils} from './vendor/three.module.js';
-const {clamp}=MathUtils;
+// Photo mode: an orbit or free-flying camera, colour looks and PNG capture.
+// `camera` is {eye:[x,y,z], target:[x,y,z], fov}; `subject` is {at:[x,y,z], visible}.
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
-// Borrow the presentation camera, not the chase controller. Only the subject and
-// cockpit visibility change, even when detaching from the first-person view.
 export function createPhotoCamera(camera,subject,cockpit,invalidate=()=>{}){
- const saved={position:camera.position.clone(),rotation:camera.quaternion.clone(),fov:camera.fov,
-  subject:subject.visible,cockpit:cockpit.visible};
- const center=subject.getWorldPosition(new Vector3());center.y+=1.37;
- const angles=new Euler().setFromQuaternion(camera.quaternion,'YXZ');
- const offset=new Vector3();let orbit=true;
+ const saved={eye:[...camera.eye],target:[...camera.target],fov:camera.fov,subject:subject.visible,cockpit:cockpit.visible};
+ const center=[subject.at[0],subject.at[1]+1.37,subject.at[2]];
+ const eye=[...camera.eye];
+ // Yaw turns about Y, pitch tilts up; the camera looks down its local -Z.
+ let dx=camera.target[0]-eye[0],dy=camera.target[1]-eye[1],dz=camera.target[2]-eye[2];
+ let yaw=Math.atan2(-dx,-dz),pitch=Math.atan2(dy,Math.hypot(dx,dz)),orbit=true;
+ let radius=clamp(Math.hypot(eye[0]-center[0],eye[1]-center[1],eye[2]-center[2]),3,22);
  subject.visible=true;cockpit.visible=false;
+ // Rotate a camera-space offset into the world.
+ function turn(x,y,z){
+  const cp=Math.cos(pitch),sp=Math.sin(pitch),cy=Math.cos(yaw),sy=Math.sin(yaw);
+  const y1=y*cp-z*sp,z1=y*sp+z*cp;
+  return [x*cy+z1*sy,y1,-x*sy+z1*cy];
+ }
  function aim(){
   invalidate();
-  camera.quaternion.setFromEuler(angles);
-  if(orbit){
-   camera.position.copy(center).add(offset.set(0,0,radius).applyQuaternion(camera.quaternion));
-   camera.position.y=Math.max(.25,camera.position.y);
-  }
+  if(orbit){const o=turn(0,0,radius);eye[0]=center[0]+o[0];eye[1]=Math.max(.25,center[1]+o[1]);eye[2]=center[2]+o[2]}
+  const f=turn(0,0,-10);
+  camera.eye=[...eye];camera.target=[eye[0]+f[0],eye[1]+f[1],eye[2]+f[2]];
  }
- let radius=clamp(camera.position.distanceTo(center),3,22);
- function reframe(){
-  orbit=true;angles.x=-.16;angles.z=0;aim();
- }
+ function reframe(){orbit=true;pitch=-.16;aim()}
  if(!saved.subject||saved.cockpit){radius=6.5;reframe()}
  return {
   get orbit(){return orbit},
   toggle(){if(orbit){orbit=false;invalidate()}else reframe()},
-  look(dx,dy){
-   angles.y-=dx;
-   const limit=orbit?Math.asin(clamp((center.y-.25)/radius,0,1)):1.52;
-   angles.x=clamp(angles.x-dy,-1.52,limit);aim();
+  look(x,y){
+   yaw-=x;
+   const limit=orbit?Math.asin(clamp((center[1]-.25)/radius,0,1)):1.52;
+   pitch=clamp(pitch-y,-1.52,limit);aim();
   },
   fly(right,up,forward){
-   orbit=false;invalidate();
-   camera.position.add(offset.set(right,0,-forward).applyQuaternion(camera.quaternion));
-   camera.position.y=clamp(camera.position.y+up,.25,150);
+   orbit=false;
+   const o=turn(right,0,-forward);
+   eye[0]+=o[0];eye[2]+=o[2];eye[1]=clamp(eye[1]+o[1]+up,.25,150);aim();
   },
-  zoom(fov){camera.fov=clamp(fov,25,95);camera.updateProjectionMatrix();invalidate()},
-  restore(){
-   camera.position.copy(saved.position);camera.quaternion.copy(saved.rotation);camera.fov=saved.fov;
-   camera.updateProjectionMatrix();camera.updateMatrixWorld();
-   subject.visible=saved.subject;cockpit.visible=saved.cockpit;
-  },
+  zoom(fov){camera.fov=clamp(fov,25,95);invalidate()},
+  restore(){camera.eye=saved.eye;camera.target=saved.target;camera.fov=saved.fov;subject.visible=saved.subject;cockpit.visible=saved.cockpit}
  };
 }
-
-// The preview uses compositor filters. Safari versions without canvas.filter
-// use the corresponding sRGB transforms once, at shutter time only.
 export const looks=[
  {name:'Natural',css:'none'},
  {name:'Noir',css:'grayscale(1) contrast(1.18)',saturation:0,contrast:1.18},

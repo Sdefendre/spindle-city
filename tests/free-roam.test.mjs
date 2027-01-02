@@ -81,7 +81,7 @@ test('chat is opt-in and only shares the current resident and most recent pair w
  assert.ok(makeBrain().getStatus().canEnable);
 });
 test('the city starts without missions, objective overlays or wanted-level interruptions',()=>{
- for(const f of ['index.html','play3d.js','sw.js','extras.js']){
+ for(const f of ['index.html','engine/game.js','sw.js','engine/features.js']){
   const code=readFileSync(new URL('../dist/'+f,import.meta.url),'utf8');
   assert.doesNotMatch(code,/\b(?:missions|activities|wanted)\.js|missionHud|missionBanner|activityRecords|Street jobs/);
  }

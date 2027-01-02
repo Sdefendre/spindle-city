@@ -1,10 +1,12 @@
 import test from 'node:test';
 import {startLane,createFleet,junctionRoom} from '../dist/lanes.js';
-import {createSignals} from '../dist/signals.js';
+import {createSignals} from '../dist/engine/scenery.js';
 import {roadGraph} from '../dist/route-planner.js';
-import {addStreetDetail} from '../dist/street-detail.js';
-import {Scene,MeshStandardMaterial} from '../dist/vendor/three.module.js';
-import {finish} from '../dist/garage.js';
+import {createCityGen} from '../dist/engine/citygen.js';
+import {createGeo} from '../dist/engine/geo.js';
+import {makeCivilian} from '../dist/engine/fleet.js';
+import {createPedestrians} from '../dist/pedestrians.js';
+import {fakeRenderer} from './helpers/fake-renderer.mjs';
 import {createPlayerDriving} from '../dist/player-car.js';
 import {updateTraffic} from '../dist/traffic.js';
 import assert from 'node:assert/strict';
@@ -148,59 +150,42 @@ test('curb waits on red or approaching traffic, never stops mid-crossing',()=>{
  p.pos=74;assert.equal(curbWait(p,zones,[],11),false);
 });
 test('signal instances switch lenses and stay inside each tier budget',()=>{
- const scene=new Scene(),map={roads:[east,south]},player={x:0,y:0};
- const update=createSignals(scene,map);update(player,0,'mobile');
- const [posts,lamps]=scene.children;
- assert.equal(posts.count,12);assert.equal(lamps.count,9);assert.equal(scene.children.length,2);
- const initial=lamps.instanceColor.array.slice();update(player,11,'mobile');
- assert.notDeepEqual(lamps.instanceColor.array,initial);
- update({x:1000,y:1000},12,'high');assert.ok(scene.children.every(m=>!m.count));
+ const map={roads:[east,south]},player={x:0,y:0};
+ const signals=createSignals(fakeRenderer(),map,[]);
+ const [heads,lamps]=signals.update(player,0,'mobile');
+ assert.equal(heads.count,3);assert.equal(lamps.count,9);
+ const initial=lamps.items.slice();signals.update(player,11,'mobile');
+ assert.notDeepEqual(lamps.items,initial);
+ assert.ok(signals.update({x:1000,y:1000},12,'high').every(b=>!b.count));
 });
-test('crosswalk stripes persist in independently cullable tiles with stop bars',()=>{
- const roads=[0,1500].flatMap(dx=>[east,south].map(r=>({...r,name:'',p:r.p.map(([x,y])=>[x+dx,y])})));
- const scene=new Scene(),map={roads};
- addStreetDetail(scene,map);const [paint,distant]=scene.children;
- assert.equal(scene.children.length,2);
- for(const tile of [paint,distant]){
-  assert.equal(tile.geometry.type,'PlaneGeometry');assert.ok(tile.frustumCulled);tile.computeBoundingSphere();
- }
- assert.ok(!paint.boundingSphere.intersectsSphere(distant.boundingSphere));
- const before=paint.instanceMatrix.array.slice();
- // Four approaches, 13 stripes each, but only three incoming lanes.
- assert.equal(paint.count,4*13+3);
- const update=createSignals(scene,map);update({x:0,y:0},0,'high');update({x:1000,y:0},1,'mobile');
- assert.equal(paint.count,55);assert.deepEqual(paint.instanceMatrix.array,before);
+const crossing=(cx,cy,type,r=80)=>[[[cx-r,cy],[cx,cy],[cx+r,cy]],[[cx,cy-r],[cx,cy],[cx,cy+r]]].map((p,i)=>({id:cx+'-'+i,name:'',type,p,oneway:'no',bridge:'no',tunnel:'no',layer:'0'}));
+test('crosswalk stripes persist in independently cullable chunks with stop bars',()=>{
+ const gen=createCityGen(createGeo({width:3000,height:1000,roads:[...crossing(180,180,'tertiary'),...crossing(1980,180,'tertiary')],buildings:[]}),'fall-river');
+ gen.layout();
+ const tiles=[...gen.chunks.values()].filter(c=>c.marks.length);
+ assert.equal(tiles.length,2);
+ // Four approaches, each with a crosswalk and a stop bar.
+ for(const t of tiles){assert.equal(t.marks.length,4);assert.equal(t.marks.filter(m=>m.stop).length,4)}
+ const [a,b]=tiles.map(t=>gen.build(t));
+ assert.ok(a.ranges[9]>0&&b.ranges[9]>0);assert.ok(a.ground.box[3]<b.ground.box[0]);
 });
-test('stop signs follow the player even past the first 140 approaches in map order',()=>{
- const roads=[];
- for(let i=0;i<50;i++){
-  const x=i*50;
-  for(const points of [[[x-20,0],[x,0],[x+20,0]],[[x,-20],[x,0],[x,20]]]){
-   roads.push({...street('',points),width:18});
-  }
- }
- const scene=new Scene(),map={roads,blocked:()=>false};
- globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},strokeRect(){},fillText(){}})})};
- try{
-  const {updateStops}=addStreetDetail(scene,map),update=createSignals(scene,map,[],updateStops);
-  const signs=scene.children.find(m=>m.material.map);
-  update({x:1200,y:0},0,'mobile');assert.equal(signs.count,density.mobile.signs);
-  update({x:1200,y:0},0,'high');assert.ok(signs.count>density.mobile.signs);
-  for(const x of [2450,0]){
-   update({x,y:0},1,'mobile');assert.ok(signs.count>0);
-   assert.ok(Math.abs(signs.instanceMatrix.array[12]-x/1.5)<12);
-  }
- }finally{delete globalThis.document}
+test('stop signs exist at every minor junction, however late in map order',()=>{
+ const roads=Array.from({length:50},(_,i)=>crossing(100+i*100,200,'residential',40)).flat();
+ const gen=createCityGen(createGeo({width:5200,height:600,roads,buildings:[]}),'fall-river');
+ gen.layout();
+ const xs=[...gen.chunks.values()].flatMap(c=>(c.props.stop||[]).filter((_,i)=>i%4===0));
+ assert.ok(xs.length>140);
+ for(const x of [100,5000])assert.ok(xs.some(v=>Math.abs(v-x/1.5)<12));
 });
 test('streamed signal poles match their meshes and leave no invisible collisions',()=>{
- const scene=new Scene(),map={roads:[east,south],buildings:[],blocked:()=>false};
+ const map={roads:[east,south],buildings:[],blocked:()=>false};
  const tree={x:300,z:300,radius:.3},props=[tree];
- const {world}=createPlayerDriving(map,{propColliders:props}),update=createSignals(scene,map,props);
- update({x:0,y:0},0,'mobile');assert.equal(props.length,4);
- const {x,z}=props[1],matrix=scene.children[0].instanceMatrix.array;
- assert.ok(Math.hypot(x-matrix[12],z-matrix[14])<1e-5);
+ const {world}=createPlayerDriving(map,{propColliders:props}),signals=createSignals(fakeRenderer(),map,props);
+ const [,,mast]=signals.update({x:0,y:0},0,'mobile');assert.equal(props.length,4);
+ const {x,z}=props[1],[mx,,mz]=mast.items[0];
+ assert.ok(Math.hypot(x-mx,z-mz)<1e-5);
  assert.equal(world.hits(x,z,0),'signal pole');
- update({x:1000,y:1000},1,'mobile');assert.deepEqual(props,[tree]);assert.equal(world.hits(x,z,0),null);
+ signals.update({x:1000,y:1000},1,'mobile');assert.deepEqual(props,[tree]);assert.equal(world.hits(x,z,0),null);
 });
 test('switching presets trims only ambient cars, never the entered car',()=>{
  const map={roads:Array.from({length:20},(_,i)=>street('Loop',[[-420,i*18],[420,i*18]])),blocked:()=>false};
@@ -229,17 +214,16 @@ test('swapping cars recycles distant wrecks, restores their finish and bounds th
  const player={x:0,y:0},starter={parked:true,x:500,y:0},cars=[starter];let seed=50,made=0;
  const fleet=createFleet(map,cars,()=>{
   made++;
-  return {spec:{},root:{userData:{paint:new MeshStandardMaterial(),tail:new MeshStandardMaterial({emissive:0xff0000})}}};
- },()=>((seed=seed*16807%2147483647)/2147483647),finish);
+  return makeCivilian(made);
+ },()=>((seed=seed*16807%2147483647)/2147483647));
  fleet(player,'mobile',0);
  const [v,w]=cars.slice(1);
  Object.assign(v,{parked:true,x:500});Object.assign(w,{parked:true,x:10,health:0,destroyed:true,paint:2,damageTotal:125});
- w.y=0;finish(w);assert.equal(w.root.userData.tail.emissive.getHex(),0);
+ w.y=0;
  fleet(player,'mobile',.7,v);assert.ok(cars.includes(v)&&cars.includes(w));
  w.x=500;fleet(player,'mobile',.7,v);
  assert.ok(!cars.includes(w)&&cars.includes(starter)&&cars.includes(v));assert.equal(w.root.visible,false);
  assert.deepEqual([w.health,w.destroyed,w.paint,w.damageTotal],[100,false,0,0]);
- assert.equal(w.root.userData.paint.color.getHex(),0xffffff);assert.equal(w.root.userData.tail.emissive.getHex(),0xff0000);
  for(let i=0;i<10;i++){
   const c=cars.find(c=>!c.parked);Object.assign(c,{parked:true,x:10,y:0});fleet(player,'mobile',.7,v);
   if(!i)assert.ok(cars.includes(w)&&w.root.visible);
@@ -247,21 +231,16 @@ test('swapping cars recycles distant wrecks, restores their finish and bounds th
  assert.ok(made<=density.mobile.cars+4);
 });
 test('dropping quality keeps the nearest walkers, not the earliest spawns',async()=>{
- // The procedural character builds its cloth textures on import.
- globalThis.document={createElement:()=>({getContext:()=>({fillRect(){}})})};
- try{
-  const {createPedestrians}=await import('../dist/pedestrians.js');
   const roads=Array.from({length:24},(_,i)=>({...street('Loop',[[0,i*20],[800,i*20]]),
    bridge:'no',box:{x:0,y:i*20,r:800,b:i*20}}));
   const map={roads,driving:roads,W:800,H:500,blocked:()=>false,routePoint:(r,pos)=>({x:pos,y:r.box.y,angle:0})};
-  let seed=77;const crowd=createPedestrians(new Scene(),map,()=>((seed=seed*16807%2147483647)/2147483647));
+  let seed=77;const crowd=createPedestrians(null,map,()=>((seed=seed*16807%2147483647)/2147483647));
   const p={x:400,y:200};crowd.update(0,0,p);
   const actors=crowd.pedestrians;assert.equal(actors.length,24);
   actors.forEach((a,i)=>{a.x=p.x+24-i;a.y=p.y});
   const close=actors.slice(-10);crowd.update(0,0,p,[],null,0,'mobile');
   assert.equal(actors.length,10);assert.ok(close.every(a=>actors.includes(a)));
   crowd.update(0,0,p);assert.equal(actors.length,24);
- }finally{delete globalThis.document}
 });
 test('preset budgets scale independently of input device',()=>{
  for(const key of ['cars','people','heads','signs'])assert.ok(density.mobile[key]<density.balanced[key]&&density.balanced[key]<density.high[key]);

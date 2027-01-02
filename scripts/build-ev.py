@@ -120,5 +120,5 @@ for group,(verts,faces) in groups.items():
     for poly in mesh.polygons: poly.use_smooth=True
     mesh.set_sharp_from_angle(angle=.68)
     print(group,len(mesh.polygons),[round(v,3) for v in obj.dimensions],flush=True)
-bpy.ops.export_scene.gltf(filepath=str(Path('dist/assets/models/ev',model+'.glb').resolve()),
+bpy.ops.export_scene.gltf(filepath=str(Path('sources/models/ev',model+'.glb').resolve()),
     export_format='GLB',export_materials='NONE',export_animations=False,export_yup=True)

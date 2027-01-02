@@ -6,9 +6,9 @@
 
 [![CI](https://github.com/Sdefendre/spindle-city/actions/workflows/ci.yml/badge.svg)](https://github.com/Sdefendre/spindle-city/actions/workflows/ci.yml)
 
-![Spindle City at night: a brick street lit by streetlights, HUD hidden](docs/evidence/night-lights/after/desktop.png)
+![Spindle City: driving down South Main Street in Fall River](docs/evidence/rewrite-from-scratch/after/desktop-gpu-path.png)
 
-Spindle City is a static Three.js game set on real OpenStreetMap streets in Fall River, New Bedford and Boston, Massachusetts. Walk the sidewalks, choose one of four EVs, drive the mapped roads, follow a GPS route, meet locals and watch the city go from daylight to streetlights. Any static file host can serve `dist/` directly. The Pages workflow also bundles the initial game modules to reduce startup requests.
+Spindle City is a static WebGL 2 game set on real OpenStreetMap streets in Fall River, New Bedford and Boston, Massachusetts. Walk the sidewalks, choose one of four EVs, drive the mapped roads, follow a GPS route, meet locals and watch the city go from daylight to streetlights. Any static file host can serve `dist/` directly. The Pages workflow also bundles the game modules to reduce startup requests.
 
 Fall River is **Spindle City**, New Bedford is **Harbor City** and Boston is **Hub City**. Each destination has its own map, residents and discoveries.
 
@@ -31,7 +31,7 @@ This is a playable prototype, not a finished game. What is missing is listed in 
 - Signal timing is procedural, not live municipal data. Ambient traffic uses directed lanes and yields at junctions. Auto drive previews distance and estimated time, shows upcoming turns and slows before bends. For landmarks off the road network it shows the remaining distance from a nearby road stop. It follows a road graph but does not model signal phases or turn restrictions.
 - Vehicle damage lasts for the current session. Repairs are free. Discovery and clock saves are local to each city.
 - Buildings are exterior-only; there are no interiors.
-- Performance varies by device. See the [experiment log](docs/evidence/free-roam/program.md) to run the Boston comparison.
+- Performance varies by device. See the [engine rewrite notes](docs/evidence/rewrite-from-scratch/README.md) for measurements and known differences from the earlier Three.js version.
 - The controller mapping has unit tests but has not been checked against physical hardware in this repo.
 
 ## Features
@@ -43,16 +43,16 @@ This is a playable prototype, not a finished game. What is missing is listed in 
 | Driving | Enter and exit the car, fixed-step bicycle model with swept-box collision, 27 m/s on highways and 18 m/s elsewhere, hard brake, reverse, boost with a recharge meter. |
 | Car feel | Speed-linked chase camera and FOV, body roll and pitch, brake and reverse lights, impact shake, all disabled under `prefers-reduced-motion`. |
 | Traffic | Cars turn, queue at signals, stop for walkers and honk when blocked. Walkers wait at curbs and run from speeding vehicles. |
-| Pedestrians | Sidewalk crowds with recycling around the player, plus cannon-es knock-down physics and up to seven nearby animated models from tevy and MakeHuman. |
+| Pedestrians | Sidewalk crowds with recycling around the player, simple knock-down motion and up to seven nearby animated models from tevy and MakeHuman. |
 | Navigation | Minimap, full driving display, seven landmarks per city, discovery progress saved locally, highway access buttons, auto drive over a directed road graph. |
 | Conversations | Locals greet you on approach. Type a question or pick a topic immediately. Open-ended generation is optional. |
 | Weather | Clear, overcast, evening rain and morning fog follow the game clock. Fully wet roads reduce braking force by 20%, including reverse-key braking. Leave extra stopping distance until the road dries. Force a front with `?weather=clear`, `overcast`, `rain` or `fog`. |
-| Time of day | A 20-minute game day, `N` skips three hours, night streetlights run as a deferred screen-space pass (`?lights=off` to compare). |
+| Time of day | A 20-minute game day, `N` skips three hours, `?hour=21` starts at a chosen time, and streetlights light the ground and walls (`?lights=off` to compare). |
 | Input | Keyboard, touch (stick, pedals, gear, boost, run, interact) and W3C standard gamepads. |
-| Presentation | Quality presets (auto / high / balanced / mobile), contact AO, optics pass, filmic tonemapping, `C` for a HUD-free cinematic view. |
+| Presentation | Quality presets (auto / high / balanced / mobile), sun shadows, filmic tonemapping, a light vignette and night bloom, `C` for a HUD-free cinematic view. |
 | Install | Web manifest and service worker for an installable Home Screen app. The shell and a limited set of assets are cached. Full offline play is unavailable. |
 
-More screenshots and clips live in [`docs/evidence/`](docs/evidence/).
+More screenshots and clips live in [`docs/evidence/`](docs/evidence/). Folders other than `rewrite-from-scratch` show the earlier Three.js version.
 
 ## Controls
 
@@ -76,10 +76,10 @@ More screenshots and clips live in [`docs/evidence/`](docs/evidence/).
 | `N` | skip three hours | same |
 | `C` | hide or show the HUD (cinematic) | same |
 | `Esc` | close a panel, otherwise pause and open Settings | same |
-| `F3` | measured FPS, frame time and active graphics tier (`?perf` at launch) | same |
+| `F3` | measured FPS, frame time, active graphics tier and draw calls (`?perf` at launch) | same |
 | Drag / wheel | look around / zoom the chase camera | same |
 
-Pause to change graphics, camera, speed units, reduced motion, HUD contrast and directional sound captions. Open Controls & audio (H) from Settings or while playing for the master, music and effects levels, station and current key bindings. Keyboard controls below the display settings can be reassigned; selecting a key in use swaps the two. Preferences stay on this device. Auto starts at High on desktop and Mobile on coarse pointers, then reduces the world budget or resolution under sustained load. Auto waits three active seconds after startup or a change, then requires six seconds of pressure credit. It compares erratic delivery with focused pause/map timing, protects steady 30 Hz unless idle was faster, and backs off after repeated drops. Desktop Auto keeps the same shader paths: at Mobile density it reduces shadows to 1024 px and skips bloom, ambient occlusion, screen-space lamps and optics, but retains HDR output unless disabled. Fixed presets disable adaptation. Fixed Mobile and touch Auto render directly without post-processing. This skips screen-space lamp pools and the anti-aliasing (AA) pass, so lamps still glow but street lighting is flatter and edges can look jagged. Desktop browsers can retain native canvas AA on the direct path.
+Pause to change graphics, camera, speed units, reduced motion, HUD contrast and directional sound captions. Open Controls & audio (H) from Settings or while playing for the master, music and effects levels, station and current key bindings. Keyboard controls below the display settings can be reassigned; selecting a key in use swaps the two. Preferences stay on this device. Auto starts at High on desktop and Mobile on coarse pointers. When frames are far too slow it lowers the render resolution within about half a second and raises it again gradually. Under longer pressure it also steps down the quality tier. Fixed presets, or `?fixedres`, disable adaptation. Fixed Mobile and touch Auto render directly without post-processing.
 
 ### Touch
 
@@ -118,9 +118,10 @@ Any stick or trigger input cancels auto drive. After a connect, reconnect, overl
 
 | Layer | What is used |
 | --- | --- |
-| Renderer | Three.js r180, vendored in `dist/vendor/` (MIT), with GLTFLoader, HDRLoader and RGBELoader |
+| Renderer | Custom WebGL 2 renderer in `dist/engine/`, with [earcut](dist/vendor/earcut.js) for triangulation |
+| Asset baking | Offline only: three.js r180, meshoptimizer and sharp in `scripts/bake/` |
 | Local speech and chat | Kokoro-82M, kokoro-js 1.2.1 + ONNX Runtime, SmolLM2-135M-Instruct and wllama 4.1.0. See [notices](CREDITS.md#optional-on-device-conversations). |
-| Physics | cannon-es, vendored in `dist/vendor/` (MIT), for pedestrian knock-downs |
+| Physics | The project's own driving model and knock-down motion |
 | Map data | OpenStreetMap and OpenCities, prepared offline as local ODbL map assets |
 | App code | Plain ES modules and Canvas 2D. Pages uses esbuild 0.28.2 at publication time only. |
 | Audio | WebAudio synthesis for the car and road, plus licensed clips on the deployed site |
@@ -131,46 +132,44 @@ Everything runs client-side. There is no backend, no account and no telemetry.
 
 ## Architecture
 
-`dist/` is both the source and the deployable site. `index.html` loads three classic scripts (`cities.js`, `geography.js`, `app.js`), then `entry3d.js` as a module; that boots the city and imports the rest.
+`dist/` is both the source and the deployable site. `index.html` loads the classic scripts `cities.js`, `startup-shell.js` and `app.js`, then `entry3d.js` as a module.
+
+Only three things are needed before the first frame: the game code, the road network with the buildings around the spawn point, and a low-resolution texture set. Characters, vehicles, the cockpit, the rest of the map and voice clips stream in afterwards. Simple stand-in models fill the gap.
 
 | Module | Responsibility |
 | --- | --- |
-| `entry3d.js` | Boot: loads the selected city's map script, builds `Geo`, imports the game. |
+| `entry3d.js` | Boot: fetches the map and textures together, creates the renderer and reports failures. |
 | `cities.js` | Per-city config: map asset, spawn, landmarks, highway access, branding. |
+| `load-map.js`, `startup-shell.js` | Map fallback and the Retry button for stalled or failed loads. |
+| `engine/game.js` | Main loop and glue: movement, car enter/exit, HUD, map, pause. |
+| `engine/controls.js` | Keyboard, touch, mouse look and gamepad menus. |
+| `engine/renderer.js`, `engine/shaders.js`, `engine/gl.js` | WebGL 2 forward renderer with instancing, a cached sun shadow map and a light post pass. |
+| `engine/citymap.js`, `engine/mapcodec.js`, `engine/geo.js` | Binary map format, loading, and spatial queries such as `blocked()` and `nearestRoad()`. |
+| `engine/citygen.js`, `engine/buildings.js` | Turn map data into chunked geometry. |
+| `engine/world.js`, `engine/worldhost.js`, `engine/world-worker.js` | Build chunks in a worker, nearest first. |
+| `engine/assets.js`, `engine/pack.js`, `engine/manifest.js` | Load pre-baked assets through a small background queue. |
+| `engine/actors.js`, `engine/crowd.js` | Animated characters, the nearby crowd, umbrellas and knock-downs. |
+| `engine/fleet.js`, `engine/cockpit.js` | Vehicles, the driver's seat, instruments and mirrors. |
+| `engine/camera.js` | Chase and walking cameras, body roll, impact shake. |
+| `engine/atmosphere.js`, `engine/scenery.js` | Clock, lighting, weather, signs and traffic signals. |
+| `engine/features.js` | GPS, waypoints, the repair garage and the EV picker. |
+| `engine/quality.js` | Per-tier budgets and fast resolution scaling. |
 | `passport.js` | Destination picker, city stamps and per-city discovery records. |
-| `opencities.js` | Renders the imported building sections, tiled façades and Boston landmarks in the city's existing geometry batches. |
-| `geography.js` | `Geo`: parses map data, road and landmark lookup, `blocked()` polygon tests. |
-| `play3d.js` | Main loop and glue: input, camera, character, car enter/exit, HUD, map, pause. |
-| `city3d.js` | Builds the 3D city (terrain, roads, buildings, water, lamps, sky); re-exports Three. |
-| `architecture.js` | Façade batches (brick, stone, clapboard, glass) and named landmark buildings. |
-| `street-detail.js` | Instanced curbs, benches, bins, hydrants, drains and crosswalks, with colliders. |
-| `fall-river-landmarks.js` | Reference-inspired Braga Bridge geometry anchored to the mapped roads. |
-| `character.js` | Procedural articulated character rig, also used for light pedestrians. |
-| `character-model.js` | Replaces the player rig with the detailed GLB once it decodes. |
-| `npc-model.js` | Animated pedestrian pool with distance-based reassignment. |
-| `traffic-models.js` | Eight locally hosted civilian vehicles with shared geometry and individual finishes. |
 | `pedestrians.js` | Sidewalk crowd routing, recycling and visibility. |
-| `pedestrian-physics.js` | cannon-es ragdoll-style knock-down physics for pedestrians. |
-| `vehicles.js`, `ev-selector.js` | Player EV loading, wheel animation, runtime materials and selection. |
-| `cockpit.js`, `cockpit-*.js` | Driver camera, cabin, wheel, mirrors and instruments. |
-| `preferences.js` | Sound and graphics preferences, including migration from earlier saves. |
+| `preferences.js`, `settings*.js` | Saved preferences and the settings panel. |
 | `driving-view.js` | Canvas minimap and driving display with roads, actors and the active route. |
 | `route-planner.js` | Directed road graph and route search that honours OSM `oneway` tags. |
 | `driving.js` | Fixed-step bicycle model and swept-box collision, in metres. |
 | `player-car.js` | Adapter between `driving.js` and map units; builds the per-city collision world. |
-| `drive-feel.js` | Chase camera, FOV, body roll, brake lights and impact shake. |
-| `traffic.js`, `lanes.js`, `traffic-core.js`, `signals.js` | Directed lane following, signals, crossings and yielding. Ambient budgets (cars / walkers / signal heads): high 45 / 24 / 40, balanced 28 / 16 / 24, mobile 16 / 10 / 12. Auto selects mobile on coarse pointers and high otherwise. Parked and police vehicles are separate. |
-| `presentation.js` | Post pass: MSAA, contact AO, optics, tonemapping, vignette and the night lamp pass. |
-| `extras.js` | Day/night cycle, GPS ribbon, map pins and the time skip. |
+| `traffic.js`, `lanes.js`, `traffic-core.js` | Directed lane following, signals, crossings and yielding. Ambient budgets (cars / walkers / signal heads): high 45 / 24 / 40, balanced 28 / 16 / 24, mobile 16 / 10 / 12. Auto selects mobile on coarse pointers and high otherwise. |
 | `encounters.js`, `conversation*.js`, `npc-voice.js`, `npc-brain.js` | Proximity, dialogue, speech and optional local inference. |
 | `audio.js` | WebAudio synthesis and licensed clips, one context, bounded voices. |
 | `gamepad.js` | DOM-free W3C standard gamepad state machine, covered by the unit tests. |
-| `game.js` | Legacy 2D map prototype. Not loaded by `index.html`. |
 | `app.js` | Checks for updates, applies them at the title screen and pauses the game in the background. |
 | `sw.js` | Service worker shell and asset cache. Bump `VERSION` when shipped files change. |
 | `style.css` | HUD, overlays, responsive and touch layout. |
 
-Two conventions matter when contributing. Large, dense modules (`play3d.js` in particular) are shared by parallel work, so new features go in new modules and hook in through the context object at the bottom of `play3d.js`, the way `extras.js` does. And `dist/` is shipped as-is, so the service worker version must be bumped whenever a cached file changes.
+Put new features in their own module under `dist/engine/` and call them from `engine/game.js`. `dist/` is shipped as-is, so the service worker version must be bumped whenever a cached file changes.
 
 ### Game updates
 
@@ -200,19 +199,29 @@ npx serve dist
 python3 -m http.server 8000 -d dist
 ```
 
-Then open the printed URL (for example <http://localhost:3000> or <http://localhost:8000>). Append `?lights=off` to disable the night streetlight pass when comparing performance.
+Then open the printed URL (for example <http://localhost:3000> or <http://localhost:8000>). Append `?lights=off` to disable night street lighting when comparing performance.
+
+### Rebuild baked assets
+
+The game loads pre-baked files from `dist/assets/pack/`. They are checked in, so playing and testing need no build. Rebuild them after changing a map, a model in `sources/` or a generator in `scripts/bake/`:
+
+```sh
+npm ci --prefix scripts/bake
+node scripts/bake/bake.mjs            # everything
+node scripts/bake/bake.mjs maps       # or one of maps, textures, authored, vehicles, characters
+```
+
+Maps are stored losslessly in tenths of a map unit and split in two: buildings near the spawn point load first and the rest follow. The original map scripts stay in `dist/assets/` as a fallback.
 
 ### Regenerate the Boston map
 
-The game ships with the generated [Boston map](dist/assets/boston-map.js). At publication,
-the [map packer](scripts/release/compact-map.mjs) converts paths for all three cities to signed
-coordinate differences in tenths of a map unit. The browser reconstructs the same points in
-order before building the city. The original scripts serve local development and older Pages links.
+The game ships with the generated [Boston map](dist/assets/boston-map.js).
 
 To rebuild the source map, use Python 3.9+, Shapely 2 with GEOS 3.10+ and curl. Run these commands from the project root in a Python environment with Shapely installed.
 
 ```sh
 python3 scripts/prepare-opencities.py --fetch
+node scripts/bake/bake.mjs maps
 node --test tests/passport.test.mjs tests/boston-routes.test.mjs tests/free-roam.test.mjs tests/conversation.test.mjs
 ```
 
@@ -224,7 +233,7 @@ The importer pins the OpenCities revision and fetches current street geometry fr
 node --test tests/*.mjs
 ```
 
-Run the suite with Node.js 22. It uses Node’s built-in test runner without an install step. Coverage includes driving and collisions, traffic, pedestrians, controller input, encounters, conversations and speech, audio and radio, weather and the sky, photo mode, and settings.
+Run the suite with Node.js 22. It uses Node’s built-in test runner without an install step. Coverage includes driving and collisions, traffic, pedestrians, controller input, encounters, conversations and speech, audio and radio, weather and the sky, photo mode, settings, baked assets and world streaming.
 
 [CI](.github/workflows/ci.yml) syntax-checks the shipped modules and test files before running the unit suite on pull requests and pushes to `main`.
 
@@ -242,13 +251,13 @@ Full details, including per-file sources, are in [CREDITS.md](CREDITS.md), `dist
 | --- | --- | --- |
 | Map geometry, roads, buildings, water, parks | © OpenStreetMap contributors | ODbL 1.0 |
 | Boston scene and elevation | [OpenCities and its data contributors](CREDITS.md#map-data) | ODbL 1.0 |
-| Brick, asphalt, concrete and sidewalk textures; sunset HDR | Poly Haven | CC0 |
+| Brick, asphalt, concrete and sidewalk textures | Poly Haven | CC0 |
 | EV exterior models | [Sketchfab community artists](dist/assets/models/ev/CREDITS.txt) | CC BY 4.0 |
-| Cockpit | Original Three.js geometry | MIT |
+| Cockpit | Original geometry | MIT |
 | Player and pedestrian characters | MakeHuman-derived assets, exported with Ara 3D Gen | CC0 |
 | Character animation | CMU Graphics Lab Motion Capture Database | Free to use with acknowledgement |
-| Three.js r180, GLTFLoader, HDRLoader, RGBELoader | three.js authors | MIT |
-| cannon-es | cannon-es contributors | MIT |
+| earcut | Mapbox | ISC |
+| Three.js r180 (asset baking only) | three.js authors | MIT |
 | Audio clips on the deployed site | see the deployed `assets/audio/sources.json` | CC0 and CC BY 3.0 |
 
 Map data © OpenStreetMap contributors, available under the [Open Database License](https://www.openstreetmap.org/copyright). The attribution also stays visible in the game itself.
@@ -287,15 +296,13 @@ uv venv --python 3.11 ~/.local/share/spindle-bpy
 uv pip install --python ~/.local/share/spindle-bpy/bin/python bpy==4.5.18 numpy==1.26.4
 ~/.local/share/spindle-bpy/bin/python scripts/bake-storefronts.py
 ~/.local/share/spindle-bpy/bin/python scripts/bake-canopy.py
-cwebp -lossless -exact -m 6 -metadata all dist/assets/materials/maple.png -o dist/assets/materials/maple.webp
 for model in y three x truck; do
   ~/.local/share/spindle-bpy/bin/python scripts/build-ev.py outputs/ev-originals "$model"
 done
 ```
 
-The first two scripts use Cycles for storefront and foliage textures. The
-`cwebp` encoder from libwebp updates the canopy texture the game loads.
+The first two scripts use Cycles for storefront and foliage textures.
 For vehicles, supply the credited source GLBs named by their Sketchfab UID in
 the originals folder. The converter exports scaled, simplified meshes to
-`dist/assets/models/ev/`. You can drive while the selected exterior streams in. The loaded mesh replaces a temporary body without moving the car.
+`sources/models/ev/`. Run `node scripts/bake/bake.mjs` afterwards. You can drive while the selected exterior streams in. The loaded mesh replaces a temporary body without moving the car.
 See [vehicle sources and changes](dist/assets/models/ev/CREDITS.txt).

@@ -7,8 +7,7 @@ let opening;
 const OPENING_GRACE_MS=650;
 export const openingResidents={boston:0,'fall-river':1,'new-bedford':2};
 const packedHellos=typeof __SPINDLE_PACKED_HELLOS__==='undefined'?{}:__SPINDLE_PACKED_HELLOS__;
-export function warmOpening(city){
- const id=openingResidents[city];
+export function warmOpening(city,id=openingResidents[city]){
  if(Number.isInteger(id)){
   const place=city.replace('-','');
   const keys=['hello','greeting','neighborhood',place,'drive','name-'+place,'food','mood','hobby','joke','bye','thanks','unsure'];
@@ -227,7 +226,9 @@ export function makeVoice(engine){
   if(failed)return 'AI voice unavailable';
   return reply?'Voicing reply…':'';
  }
- return {speak,stop,prepareHello,prepareReply,enable,status,destroy(){stop();reset()},get speaking(){return !!playing},
+ // warm() fetches the opening lines after the first frame, for the resident
+ // the player will actually meet when that is known.
+ return {warm(city,id){if(first)return;warmOpening(city,id);first=opening;opening=undefined},speak,stop,prepareHello,prepareReply,enable,status,destroy(){stop();reset()},get speaking(){return !!playing},
   get muted(){return engine.muted||!engine.mix.master},
   get canEnableSpeech(){return !worker&&!this.muted},
   get readyForChat(){return !loading||this.muted},

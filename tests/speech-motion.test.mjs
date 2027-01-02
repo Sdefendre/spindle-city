@@ -1,10 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import * as T from '../dist/vendor/three.module.js';
-import {NPC_VARIANTS} from '../dist/npc-model.js';
-import {createFace,mouthOpening} from '../dist/speech-motion.js';
-import {warmCharacters,loadCharacter,playerAsset,walkerAsset} from '../dist/character-assets.js';
+import {mouthOpening} from '../dist/speech-motion.js';
+import {pack} from './helpers/maps.mjs';
 
 test('mouth follows the playing line, including pauses, at both voice rates',()=>{
  for(const sampleRate of [24000,48000]){
@@ -19,59 +16,21 @@ test('mouth follows the playing line, including pauses, at both voice rates',()=
  }
 });
 
-// Read the exact shipped skin buffers. An asset replacement must preserve the
-// lip landmarks or update the motion profile along with the new mesh.
-function skinFromGLB(variant){
- const file=readFileSync(new URL(NPC_VARIANTS[variant].src));
- const end=20+file.readUInt32LE(12);
- const glb=JSON.parse(file.toString('utf8',20,end));
- const prim=glb.meshes.flatMap(m=>m.primitives).find(p=>glb.materials[p.material].name==='Skin');
- const array=(key,n,Type)=>{
-  const a=glb.accessors[key],view=glb.bufferViews[a.bufferView];
-  return new Type(file.buffer,file.byteOffset+end+8+(view.byteOffset||0)+(a.byteOffset||0),a.count*n);
- };
- const geometry=new T.BufferGeometry();
- geometry.setAttribute('position',new T.BufferAttribute(array(prim.attributes.POSITION,3,Float32Array),3));
- geometry.setIndex(new T.BufferAttribute(array(prim.indices,1,glb.accessors[prim.indices].componentType===5123?Uint16Array:Uint32Array),1));
- return new T.SkinnedMesh(geometry,new T.MeshStandardMaterial({name:'Skin'}));
-}
-
+// Lip weights live in the fourth normal byte of each baked vertex.
 for(const variant of ['womanCasual','manWorkwear','manJacket']){
- test(variant+' lips separate and return to neutral without changing the shared mesh',()=>{
-  const mesh=skinFromGLB(variant),source=mesh.geometry;
-  const animate=createFace(mesh,variant);
-  assert.notEqual(mesh.geometry,source);
-  assert.equal(source.morphAttributes.position,undefined);
-  const delta=mesh.geometry.morphAttributes.position[0],positions=source.attributes.position;
-  const [top,bottom]=variant==='womanCasual'?[1960,953]:[934,931];
-  assert.ok(delta.getY(top)>0);
-  assert.ok(delta.getY(bottom)<-.009);
-  assert.ok(positions.getY(top)+delta.getY(top)>positions.getY(bottom)+delta.getY(bottom));
-  for(let i=0;i<delta.count;i++){
-   if(!delta.getY(i))continue;
-   assert.ok(Math.abs(positions.getX(i))<.053);
-   assert.ok(Math.abs(positions.getY(i)-positions.getY(top))<.074);
-   assert.ok(Math.abs(delta.getY(i))<.014);
+ test(variant+' lips separate without moving the rest of the body',()=>{
+  const m=pack('char-'+variant),vb=m.views.vb,n=vb.byteLength/24;
+  const dv=new DataView(vb.buffer,vb.byteOffset,vb.byteLength);
+  const at=(i,k)=>m.box[k]+dv.getUint16(i*24+k*2,true)/65535*(m.box[k+3]-m.box[k]);
+  assert.ok(m.drop>0&&m.drop<.014);
+  let moved=0,peak=0;
+  for(let i=0;i<n;i++){
+   const w=dv.getInt8(i*24+11)/127;
+   if(!w)continue;
+   moved++;peak=Math.max(peak,w);
+   assert.ok(Math.abs(at(i,0))<.06);
+   assert.ok(Math.abs(at(i,1)-m.head[1])<.25);
   }
-  for(const level of [.6,1,0]){
-   animate(level);
-   assert.equal(mesh.morphTargetInfluences[0],level);
-  }
+  assert.ok(moved>10&&peak*m.drop>.008);
  });
 }
-
-test('character warmup shares one transfer per actor and retries a failed download normally',async t=>{
- const seen=[];
- t.mock.method(globalThis,'fetch',async url=>{
-  seen.push(url);
-  return {ok:url.endsWith('npc_woman_casual.glb.gz'),arrayBuffer:async()=>{
-   const data=readFileSync(new URL(url));
-   return data.buffer.slice(data.byteOffset,data.byteOffset+data.length);
-  }};
- });
- warmCharacters();warmCharacters();
- const loader={parseAsync:async data=>new TextDecoder().decode(new Uint8Array(data,0,4)),loadAsync:async src=>'retry '+src};
- assert.equal(await loadCharacter(loader,NPC_VARIANTS.womanCasual.src),'glTF');
- assert.equal(await loadCharacter(loader,playerAsset),'retry '+playerAsset);
- assert.equal(seen.length,2);
-});

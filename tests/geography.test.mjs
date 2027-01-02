@@ -1,40 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {runInNewContext} from 'node:vm';
-import {makeHeadlights} from '../dist/headlight-bounce.js';
+import {createGeo} from '../dist/engine/geo.js';
 
-const source=readFileSync(new URL('../dist/geography.js',import.meta.url),'utf8');
 const rect=(x,y,r,b)=>({p:[[x,y],[r,y],[r,b],[x,b]]});
 const road=(p,kind)=>({p,type:'service',tunnel:'no',bridge:'no',[kind]:'yes'});
 
-// Run the actual classic script. Only the canvas is a stand-in, using simple
-// polygons and counting how often the exact containment test is requested.
+// Counts how often the exact containment test is requested.
 function geography(data){
  let calls=0;
- class Path2D{
-  points=[];
-  closed=false;
-  moveTo(x,y){this.points.push([x,y])}
-  lineTo(x,y){this.points.push([x,y])}
-  closePath(){this.closed=true}
- }
- const ctx={
-  fill(){},stroke(){},fillRect(){},setLineDash(){},scale(){},
-  isPointInPath({points},x,y){
-   calls++;
-   let inside=false;
-   for(let i=0,j=points.length-1;i<points.length;j=i++){
-    const [ax,ay]=points[i],[bx,by]=points[j];
-    if((ay>y)!==(by>y)&&x<ax+(bx-ax)*(y-ay)/(by-ay))inside=!inside;
-   }
-   return inside;
-  },
- };
- const window={CITY_DATA:{width:256,height:256,roads:[],buildings:[],coast:[],water:[],areas:[],streams:[],...data}};
- const document={createElement:()=>({getContext:()=>ctx})};
- runInNewContext(source,{window,document,Path2D});
- return {geo:window.Geo,calls:()=>calls};
+ const geo=createGeo({width:256,height:256,roads:[],buildings:[],coast:[],water:[],areas:[],streams:[],...data});
+ for(const w of geo.waterAll){const exact=w.contains;w.contains=(x,y)=>{calls++;return exact(x,y)}}
+ return {geo,calls:()=>calls};
 }
 
 test('water fill is reused away from shore, but a narrow inlet and the closing edge stay exact',()=>{
@@ -63,28 +39,21 @@ test('bridge and tunnel clearance are checked per point even inside a single cel
  assert.equal(geo.blocked(10,110),true);
 });
 
-test('headlight probes cross water and the driving boundary, but stop at a building',()=>{
- const {geo}=geography({
-  water:[rect(40,69,120,78)],buildings:[rect(90,74.5,120,90)],
-  roads:[road([[110,62],[110,100]],'tunnel')],
- });
- const lights=makeHeadlights(),S=2/3,vehicle={};
- function distances(x,y,quality){
-  const pose={x:x*S,y:y*S,z:0,w:1};
-  lights.update({Geo:geo,S,vehicle,cars:[vehicle],quality,city:{vehicleLight:{pose}}},1,{rain:0,fog:0});
-  const {z,w}=lights.uniforms.headlight.value;
-  return [z,w];
- }
+test('wall probes cross water and the driving boundary, but stop at a building',()=>{
+ const {geo}=geography({water:[rect(40,69,120,78)],buildings:[rect(90,74.5,120,90)]});
  // Water and the outer 20 map units still block movement.
  assert.equal(geo.blocked(60,70),true);
  assert.equal(geo.blocked(60,240),true);
- for(const quality of ['high','balanced']){
-  assert.deepEqual(distances(60,60,quality),[13,13]);
-  assert.deepEqual(distances(60,228,quality),[13,13]);
-  assert.deepEqual(distances(110,60,quality),[13,13]); // tunnel through the building
-  // The nose starts at map y=63. Only the wall at 74.5 counts during refinement.
-  for(const hit of distances(96,60,quality))assert.ok(Math.abs(hit-11.5*S)<.063);
- }
+ assert.equal(geo.wallHit(60,60,0,1,20),20);
+ assert.equal(geo.wallHit(60,228,0,1,20),20);
+ assert.ok(Math.abs(geo.wallHit(96,63,0,1,20)-11.5)<1e-9);
+});
+
+test('buildings streamed in later block movement and keep their original index',()=>{
+ const {geo}=geography({});
+ assert.equal(geo.blocked(100,100),false);
+ const [b]=geo.addBuildings([rect(90,90,110,110)],[42]);
+ assert.equal(b.index,42);assert.equal(geo.blocked(100,100),true);
 });
 
 test('off-map coast edges and overlapping polygons keep point-specific shore results',()=>{
@@ -135,20 +104,17 @@ test('buildings span narrow cells and bridge clearance extends across a water gr
  assert.equal(geo.blocked(129,140),false);
 });
 
-test('prepared map paths preserve order, bounds and open or closed outlines',()=>{
- const points=[[96.5,64],[-0,256],[32.125,32]];
+test('prepared map paths preserve order, bounds and outlines',()=>{
+ const points=[[96.5,64],[0,256],[32.125,32]];
  const {geo}=geography({
   roads:[road(points,'bridge')],
   buildings:[{p:points}],
   coast:[[[103,0],[103,256]]],
  });
  for(const outline of [geo.roads[0],geo.buildings[0]]){
-  assert.deepEqual({...outline.box},{x:-0,y:32,r:96.5,b:256});
-  assert.deepEqual(outline.path.points,points);
+  assert.deepEqual({...outline.box},{x:0,y:32,r:96.5,b:256});
+  assert.deepEqual(outline.p,points);
  }
- assert.equal(geo.roads[0].path.closed,false);
- assert.equal(geo.buildings[0].path.closed,true);
  assert.deepEqual({...geo.waterAll[0].box},{x:-7000,y:0,r:103,b:256});
- assert.deepEqual(geo.waterAll[0].path.points,[[103,0],[103,256],[-7000,256],[-7000,0]]);
- assert.equal(geo.waterAll[0].path.closed,true);
+ assert.deepEqual(geo.waterAll[0].p,[[103,0],[103,256],[-7000,256],[-7000,0]]);
 });

@@ -25,9 +25,9 @@ node --test tests/*.mjs
 ## Preview the Pages release
 
 Pages uses a pinned esbuild package under `scripts/release/` to reduce requests on a cold visit.
-The release tool writes a content-hashed module and compact Boston map, then updates the staged
-HTML. Chat and speech weights stay outside the bundle. CI checks the compressed size and compares
-all decoded map data with the source. To preview the same packaging, run
+The release tool writes content-hashed game and worker bundles, then updates the staged
+HTML. Chat and speech weights stay outside the bundle. CI checks the compressed size, and the unit
+tests compare decoded map data with the source. To preview the same packaging, run
 
 ```sh
 stage=$(mktemp -d)
@@ -37,17 +37,16 @@ node scripts/release/pack.mjs "$stage"
 python3 -m http.server 8768 -d "$stage"
 ```
 
-Rebuild compact characters with `python3 scripts/pack-characters.py` if the original rigs change.
-It uses Pillow and cwebp. Rebuild the recorded speech with `scripts/voices/render.py` after changing
+Rebuild baked maps, models and textures with `npm ci --prefix scripts/bake && node scripts/bake/bake.mjs`
+if a source map or a file in `sources/` changes. Rebuild the recorded speech with `scripts/voices/render.py` after changing
 spoken lines. Both sets of generated assets are checked in.
 
 ## How the code is organised
 
 The module map and the boot order are in the [README](README.md#architecture). Two rules matter most:
 
-- **New features go in new modules.** `play3d.js` is dense one-line code shared by parallel work. Add
-  your feature as its own module (see `extras.js`) and hook it through the context object on the last
-  line of `play3d.js`, adding only small getters there if you need more state.
+- **New features go in new modules.** Add your feature as its own module under `dist/engine/` (see
+  `features.js`) and call it from `engine/game.js` with only the state it needs.
 - **Bump `VERSION` in `dist/sw.js`** whenever you change a shipped file. The service worker only
   replaces its cache when the version changes, so an unbumped change can appear stale for players.
 
@@ -56,8 +55,8 @@ directory. Do not hand-edit the generated map assets.
 
 ## Code style
 
-- Plain ES modules, single quotes, semicolons, one-space indentation, no spaces inside braces:
-  `{a,b}`. Match the file you are editing.
+- Plain ES modules and single quotes. Match the file you are editing: `dist/engine/` uses two-space
+  indentation, older modules use one space and `{a,b}`.
 - Do not reformat a dense existing file inside a feature PR. It hides the real change and conflicts
   with parallel work.
 - Prefer small, named functions in new modules and keep side effects at the edges.
@@ -75,7 +74,7 @@ budget, not a measured claim.
   per tier: fewer instances, smaller textures, shorter draw distance, no extra full-screen passes on
   mobile.
 - Measure before you claim. Use the browser's performance tools, and use `?lights=off` to compare the
-  night lamp pass. Report what you measured, on what device, and how.
+  night street lighting. Report what you measured, on what device, and how.
 - Do not add network requests to third-party hosts. Everything is served with the game.
 
 ## Asset and licensing rules

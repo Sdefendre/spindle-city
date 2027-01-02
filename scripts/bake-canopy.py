@@ -17,7 +17,7 @@ scene.render.resolution_x = scene.render.resolution_y = 768
 scene.render.resolution_percentage = 100
 scene.render.film_transparent = True
 scene.render.image_settings.color_mode = 'RGBA'
-scene.render.filepath = str(Path('dist/assets/materials/maple.png').resolve())
+scene.render.filepath = str(Path('sources/materials/maple.png').resolve())
 scene.world = bpy.data.worlds.new('Sky')
 scene.world.color = (.55,.63,.74)
 points, faces, colors = [], [], []
