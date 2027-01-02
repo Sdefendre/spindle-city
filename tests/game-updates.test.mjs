@@ -152,7 +152,7 @@ test('an explicit failure keeps its message and retry even on an older shell',()
  assert.ok(!shell.hidden.has('hidden'));
 });
 
-function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,reply,playerArchive,assetWrite,startupMaps,retiredCaches=[],unreadableCache}={}){
+function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,reply,playerArchive,assetWrite,startupFiles,retiredCaches=[],unreadableCache}={}){
  const requests=[],modes=[],cache=new Map(),assets=new Map(),events={};
  const timers=new Map();
  const source=script('sw.js'),version=source.match(/VERSION='([^']+)'/)[1];
@@ -195,7 +195,7 @@ function worker({offline=false,cacheOnlyMiss=false,cacheOnlyStatus,status=200,re
  };
  let staged=source;
  if(playerArchive)staged=staged.replace("const PLAYER_ARCHIVE='';",`const PLAYER_ARCHIVE=${JSON.stringify(playerArchive)};`);
- if(startupMaps)staged=staged.replace('const STARTUP_MAPS=[];',`const STARTUP_MAPS=${JSON.stringify(startupMaps)};`);
+ if(startupFiles)staged=staged.replace('const STARTUP_FILES=[];',`const STARTUP_FILES=${JSON.stringify(startupFiles)};`);
  runInNewContext(staged,{self,caches,location:new URL(scope),URL,fetch,AbortController,
   setTimeout:(fn,delay)=>{timers.set(fn,now+delay);return fn},
   clearTimeout:fn=>timers.delete(fn),
@@ -238,7 +238,7 @@ test('activation keeps only exact current maps from prior game shell caches',asy
  const valid={status:200,type:'basic'};
  const first='spindle-city-shell-v1',second='spindle-city-shell-v2',unreadable='spindle-city-shell-v3';
  const {cache,stores,requests,activate,activation}=worker({
-  startupMaps:[boston,fallRiver,newBedford],
+  startupFiles:[boston,fallRiver,newBedford],
   unreadableCache:unreadable,
   retiredCaches:[
    [first,new Map([[scope+boston,valid],[scope+retiredBoston,valid],
@@ -264,13 +264,37 @@ test('activation keeps only exact current maps from prior game shell caches',asy
  assert.deepEqual(requests,[]);
 });
 
+test('activation keeps the exact released bundle in the shell without fetching it',async()=>{
+ const file='game-ABCD2345.js';
+ const previous='spindle-city-shell-old';
+ const valid={status:200,type:'basic'};
+ const wrong={...valid,redirected:true};
+ const retiredCaches=[
+  [previous,new Map([[scope+file,valid],[scope+'game-DCBA5432.js',valid]])],
+  ['spindle-city-shell-newer',new Map([[scope+file,wrong],[scope+file+'?old=1',valid]])],
+  ['spindle-city-assets-old',new Map([[scope+file,{...valid,wrongCache:true}]])],
+ ];
+ const {activate,cache,requests,stores,activation}=worker({startupFiles:[file],retiredCaches});
+ await activate();
+ assert.deepEqual([...cache],[[scope+file,valid]]);
+ assert.deepEqual(activation[0],['store',scope+file]);
+ assert.equal(activation.at(-1),'claim');
+ assert.equal(stores.has(previous),false);
+ assert.deepEqual(requests,[]);
+
+ const next=worker({startupFiles:['game-VWXY9876.js'],retiredCaches});
+ await next.activate();
+ assert.equal(next.cache.size,0);
+ assert.deepEqual(next.requests,[]);
+});
+
 test('activation ignores an older map hash and raw releases still clean up normally',async()=>{
  const file='boston-map-ea6aec00518da87b.js';
  const outdated='boston-map-ea6aec00518da87c.js';
  const previous='spindle-city-shell-v1';
- for(const [startupMaps,saved] of [[[file],outdated],[undefined,file]]){
+ for(const [startupFiles,saved] of [[[file],outdated],[undefined,file]]){
   const {cache,activate,stores,requests}=worker({
-   startupMaps,retiredCaches:[[previous,new Map([[scope+saved,{status:200,type:'basic'}]])]],
+   startupFiles,retiredCaches:[[previous,new Map([[scope+saved,{status:200,type:'basic'}]])]],
   });
   await activate();
   assert.equal(cache.size,0);
