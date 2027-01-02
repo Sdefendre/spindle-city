@@ -162,6 +162,10 @@ float archNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(
  float rVar=archNoise(vec2(vArchPos.x+vArchPos.z,vArchPos.y)*0.35);
  roughnessFactor=clamp(roughnessFactor+(rVar-0.5)*0.16+(1.0-smoothstep(0.0,1.2,vArchPos.y))*0.06,0.45,0.99);`);
   };
+  // Three caches compiled programs by onBeforeCompile.toString(), which is the
+  // same closure for every variant. Key on the constants that change the GLSL so
+  // stone keeps its concrete blend and each surface keeps its own grime.
+  m.customProgramCacheKey=()=>`arch-weather-${grimeStrength.toFixed(3)}-${macroStrength.toFixed(3)}-${isStone?1:0}`;
   return m;
  }
 

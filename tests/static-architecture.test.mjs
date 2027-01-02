@@ -54,3 +54,39 @@ test('static architecture updates on the first and forced passes alongside movin
  scene.updateMatrixWorld();
  assert.deepEqual(passes,[true,true,true]);
 });
+
+test('weathered surfaces never share a compiled program with a different finish',t=>{
+ const previousDocument=globalThis.document,previousWindow=globalThis.window;
+ globalThis.window={activeCity:{id:'fall-river'}};
+ const context={fillRect(){},fillText(){},measureText:()=>({width:1}),createLinearGradient:()=>({addColorStop(){}})};
+ globalThis.document={createElement:()=>({getContext:()=>context})};
+ t.after(()=>{
+  if(previousDocument===undefined)delete globalThis.document;
+  else globalThis.document=previousDocument;
+  if(previousWindow===undefined)delete globalThis.window;
+  else globalThis.window=previousWindow;
+ });
+ const scene=new Scene();
+ const box={x:5,y:5,r:30,b:30};
+ const buildings=[{name:'Fixture',heightMeters:14,type:'building',box,p:[[5,5],[30,5],[30,30],[5,30]]}];
+ // No `upper` layer: this is the Fall River path that builds every weathered surface.
+ const Geo={buildings,W:4000,H:4000,data:{buildings}};
+ const {materials}=addArchitecture(scene,{capabilities:{getMaxAnisotropy:()=>4}},Geo,null,()=>new Texture());
+
+ // Fall River keeps every weathered variant; OpenCities skips some of them.
+ const weathered=Object.entries(materials).filter(([,m])=>m&&/^arch-weather-/.test(m.customProgramCacheKey()));
+ assert.ok(weathered.length>=5,'expected the weathered surfaces to be present');
+ const keys=new Set(weathered.map(([,m])=>m.customProgramCacheKey()));
+ assert.equal(keys.size,weathered.length,'two surfaces share one compiled program');
+
+ // The shared key must also change whenever the emitted GLSL changes.
+ const shader=m=>{
+  const s={vertexShader:'#include <common>\n#include <worldpos_vertex>',
+   fragmentShader:'#include <common>\n#include <map_fragment>\n#include <roughnessmap_fragment>'};
+  m.onBeforeCompile(s);
+  return s.fragmentShader;
+ };
+ assert.notEqual(shader(materials.stone),shader(materials.brick));
+ assert.notEqual(materials.stone.customProgramCacheKey(),materials.brick.customProgramCacheKey());
+ assert.notEqual(materials.granite.customProgramCacheKey(),materials.trim.customProgramCacheKey());
+});
