@@ -81,6 +81,10 @@ function authoredOffset(buffer,approach){
 export function makeVoice(engine){
  let worker,loading=false,ready=false,failed=false,percent=0,deadline;
  let turn=0,lineStart=0,playing=null,request=null,reply=null,first=opening,alternate,replyHint;
+ // ONNX Runtime rejects a second generate() while one is running ("Session
+ // already started"), so only one synthesis job may be in flight. A newer turn
+ // replaces `reply` and is dispatched when the current job settles.
+ let inFlight=false;
  opening=null;
  function prepareHello(id){
   if(first?.id===id||alternate?.id===id)return;
@@ -135,7 +139,7 @@ export function makeVoice(engine){
  }
  function reset(){
   clearTimeout(deadline);
-  worker?.terminate();worker=null;ready=loading=false;reply=null;
+  worker?.terminate();worker=null;ready=loading=inFlight=false;reply=null;
  }
  function fail(){
   reset();failed=true;
@@ -145,10 +149,18 @@ export function makeVoice(engine){
   // model progress while waiting behind the city's first asset requests.
   clearTimeout(deadline);deadline=setTimeout(fail,loading?300000:90000);
  }
+ // Post the newest pending job only when the worker is idle. Posting a second
+ // job while ONNX Runtime is mid-generate crashes the session for good.
+ function dispatch(){
+  if(!worker||!ready||inFlight||!reply)return;
+  inFlight=true;
+  arm();
+  worker.postMessage(reply);
+ }
  function enable(){
   if(worker||engine.muted||!engine.mix.master)return;
   clearReplyHint();
-  failed=false;loading=true;percent=0;
+  failed=false;loading=true;percent=0;inFlight=false;
   try{
    worker=new Worker(new URL('./npc-speech-worker.js',import.meta.url),{type:'module'});
    arm();
@@ -156,17 +168,21 @@ export function makeVoice(engine){
    worker.onmessage=({data})=>{
     if(data.error){fail();return}
     if(data.percent!==undefined){percent=data.percent;arm();return}
-    clearTimeout(deadline);
     if(data.ready){
      loading=false;ready=true;
-     if(reply){arm();worker.postMessage(reply)}
+     dispatch();
      return;
     }
-    if(data.id!==turn||!engine.dialogue)return;
+    // Only the settled job may clear the watchdog; a stale reply must not
+    // disarm the timeout of the turn that replaced it.
+    if(data.id!==undefined)inFlight=false;
+    if(data.id!==turn||!engine.dialogue){dispatch();return}
+    clearTimeout(deadline);
     reply=null;
     const buf=engine.dialogue.context.createBuffer(1,data.audio.length,data.sampling_rate);
     buf.copyToChannel(data.audio,0);
     play(data.id,buf);
+    dispatch();
    };
    worker.postMessage({});
   }catch{fail()}
@@ -181,7 +197,7 @@ export function makeVoice(engine){
    // must not start a second large download without their choice.
    if(!worker)return;
    reply={id,text:text.slice(0,240),options:actor(person.i)};
-   if(ready){arm();worker.postMessage(reply)}
+   dispatch();
    return;
   }
   request=new AbortController();
