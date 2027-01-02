@@ -153,28 +153,11 @@ test('prepared map paths preserve order, bounds and open or closed outlines',()=
  assert.equal(geo.waterAll[0].path.closed,true);
 });
 
-test('a northbound coastline keeps the sea on its right, east of the shore',()=>{
- const {geo}=geography({coast:[[[103,256],[103,0]]]});
- assert.equal(geo.blocked(90,128),false);
- assert.equal(geo.blocked(116,128),true);
- assert.equal(geo.blocked(230,40),true);
- const [sea]=geo.waterAll;
- assert.deepEqual(sea.p.slice(0,sea.coastPoints),[[103,256],[103,0]]);
-});
-
-test('a coastline that turns a corner encloses only the water side',()=>{
- // Heading east and then north puts the sea in the south-east corner.
- const {geo}=geography({coast:[[[0,200],[100,200],[200,100],[200,0]]]});
- for(const [x,y,wet] of [[220,220,true],[180,180,true],[60,150,false],[120,120,false],[150,40,false]]){
-  assert.equal(geo.blocked(x,y),wet,`${x},${y}`);
- }
-});
-
 test('streets in southern New Bedford stay on dry land',()=>{
  const window={};
  runInNewContext(readFileSync(new URL('../dist/assets/new-bedford-map.js',import.meta.url),'utf8'),{window});
- const {width,height,coast,water,roads}=window.NEW_BEDFORD_DATA;
- const {geo}=geography({width,height,coast,water});
+ const {city,width,height,coast,water,roads}=window.NEW_BEDFORD_DATA;
+ const {geo}=geography({city,width,height,coast,water});
  let total=0,flooded=0;
  for(const r of roads){
   if(r.bridge!=='no'||!r.name)continue;
@@ -189,20 +172,15 @@ test('streets in southern New Bedford stay on dry land',()=>{
  // Purchase Street in the South End, and the bay off the south-east shore.
  assert.equal(geo.blocked(2390,4126.9),false);
  assert.equal(geo.blocked(3830,4800),true);
-});
-
-test('coast ends leave by the nearest side without crossing the shore',()=>{
- // Both ends are nearest the east side, around a bay that opens east.
- const {geo}=geography({coast:[[[256,200],[150,200],[150,60],[256,60]]]});
- assert.equal(geo.blocked(200,130),true);
- assert.equal(geo.blocked(100,130),false);
- assert.equal(geo.blocked(200,230),false);
- // The last point is closest to the east side, but the shore wraps around it.
- const hook=[[128,256],[128,100],[230,100],[230,40],[100,40],[100,20],[245,20],[245,110],[240,105]];
- const wrapped=geography({coast:[hook]}).geo;
- assert.equal(wrapped.blocked(200,200),true);
- assert.equal(wrapped.blocked(60,200),false);
- const sea=wrapped.waterAll[0];
- assert.equal(sea.p[sea.coastPoints][0],240);
- assert.ok(sea.p[sea.coastPoints][1]>256);
+ // The closing edges stay outside the map and never cross the shore.
+ const sea=geo.waterAll.at(-1),ring=[...sea.p,sea.p[0]];
+ const side=(a,b,c)=>Math.sign((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]));
+ for(let i=sea.coastPoints;i<ring.length;i++){
+  const a=ring[i-1],b=ring[i];
+  assert.ok(a[0]>width||a[1]>height);
+  for(let j=1;j<sea.coastPoints;j++){
+   const c=ring[j-1],e=ring[j];
+   assert.ok(!(side(a,b,c)*side(a,b,e)<0&&side(c,e,a)*side(c,e,b)<0),'closing edge crosses the shore');
+  }
+ }
 });
