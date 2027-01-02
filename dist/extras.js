@@ -325,17 +325,25 @@ export function initExtras(g){
   setTarget(waypoint,'Waypoint');toast('Waypoint set · follow the route');return waypoint;
  }
 
+ const arrived=point=>dist(g.player,point)<26;
+ // A landmark the player already stands at would count as reached on the
+ // next frame and restart the cycle, hiding every landmark after it.
+ function nextLandmark(index){
+  for(let i=index+1;i<places.length;i++)if(!arrived(places[i]))return i;
+  return -1;
+ }
+
  addEventListener('keydown',e=>{
   if(e.repeat||!g.started||g.paused||e.target instanceof Element&&e.target.closest('input,select,textarea'))return;
   const k=e.key.toLowerCase();
-  if(k==='g'){gpsIndex=gpsIndex+1>=places.length?-1:gpsIndex+1;const p=places[gpsIndex];waypoint=null;pin.visible=false;setTarget(p||null,p?.name);toast(p?'GPS · '+p.name:'GPS off')}
+  if(k==='g'){gpsIndex=nextLandmark(gpsIndex);const p=places[gpsIndex];waypoint=null;pin.visible=false;setTarget(p||null,p?.name);toast(p?'GPS · '+p.name:'GPS off')}
   if(k==='n'){st.hour=(st.hour+3)%24;toast('Time skipped three hours')}
  });
 
  let saveTimer=0;
  function tick(dt){
   st.hour=(st.hour+dt/50)%24;applySky(dt);updateRoute(dt);
-  if(target&&dist(g.player,target)<26){const t=target;toast('Arrived · '+t.label);gpsIndex=-1;waypoint=null;pin.visible=false;setTarget(null)}
+  if(target&&arrived(target)){const t=target;toast('Arrived · '+t.label);gpsIndex=-1;waypoint=null;pin.visible=false;setTarget(null)}
   if(pin.visible){const pulse=.82+Math.sin(performance.now()/360)*.18;pinMat.opacity=.3+.18*pulse;pinRing.scale.set(pulse,pulse,1)}
   saveTimer+=dt;if(saveTimer>10){saveTimer=0;save()}
  }
