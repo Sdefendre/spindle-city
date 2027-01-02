@@ -1,6 +1,6 @@
 // Spindle City Drive service worker. Bump VERSION on every release so clients see an update.
 // Only Cache Storage entries with this app's prefixes are touched; localStorage saves are never affected.
-const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270102-retry-stalled-game-bundle';
+const PREFIX='spindle-city-',LEGACY_PREFIX='tesla-city-drive-',VERSION='20270102-retain-current-game-bundle';
 const SHELL_CACHE=PREFIX+'shell-'+VERSION,ASSET_CACHE=PREFIX+'assets-'+VERSION;
 const SCOPE=self.registration.scope,INDEX=new URL('./index.html',SCOPE).href;
 // Small core shell only. Models, maps and audio are fetched lazily, so the game is not fully offline.
@@ -11,7 +11,7 @@ const CODE=/\.(?:m?js|css|html|webmanifest)$/i,ASSET=/\.(?:png|jpe?g|webp|gif|sv
 const MAX_ASSETS=48,MAX_BYTES=4*1024*1024;
 // Pages sets this to the one packed rig named by its bundle.
 const PLAYER_ARCHIVE='';
-const STARTUP_MAPS=[];
+const STARTUP_FILES=[];
 const RETAINED_PLAYER=PLAYER_ARCHIVE&&new URL(PLAYER_ARCHIVE,SCOPE).href;
 let assetTrim=Promise.resolve();
 // Never store errors, partial (206), opaque or redirected responses (e.g. a hosting sign-in redirect).
@@ -25,7 +25,7 @@ async function activate(){
   key!==SHELL_CACHE&&key!==ASSET_CACHE);
  // A matching content-addressed URL names the same bytes in both releases.
  const shells=retired.filter(key=>key.startsWith(PREFIX+'shell-')).reverse();
- const retained=STARTUP_MAPS.map(file=>retainExact(new URL(file,SCOPE).href,SHELL_CACHE,shells,putShell));
+ const retained=STARTUP_FILES.map(file=>retainExact(new URL(file,SCOPE).href,SHELL_CACHE,shells,putShell));
  if(RETAINED_PLAYER){
   const assets=retired.filter(key=>key.startsWith(PREFIX+'assets-')).reverse();
   retained.push(retainExact(RETAINED_PLAYER,ASSET_CACHE,assets,putAsset));
